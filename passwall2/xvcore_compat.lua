@@ -114,4 +114,30 @@ function M.match(old,nodes,used)
  end
  return result
 end
+-- Initial conversion preserves the actual UCI section ID. Only known stock
+-- subscription fields are accepted; unfamiliar Xray-only settings are refused.
+function M.convert(n,decode)
+ if n.type=="sing-box" then M.check(n,decode);return n end
+ if n.type~="Xray" and n.type~="xray" or n.protocol~="vless" then fail("not an Xray VLESS leaf") end
+ local allowed={}
+ for k in ("type protocol group remarks address port uuid transport timeout add_mode encryption flow tls tls_serverName alpn utls fingerprint ech ech_config ech_query_server_name reality reality_publicKey reality_shortId reality_spiderX use_mldsa65Verify reality_mldsa65Verify tls_allowInsecure tls_pinSHA256 tls_CertByName tcp_fast_open tcp_guise tcp_guise_http_host tcp_guise_http_path ws_host ws_path http_host http_path grpc_serviceName grpc_mode httpupgrade_host httpupgrade_path xhttp_host xhttp_path xhttp_mode xhttp_extra use_xhttp_extra download_address use_finalmask finalmask domain_resolver domain_resolver_dns domain_resolver_dns_https domain_strategy chain_proxy preproxy_node to_node outbound_iface mux"):gmatch("%S+") do allowed[k]=true end
+ local out={}
+ for k,v in pairs(n) do
+  if k:sub(1,1)~="." and not allowed[k] and present(v) then fail("unmapped Xray field") end
+  out[k]=v
+ end
+ if present(out.reality_spiderX) and out.reality_spiderX~="/" then fail("unsupported REALITY spiderX") end
+ if out.mux=="1" then fail("Xray multiplex policy requires explicit migration") end
+ if out.use_mldsa65Verify=="1" then fail("unsupported ML-DSA verification") end
+ if out.transport=="raw" then out.transport="tcp" end
+ if out.transport=="splithttp" then out.transport="xhttp" end
+ local ds=out.domain_strategy
+ if ds=="UseIPv4" then out.domain_strategy="ipv4_only"
+ elseif ds=="UseIPv6" then out.domain_strategy="ipv6_only"
+ elseif ds=="AsIs" then out.domain_strategy=nil
+ elseif present(ds) and ds~="ipv4_only" and ds~="ipv6_only" then fail("unmapped domain strategy") end
+ out.type="sing-box"
+ M.check(out,decode)
+ return out
+end
 return M

@@ -16,3 +16,10 @@ b.uuid=n.uuid;assert(c.match(n,{a,b})==nil)
 assert(c.match(n,{a,b},{one=true})=="two")
 b.type="Xray";assert(c.match(n,{b})==nil)
 print("XHTTP compatibility and exact identity tests passed")
+
+local r=node();r.type="Xray";r.transport="raw";r.xhttp_extra=nil;r.xhttp_path=nil;r.xhttp_mode=nil;r.domain_strategy="UseIPv4";r[".name"]="stable"
+local converted=c.convert(r,function() return {} end)
+assert(converted[".name"]=="stable" and converted.type=="sing-box" and converted.transport=="tcp" and converted.domain_strategy=="ipv4_only" and r.type=="Xray")
+r.unmappedOption="1";assert(not pcall(c.convert,r,function() return {} end))
+r.unmappedOption=nil;r.transport="mkcp";assert(not pcall(c.convert,r,function() return {} end))
+print("Stable-ID migration tests passed")

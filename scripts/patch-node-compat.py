@@ -34,8 +34,8 @@ local function xvdecode(v) return require("luci.jsonc").parse(api.base64Decode(v
  v=v[:-len(tail)]+'''				return nil
 			end
 			if result.type == "sing-box" and xvsettings then
-				local ok = pcall(compat.check, result, xvdecode)
-				if not ok then
+				local ok, accepted = pcall(xv.validate, result, xvsettings, xvdecode)
+				if not ok or accepted~=true then
 					log(2, "xvcore: skipped incompatible VLESS transport or settings")
 					return nil
 				end
@@ -88,11 +88,7 @@ def policy(s):
   local settings=xv.settings(api)
   if not settings then return false end
   local function decode(v) return require("luci.jsonc").parse(api.base64Decode(v)) end
-  local t=compat.check(n,decode)
-  local tls=n.tls=="1" and {enabled=true,reality=n.reality=="1" and {enabled=true} or nil} or nil
-  local transport=t or ((n.transport and n.transport~="tcp") and {type=n.transport} or nil)
-  xv.outbound({type="vless",tls=tls,transport=transport,flow=n.flow},n,settings,decode)
-  return true
+  return xv.validate(n,settings,decode)
  end)
  return ok and result==true
 end

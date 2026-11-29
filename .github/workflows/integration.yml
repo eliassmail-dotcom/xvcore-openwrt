@@ -22,6 +22,7 @@ jobs:
           sudo apt-get install -y lua5.1 lua-cjson
           lua5.1 tests/transport.lua
           lua5.1 tests/node-compat.lua
+          luac5.1 -p scripts/prepare-pool.lua
           python3 tests/probe.py
           python3 -m py_compile scripts/patch-passwall.py scripts/patch-curator.py scripts/verify-core.py tests/probe.py
           python3 scripts/patch-passwall.py /tmp/passwall2
@@ -42,6 +43,7 @@ jobs:
           cp /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua dist/overlay/usr/share/passwall2/
           cp -a luci-app-xvcore/luasrc/. dist/overlay/usr/lib/lua/luci/
           cp -a luci-app-xvcore/root/. dist/overlay/
+          find scripts tests -type d -name __pycache__ -prune -exec rm -rf {} +
           cp -a scripts docs passwall2 core tests dist/
           git -C /tmp/passwall2 diff > dist/passwall2/upstream.patch
           printf '%s\n' "$(git rev-parse HEAD)" > dist/INTEGRATION-COMMIT
