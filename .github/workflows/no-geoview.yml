@@ -1,0 +1,51 @@
+name: PassWall 2 no-geoview source candidate
+on:
+  push:
+    branches: [feature/passwall2-no-geoview]
+  pull_request:
+    branches: [develop]
+    paths: ['passwall2/no-geoview/**','.github/workflows/no-geoview.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Clone official stable tag
+        run: |
+          set -eux
+          git clone --depth 1 --branch 26.11.23-1 https://github.com/Openwrt-Passwall/openwrt-passwall2.git /tmp/passwall
+          test "$(git -C /tmp/passwall rev-parse HEAD)" = 8900ebcb1daeffce1aabe069b6b5af96901e5ffc
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
+      - name: Verify patch scope and stock runtime behavior
+        run: |
+          set -eux
+          python3 passwall2/no-geoview/patch.py /tmp/passwall
+          git -C /tmp/passwall diff --check
+          git -C /tmp/passwall diff --name-only | sort > /tmp/changed
+          printf '%s\n' luci-app-passwall2/Makefile luci-app-passwall2/luasrc/controller/passwall2.lua luci-app-passwall2/luasrc/model/cbi/passwall2/client/geoview.lua luci-app-passwall2/luasrc/model/cbi/passwall2/client/include/shunt_options.lua luci-app-passwall2/luasrc/passwall2/com.lua luci-app-passwall2/luasrc/view/passwall2/rule/geoview.htm | sort > /tmp/expected
+          diff -u /tmp/expected /tmp/changed
+          ! grep -q '+geoview' /tmp/passwall/luci-app-passwall2/Makefile
+          grep -q '+v2ray-geoip +v2ray-geosite' /tmp/passwall/luci-app-passwall2/Makefile
+          lua5.1 passwall2/no-geoview/test.lua
+          python3 passwall2/no-geoview/test-rules.py /tmp/passwall/luci-app-passwall2
+          for p in controller/passwall2.lua model/cbi/passwall2/client/include/shunt_options.lua passwall2/com.lua; do luac5.1 -p "/tmp/passwall/luci-app-passwall2/luasrc/$p"; done
+          for p in check.lua preflight.lua test.lua; do luac5.1 -p "passwall2/no-geoview/$p"; done
+      - name: Package source patch and check R0.1 compatibility
+        run: |
+          set -eux
+          mkdir -p dist
+          git -C /tmp/passwall diff > dist/no-geoview.patch
+          cp -a passwall2/no-geoview/. dist/
+          python3 scripts/patch-passwall.py /tmp/passwall
+          luac5.1 -p /tmp/passwall/luci-app-passwall2/luasrc/passwall2/util_sing-box.lua
+          lua5.1 tests/transport.lua
+          printf '%s\n' "$(git rev-parse HEAD)" > dist/COMMIT
+          (cd dist && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: passwall2-no-geoview-source-candidate-NOT-INSTALLABLE
+          path: dist/
+          if-no-files-found: error
