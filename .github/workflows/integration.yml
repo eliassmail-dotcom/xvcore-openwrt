@@ -31,6 +31,8 @@ jobs:
           python3 scripts/patch-passwall.py /tmp/passwall2
           python3 scripts/patch-node-compat.py --upstream /tmp/passwall2
           luac5.1 -p /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
+          luac5.1 -p /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/clash_subconverter.lua
+          python3 tests/subscribe-refresh.py /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
           luac5.1 -p /tmp/passwall2/luci-app-passwall2/luasrc/passwall2/xvcore_compat.lua
           git -C /tmp/passwall2 diff --check
           git -C /tmp/passwall2 diff --stat
@@ -43,11 +45,12 @@ jobs:
           set -eux
           mkdir -p dist/overlay/usr/lib/lua/luci/passwall2 dist/overlay/usr/lib/lua/luci dist/overlay/usr/share/passwall2
           cp /tmp/passwall2/luci-app-passwall2/luasrc/passwall2/{util_sing-box,xvcore,xvcore_compat}.lua dist/overlay/usr/lib/lua/luci/passwall2/
-          cp /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua dist/overlay/usr/share/passwall2/
+          cp /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/{subscribe,clash_subconverter}.lua dist/overlay/usr/share/passwall2/
           cp -a luci-app-xvcore/luasrc/. dist/overlay/usr/lib/lua/luci/
           cp -a luci-app-xvcore/root/. dist/overlay/
           find scripts tests -type d -name __pycache__ -prune -exec rm -rf {} +
           cp -a scripts docs passwall2 core tests dist/
+          git -C /tmp/passwall2 add -N luci-app-passwall2/luasrc/passwall2/{xvcore,xvcore_compat}.lua
           git -C /tmp/passwall2 diff > dist/passwall2/upstream.patch
           printf '%s\n' "$(git rev-parse HEAD)" > dist/INTEGRATION-COMMIT
           (cd dist && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)

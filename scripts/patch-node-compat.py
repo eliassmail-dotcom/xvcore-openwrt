@@ -30,6 +30,14 @@ local function xvdecode(v) return require("luci.jsonc").parse(api.base64Decode(v
  v=once(v,'if ({ xhttp=true, kcp=true, mkcp=true })[params.type] and result.type ~= "Xray" and has_xray then','''if xvsettings and result.type == "sing-box" and params.type == "splithttp" then params.type = "xhttp" end
 			if ({ xhttp=true, kcp=true, mkcp=true })[params.type] and result.type ~= "Xray" and has_xray and not xvsettings then''')
  v=once(v,'if result.type == "sing-box" and (result.transport == "mkcp" or result.transport == "xhttp") then','if result.type == "sing-box" and (result.transport == "mkcp" or (result.transport == "xhttp" and not xvsettings)) then')
+ # Preserve outer URI extras as well as params.extra, and do not rewrite
+ # Xray/stock subscription paths when the xv adapter is disabled.
+ v=once(v,'result.xhttp_extra = (params.extra and params.extra ~= "") and api.base64Encode(params.extra) or nil','''result.xhttp_extra = (params.extra and params.extra ~= "") and api.base64Encode(params.extra) or nil
+				if xvsettings and result.type=="sing-box" then
+					local extra=compat.uri_extra(params,jsonParse)
+					result.xhttp_extra=extra and api.base64Encode(jsonStringify(extra)) or nil
+					result.use_xhttp_extra=extra and "1" or nil
+				end''')
  # Insert after the final transport rejection, before leaving this VLESS branch.
  tail='\t\t\t\treturn nil\n\t\t\tend\n\t\tend\n'
  if not v.endswith(tail): raise SystemExit("VLESS tail mismatch")
@@ -68,6 +76,12 @@ local function xvdecode(v) return require("luci.jsonc").parse(api.base64Decode(v
 		return
 	end
 ''')
+ s=once(s,'\t\tfor _, config in pairs(CONFIG) do\n\t\t\tif config.currentNodes and #config.currentNodes > 0 then','''		for _, config in pairs(CONFIG) do
+			if config.xvcore_managed and (not config.currentNodes or #config.currentNodes==0) then
+				uci:revert(c_config)
+				error("xvcore: managed URLTest pool has no original members; old configuration retained",0)
+			end
+			if config.currentNodes and #config.currentNodes > 0 then''')
  s=once(s,'\t\t\t\tconfig.set(config)\n\t\t\t\tif not config.newNodes','''				if config.xvcore_managed and (not config.newNodes or #config.newNodes == 0) then
 					uci:revert(c_config)
 					error("xvcore: subscription refresh would empty managed URLTest pool; old configuration retained", 0)
@@ -87,6 +101,28 @@ local function xvdecode(v) return require("luci.jsonc").parse(api.base64Decode(v
 	end
 	log(0, i18n.translate("Subscription complete...") .. "\\n")''')
  return s
+def clash(s):
+ # Keep stock converter; extend only VLESS serialization and known XHTTP
+ # options. The active adapter rejects unsupported extras after conversion.
+ s=once(s,'["sc-min-posts-interval-ms"] = "scMinPostsIntervalMs"','''["sc-min-posts-interval-ms"] = "scMinPostsIntervalMs",
+		["sc-max-concurrent-posts"] = "scMaxConcurrentPosts",
+		["server-max-header-bytes"] = "serverMaxHeaderBytes",
+		["no-sse-header"] = "noSSEHeader",
+		["sc-max-buffered-posts"] = "scMaxBufferedPosts",
+		["sc-stream-up-server-secs"] = "scStreamUpServerSecs"''')
+ start=s.index('local function encode_vless(node)')
+ end=s.index('-- Trojan',start)
+ v=s[start:end]
+ v=once(v,'add_param(p, "encryption", node.encryption)','''add_param(p, "encryption", node.encryption)
+	local fm=node.finalmask or node["final-mask"] or node.fm
+	if fm then add_param(p, "fm", type(fm)=="table" and json.stringify(fm) or fm) end
+	local ro=node["reality-opts"]
+	if type(ro)=="table" then
+		add_param(p,"key_share",ro["key-share"] or ro.key_share)
+		add_param(p,"pqv",ro["mldsa65-verify"] or ro.mldsa65Verify)
+		add_param(p,"spx",ro["spider-x"] or ro.spiderX)
+	end''')
+ return s[:start]+v+s[end:]
 def policy(s):
  s=once(s,'function M.candidates(uci, scope)','''function M.backend_ok(uci, n)
  if not n then return false end
@@ -117,6 +153,7 @@ def controller(s):
  s=once(s,'node.group == group and not is_technical(node.remarks)','node.group == group and policy.backend_ok(uci,node) and not is_technical(node.remarks)')
  return s
 edit(sub,subscribe)
+edit(sub.with_name("clash_subconverter.lua"),clash)
 if not a.upstream:
  edit(root/"usr/lib/lua/vless_curator_policy.lua",policy)
  edit(root/"usr/libexec/vless-node-curator-policy",cli)

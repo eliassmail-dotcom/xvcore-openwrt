@@ -31,9 +31,41 @@ local function str(v)
  return v
 end
 local function bool(v)
- if v==true or v=="true" then return true end
- if v==false or v=="false" then return false end
+ if v==true or v=="true" or v=="1" then return true end
+ if v==false or v=="false" or v=="0" then return false end
  fail("invalid XHTTP boolean")
+end
+-- Carry supported URI query fields as well as extra JSON. Keep unknown extra
+-- keys verbatim for validation; never discard server-dependent settings.
+function M.uri_extra(params,parse)
+ local extra={}
+ if present(params.extra) then
+  extra=parse(params.extra)
+  if type(extra)~="table" then fail("invalid XHTTP extra JSON") end
+ end
+ local outer={}
+ for key,value in pairs(params) do
+  if key~="host" and key~="path" and key~="mode" and key~="extra" then
+   if strs[key] or ranges[key] or bools[key] or ints[key] then outer[key]=value
+   elseif key=="headers" or key=="xmux" or key=="downloadSettings" then
+    outer[key]=parse(value);if type(outer[key])~="table" then fail("invalid XHTTP query JSON") end
+   end
+  end
+ end
+ -- Reuse xhttp translation's conflict checking on the combined object.
+ if next(outer) then
+  if next(extra) then
+   -- extra may already have a nested "extra". Flatten exactly one level.
+   if extra.extra then
+    if type(extra.extra)~="table" or extra.extra.extra then fail("invalid nested XHTTP extra") end
+    for k,v in pairs(extra.extra) do if extra[k]~=nil then fail("duplicate XHTTP extra") end;extra[k]=v end
+    extra.extra=nil
+   end
+   outer.extra=extra
+  end
+  return outer
+ end
+ return next(extra) and extra or nil
 end
 function M.xhttp(n,decode)
  local t={type="xhttp"}
