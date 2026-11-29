@@ -25,6 +25,9 @@ assert(poolnode.protocol=="_balancing" and (poolnode.type=="Xray" or poolnode.ty
 local sub={}
 u:foreach("passwall2","subscribe_list",function(s) if s.remark==group then sub[#sub+1]=s[".name"] end end)
 assert(#sub==1,"subscription group must have exactly one owner")
+local app={}
+u:foreach("passwall2","global_app",function(n) app[#app+1]=n[".name"] end)
+assert(#app==1,"expected one global_app section")
 local settings=assert(u:get_all("xvcore","transport"),"missing xvcore settings")
 settings.enabled="1"
 local converted,eligible={},{}
@@ -83,11 +86,12 @@ assert(u:set("passwall2",pool,"urltest_node",members))
 assert(u:set("passwall2",pool,"fallback_node",members[1]))
 assert(u:set("passwall2",pool,"urltest_tolerance","200"))
 assert(u:set("passwall2",pool,"urltest_interrupt_exist_connections","1"))
-assert(u:set("passwall2",pool,"urltest_url",poolnode.urltest_url or "https://www.youtube.com/generate_204"))
+assert(u:set("passwall2",pool,"urltest_url",poolnode.urltest_url or (poolnode.useCustomProbeUrl=="1" and poolnode.probeUrl) or "https://www.youtube.com/generate_204"))
+if poolnode.probeInterval and poolnode.probeInterval~="" then assert(u:set("passwall2",pool,"urltest_interval",poolnode.probeInterval)) end
 u:delete("passwall2",pool,"balancing_node")
 assert(u:set("passwall2",sub[1],"vless_type","sing-box"))
 u:delete("passwall2",sub[1],"md5")
-assert(u:set("passwall2","@global_app[0]","sing_box_file","/usr/bin/xvcore"))
+assert(u:set("passwall2",app[1],"sing_box_file","/usr/bin/xvcore"))
 assert(u:set("xvcore","transport","enabled","1"))
 assert(u:commit("passwall2"));assert(u:commit("xvcore"))
 print("STAGED ONLY: verify UCI diff, generated JSON and rollback before live apply")
