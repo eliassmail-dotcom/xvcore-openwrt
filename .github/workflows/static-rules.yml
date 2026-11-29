@@ -1,0 +1,46 @@
+name: OpenWrt static rules source candidate
+on:
+  push:
+    branches: [feature/openwrt-static-rules]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Clone pinned stable PassWall
+        run: |
+          set -eux
+          git clone --depth 1 --branch 26.11.23-1 https://github.com/Openwrt-Passwall/openwrt-passwall2.git /tmp/passwall
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
+      - name: Test static-only patch
+        run: |
+          set -eux
+          python3 passwall2/static-rules/patch.py /tmp/passwall
+          git -C /tmp/passwall diff --check
+          ! grep -q '+v2ray-geoip\|+v2ray-geosite' /tmp/passwall/luci-app-passwall2/Makefile
+          grep -q '+geoview' /tmp/passwall/luci-app-passwall2/Makefile
+          lua5.1 passwall2/static-rules/test.lua
+          lua5.1 /tmp/passwall/luci-app-passwall2/root/usr/share/passwall2/rule_update.lua log all cron
+          for p in controller/passwall2.lua model/cbi/passwall2/client/rule.lua model/cbi/passwall2/client/shunt_rules.lua model/cbi/passwall2/client/include/shunt_options.lua passwall2/static_rules.lua; do luac5.1 -p "/tmp/passwall/luci-app-passwall2/luasrc/$p"; done
+          luac5.1 -p passwall2/static-rules/preflight.lua
+          git -C /tmp/passwall diff --exit-code -- luci-app-passwall2/root/usr/share/passwall2/nftables.sh luci-app-passwall2/root/usr/share/passwall2/iptables.sh luci-app-passwall2/root/usr/share/passwall2/direct_ip luci-app-passwall2/luasrc/passwall2/util_xray.lua luci-app-passwall2/luasrc/passwall2/util_sing-box.lua
+      - name: Check R0.2 compatibility and package sources
+        run: |
+          set -eux
+          mkdir dist
+          git -C /tmp/passwall add -N luci-app-passwall2/luasrc/passwall2/static_rules.lua
+          git -C /tmp/passwall diff > dist/static-rules.patch
+          python3 scripts/patch-passwall.py /tmp/passwall
+          lua5.1 tests/transport.lua
+          luac5.1 -p /tmp/passwall/luci-app-passwall2/luasrc/passwall2/util_sing-box.lua
+          cp -a passwall2/static-rules/. dist/
+          printf '%s\n' "$(git rev-parse HEAD)" > dist/COMMIT
+          (cd dist && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-static-rules-source-candidate
+          path: dist/
+          if-no-files-found: error
