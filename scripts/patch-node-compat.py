@@ -21,6 +21,8 @@ local xv = require "luci.passwall2.xvcore"
 local compat = require "luci.passwall2.xvcore_compat"
 local xvsettings = xv.settings(api)
 local managed_pool = uci:get("vless-node-curator", "main", "pool_section") or "youtube_leastload"
+local managed_group = uci:get("vless-node-curator", "main", "node_group") or "GruVPN"
+local function managed_active() return xvsettings and uci:get(c_config,managed_pool,"type")=="sing-box" and uci:get(c_config,managed_pool,"protocol")=="_urltest" end
 local function xvdecode(v) return require("luci.jsonc").parse(api.base64Decode(v)) end''')
  start=s.index('\telseif szType == "vless" then')
  end=s.index("\telseif szType == 'hysteria' then",start)
@@ -31,6 +33,8 @@ local function xvdecode(v) return require("luci.jsonc").parse(api.base64Decode(v
  # Insert after the final transport rejection, before leaving this VLESS branch.
  tail='\t\t\t\treturn nil\n\t\t\tend\n\t\tend\n'
  if not v.endswith(tail): raise SystemExit("VLESS tail mismatch")
+ v=once(v,'result.xhttp_mode = params.mode or "auto"','result.xhttp_mode = (xvsettings and result.type=="sing-box") and (params.mode or "") or (params.mode or "auto")')
+ v=once(v,'result.encryption = params.encryption or "none"','result.encryption = params.encryption or "none"\n\t\t\tif xvsettings and result.type=="sing-box" then result.xvcore_key_share=params.key_share or params.keyShare end')
  v=v[:-len(tail)]+'''				return nil
 			end
 			if result.type == "sing-box" and xvsettings then
@@ -70,6 +74,18 @@ local function xvdecode(v) return require("luci.jsonc").parse(api.base64Decode(v
 				end
 				config.set(config)
 				if not config.newNodes''')
+ s=once(s,'local parsed_nodes = parse_link(raw_data, "2", remark, value)','''local parsed_nodes = parse_link(raw_data, "2", remark, value)
+					if managed_active() and remark==managed_group and #parsed_nodes==0 then
+						uci:revert(c_config)
+						error("xvcore: managed subscription returned no compatible nodes; old configuration retained",0)
+					end''')
+ s=once(s,'\txpcall(execute, function(e)','\tlocal completed = xpcall(execute, function(e)')
+ s=once(s,'\tlog(0, i18n.translate("Subscription complete...") .. "\\n")','''	if not completed then
+		uci:revert(c_config)
+		update_lock:close()
+		os.exit(1)
+	end
+	log(0, i18n.translate("Subscription complete...") .. "\\n")''')
  return s
 def policy(s):
  s=once(s,'function M.candidates(uci, scope)','''function M.backend_ok(uci, n)

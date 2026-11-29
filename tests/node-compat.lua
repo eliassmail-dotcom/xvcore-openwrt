@@ -23,3 +23,7 @@ assert(converted[".name"]=="stable" and converted.type=="sing-box" and converted
 r.unmappedOption="1";assert(not pcall(c.convert,r,function() return {} end))
 r.unmappedOption=nil;r.transport="mkcp";assert(not pcall(c.convert,r,function() return {} end))
 print("Stable-ID migration tests passed")
+
+local x=c.check(node(),function()return {scMaxConcurrentPosts=2,serverMaxHeaderBytes=8192,noSSEHeader=true,scMaxBufferedPosts=4,scStreamUpServerSecs="5-10",xmux={maxConnections={2},hKeepAlivePeriod="0"}} end)
+assert(x.sc_max_concurrent_posts==2 and x.server_max_header_bytes==8192 and x.no_sse_header and x.sc_max_buffered_posts==4 and x.sc_stream_up_server_secs=="5-10" and x.xmux.max_connections=="2-2" and x.xmux.h_keep_alive_period==0)
+print("Additional XHTTP schema fields passed")

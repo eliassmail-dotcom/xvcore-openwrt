@@ -40,3 +40,22 @@ local disabled={type="vless",detour="direct"}
 xv.config({outbounds={disabled,marked}},{ip_race="0"},true)
 assert(disabled.detour=="direct" and not disabled.tcp_concurrent)
 print("IP Race detour and mark regression tests passed")
+
+local h={type="sing-box",protocol="vless",address="example.org",port="443",uuid=node.uuid,transport="xhttp",tls="1",alpn="h3",finalmask="encoded"}
+local function mask() return {udp={{type="salamander",settings={password="test-password"}}},quicParams={congestion="bbr",maxIdleTimeout=30}} end
+assert(xv.validate(h,{finalmask="1"},mask))
+local z=vless({enabled=true,alpn={"h3"}})
+xv.outbound(z,h,{finalmask="1"},mask)
+assert(z.transport.finalmask_udp[1].type=="salamander" and z.transport.quic_params.congestion=="bbr")
+h.alpn="h2";assert(not pcall(xv.validate,h,{finalmask="1"},mask))
+h.alpn="h3";h.reality="1";assert(not pcall(xv.validate,h,{finalmask="1"},mask))
+local function hy(fp,detour,transport,share)
+ return {type="vless",detour=detour,transport=transport,tls={enabled=true,utls={enabled=true,fingerprint=fp},reality={enabled=true,key_share=share}}}
+end
+local good=hy("chrome","direct");local edge=hy("edge");local chain=hy("chrome","proxy");local xh=hy("chrome",nil,{type="xhttp"});local classical=hy("chrome",nil,nil,"classical")
+local conf2={outbounds={good,edge,chain,xh,classical,marked}}
+xv.config(conf2,{key_share="selective",ip_race="1",sniff_guard="record_fragment"},true)
+assert(good.tls.reality.key_share=="hybrid" and good.routing_mark==255 and not good.detour)
+assert(not edge.tls.reality.key_share and not chain.tls.reality.key_share and not xh.tls.reality.key_share and classical.tls.reality.key_share=="classical")
+assert(conf2.lx.sniff_guard.nodes.outbound_type[1]=="vless" and conf2.lx.sniff_guard.nodes.sni_mismatch and conf2.lx.sniff_guard.override==false)
+print("FinalMask H3, selective hybrid and scoped Sniff Guard tests passed")

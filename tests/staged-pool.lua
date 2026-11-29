@@ -42,4 +42,5 @@ reset();assert(run("stage","xh"));assert(data.passwall2.pool.urltest_node[1]=="x
 reset();data.passwall2.route.some_rule="keep";assert(not run("stage") and writes==0)
 reset();assert(not run("stage","bad") and writes==0)
 reset();data.passwall2.pool.balancing_node={"bad"};assert(not run("stage") and writes==0)
-print("6 staging scenarios passed: plan, stable IDs, explicit seed, external reference, rejected candidate, empty pool")
+reset();data.passwall2.pool.balancing_node={"bad"};assert(run("plan") and writes==0 and commits==0)
+print("7 staging scenarios passed: plan, stable IDs, explicit seed, external reference, rejected candidate, empty pool")

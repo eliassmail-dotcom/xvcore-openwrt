@@ -1,7 +1,7 @@
 name: OpenWrt integration candidate
 on:
   push:
-    branches: [feature/openwrt-r03-node-compat]
+    branches: [feature/passwall2-transport-parity]
   workflow_dispatch:
 permissions:
   contents: read

@@ -8,9 +8,12 @@ local function put(t,k,v)
 end
 local strs={host="host",path="path",mode="mode",sessionIDPlacement="session_placement",sessionPlacement="session_placement",sessionIDKey="session_key",sessionKey="session_key",sessionIDTable="session_table",sessionTable="session_table",seqPlacement="seq_placement",seqKey="seq_key",uplinkDataPlacement="uplink_data_placement",uplinkDataKey="uplink_data_key",uplinkHTTPMethod="uplink_http_method",xPaddingPlacement="x_padding_placement",xPaddingKey="x_padding_key",xPaddingHeader="x_padding_header",xPaddingMethod="x_padding_method"}
 local ranges={xPaddingBytes="x_padding_bytes",sessionIDLength="session_length",sessionLength="session_length",uplinkChunkSize="uplink_chunk_size",scMaxEachPostBytes="sc_max_each_post_bytes",scMinPostsIntervalMs="sc_min_posts_interval_ms"}
-local bools={noGRPCHeader="no_grpc_header",xPaddingObfsMode="x_padding_obfs_mode"}
+local bools={noGRPCHeader="no_grpc_header",xPaddingObfsMode="x_padding_obfs_mode",noSSEHeader="no_sse_header"}
+-- Documented accepted-but-ignored server/legacy fields are not client requirements.
+local ints={scMaxConcurrentPosts="sc_max_concurrent_posts",serverMaxHeaderBytes="server_max_header_bytes",scMaxBufferedPosts="sc_max_buffered_posts"}
+ranges.scStreamUpServerSecs="sc_stream_up_server_secs"
 local xmux={maxConcurrency="max_concurrency",maxConnections="max_connections",cMaxReuseTimes="c_max_reuse_times",hMaxRequestTimes="h_max_request_times",hMaxReusableSecs="h_max_reusable_secs",hKeepAlivePeriod="h_keep_alive_period"}
-for _,m in ipairs({strs,ranges,bools,xmux}) do
+for _,m in ipairs({strs,ranges,bools,xmux,ints}) do
  local keys={}
  for _,v in pairs(m) do keys[v]=v end
  for k,v in pairs(keys) do m[k]=v end
@@ -44,6 +47,7 @@ function M.xhttp(n,decode)
    elseif strs[k] then put(t,strs[k],str(v))
    elseif ranges[k] then put(t,ranges[k],range(v))
    elseif bools[k] then put(t,bools[k],bool(v))
+   elseif ints[k] then local x=tonumber(v);if not x or x%1~=0 or x<0 or x>2147483647 then fail("invalid XHTTP integer") end;put(t,ints[k],x)
    elseif k=="headers" then
     if t.headers or type(v)~="table" then fail("invalid XHTTP headers") end
     for name,val in pairs(v) do
@@ -59,9 +63,12 @@ function M.xhttp(n,decode)
      local mapped=xmux[key]
      if not mapped then fail("unsupported XHTTP xmux field") end
      if mapped=="h_keep_alive_period" then
-      if type(y)~="number" or y%1~=0 then fail("invalid XHTTP keepalive") end
+      y=tonumber(y);if not y or y%1~=0 or math.abs(y)>2147483647 then fail("invalid XHTTP keepalive") end
      else
-      if type(y)=="table" and #y==2 then y=range(y[1]).."-"..range(y[2]) end
+      if type(y)=="table" and (#y==1 or #y==2) then
+        local a,b=y[1],y[#y];if type(a)~="number" or type(b)~="number" then fail("invalid XHTTP xmux array") end
+        y=range(a).."-"..range(b)
+      end
       y=range(y)
      end
      put(t.xmux,mapped,y)
@@ -84,6 +91,7 @@ function M.check(n,decode)
  if present(n.reality_mldsa65Verify) or present(n.tls_pinSHA256) or present(n.tls_CertByName) then fail("unsupported verification field") end
  if t=="grpc" and n.grpc_mode=="multi" then fail("unsupported gRPC mode") end
  if t=="tcp" and present(n.tcp_guise) and n.tcp_guise~="none" then fail("unsupported TCP header") end
+ if present(n.xvcore_key_share) and n.xvcore_key_share~="hybrid" and n.xvcore_key_share~="classical" then fail("unsupported key share") end
  if t=="xhttp" then return M.xhttp(n,decode) end
  return nil
 end
@@ -120,7 +128,7 @@ function M.convert(n,decode)
  if n.type=="sing-box" then M.check(n,decode);return n end
  if n.type~="Xray" and n.type~="xray" or n.protocol~="vless" then fail("not an Xray VLESS leaf") end
  local allowed={}
- for k in ("type protocol group remarks address port uuid transport timeout add_mode encryption flow tls tls_serverName alpn utls fingerprint ech ech_config ech_query_server_name reality reality_publicKey reality_shortId reality_spiderX use_mldsa65Verify reality_mldsa65Verify tls_allowInsecure tls_pinSHA256 tls_CertByName tcp_fast_open tcp_guise tcp_guise_http_host tcp_guise_http_path ws_host ws_path http_host http_path grpc_serviceName grpc_mode httpupgrade_host httpupgrade_path xhttp_host xhttp_path xhttp_mode xhttp_extra use_xhttp_extra download_address use_finalmask finalmask domain_resolver domain_resolver_dns domain_resolver_dns_https domain_strategy chain_proxy preproxy_node to_node outbound_iface mux"):gmatch("%S+") do allowed[k]=true end
+ for k in ("type protocol group remarks address port uuid transport timeout add_mode encryption flow tls tls_serverName alpn utls fingerprint ech ech_config ech_query_server_name reality reality_publicKey reality_shortId reality_spiderX use_mldsa65Verify reality_mldsa65Verify tls_allowInsecure tls_pinSHA256 tls_CertByName tcp_fast_open tcp_guise tcp_guise_http_host tcp_guise_http_path ws_host ws_path http_host http_path grpc_serviceName grpc_mode httpupgrade_host httpupgrade_path xhttp_host xhttp_path xhttp_mode xhttp_extra use_xhttp_extra download_address use_finalmask finalmask xvcore_key_share domain_resolver domain_resolver_dns domain_resolver_dns_https domain_strategy chain_proxy preproxy_node to_node outbound_iface mux"):gmatch("%S+") do allowed[k]=true end
  local out={}
  for k,v in pairs(n) do
   if k:sub(1,1)~="." and not allowed[k] and present(v) then fail("unmapped Xray field") end
