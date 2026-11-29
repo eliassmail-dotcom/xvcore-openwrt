@@ -1,0 +1,20 @@
+name: OpenWrt RAM diagnostics
+on:
+  push:
+    branches: [experiment/openwrt-ram-r05]
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sh -n scripts/ram-sampler.sh
+          python3 tests/ram-sampler.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xvcore-ram-router-diagnostics
+          path: |
+            scripts/ram-sampler.sh
+            docs/RAM-R05.md
