@@ -1,0 +1,6 @@
+PASSWALL2_REPOSITORY=https://github.com/Openwrt-Passwall/openwrt-passwall2.git
+PASSWALL2_COMMIT=47d9e2846ae5721525f2e36486469bc76d7a904f
+PASSWALL2_PACKAGES_REPOSITORY=https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git
+PASSWALL2_PACKAGES_COMMIT=1ad22706a9377880628a6fd334c6a20298d1281e
+PASSWALL2_INSTALLED_VERSION=26.11.23-r1
+# Both upstream commits verified via GitHub. Installed binary/package provenance not established.
