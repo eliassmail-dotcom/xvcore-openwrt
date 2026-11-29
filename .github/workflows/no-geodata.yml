@@ -1,0 +1,43 @@
+name: OpenWrt static-only PassWall IPK
+on:
+  push:
+    branches: [experiment/openwrt-no-geodata]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch and verify original official package and source
+        run: |
+          set -eux
+          mkdir dist
+          curl -fL --retry 3 'https://github.com/Openwrt-Passwall/openwrt-passwall2/releases/download/26.11.23-1/luci-app-passwall2_26.11.23-r1_all.ipk' -o dist/luci-app-passwall2_26.11.23-r1_all.ipk
+          echo 'e15b5f987ff8b19a6b3b248a5309af3553d4e48e52af0fdf4d25499ec5daafdc  dist/luci-app-passwall2_26.11.23-r1_all.ipk' | sha256sum -c -
+          git clone --depth 1 --branch 26.11.23-1 https://github.com/Openwrt-Passwall/openwrt-passwall2.git /tmp/pw
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
+      - name: Repack minimal package and check source equivalent
+        run: |
+          set -eux
+          python3 scripts/repack_geo_ipk.py dist/luci-app-passwall2_26.11.23-r1_all.ipk dist/luci-app-passwall2_26.11.23-r2_all.ipk
+          python3 scripts/patch_geo_dependencies.py /tmp/pw
+          git -C /tmp/pw diff --check
+          git -C /tmp/pw diff --exit-code -- luci-app-passwall2/root/usr/share/passwall2/nftables.sh luci-app-passwall2/root/usr/share/passwall2/iptables.sh luci-app-passwall2/root/usr/share/passwall2/direct_ip luci-app-passwall2/luasrc/passwall2/util_xray.lua luci-app-passwall2/luasrc/passwall2/util_sing-box.lua
+          ! grep -Eq '\+v2ray-geo(ip|site)' /tmp/pw/luci-app-passwall2/Makefile
+          grep -q '+geoview' /tmp/pw/luci-app-passwall2/Makefile
+          luac5.1 -p /tmp/pw/luci-app-passwall2/root/usr/share/passwall2/rule_update.lua
+          ! lua5.1 /tmp/pw/luci-app-passwall2/root/usr/share/passwall2/rule_update.lua log all cron
+          lua5.1 passwall2/static-rules/test.lua
+          luac5.1 -p passwall2/static-rules/preflight.lua
+          git -C /tmp/pw diff > dist/geo-dependencies.patch
+          cp passwall2/static-rules/{preflight,static_rules}.lua dist/
+          cp docs/NO-GEODATA-R05.md scripts/ram-sampler.sh dist/
+          printf '%s\n' "$GITHUB_SHA" > dist/COMMIT
+          (cd dist && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xvcore-passwall-no-geodata-candidate
+          path: dist/
+          if-no-files-found: error
