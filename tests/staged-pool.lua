@@ -28,7 +28,7 @@ package.preload["uci"]=function()return {cursor=function(conf,delta)
  commit=function(_,c)commits=commits+1;return true end}
 end}end
 local function run(mode,...)
- arg={mode,"/tmp/xvcore-stage-test",...}
+ _G.arg={mode,"/tmp/xvcore-stage-test",...}
  return pcall(dofile,"scripts/prepare-pool.lua")
 end
 reset();assert(run("plan"));assert(writes==0 and commits==0)
