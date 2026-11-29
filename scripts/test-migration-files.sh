@@ -12,7 +12,7 @@ cleanup(){
   [ -z "$dir" ] || rm -rf "$dir"
 }
 trap cleanup EXIT
-for scenario in restore apply-fail corrupt unlisted drift symlink hardlink timeout; do
+for scenario in restore apply-fail corrupt unlisted drift symlink hardlink timeout payload-changed payload-missing payload-manifest partial-payload plan-changed driver-changed snapshot-changed engine-changed; do
   id="fixture$$$(echo "$scenario" | tr -d "-")"
   root="/tmp/xvcore-fixture-$id"; dir="/tmp/xvcore-migration-$id"
   [ ! -e "$root" ] && [ ! -e "$dir" ] || exit 1
@@ -37,7 +37,16 @@ set -eu
 # Verify descriptors are closed at service driver entry.
 for fd in 7 8 9; do [ ! -e "/proc/$$/fd/$fd" ] || exit 1; done
 case "$1" in
-quiescent|stop|start-old|verify-old|verify-new) :;;
+quiescent|start-old|verify-old|verify-new) :;;
+stop)
+  if [ "$(cat "$3/service-baseline")" = partial-payload ]; then
+    if [ ! -e "$3/first-stop" ]; then
+      : >"$3/first-stop"; rm "$3/payload/usr/lib/lua/luci/passwall2/xvcore.lua"
+    elif [ ! -e "$3/partial-observed" ]; then
+      [ "$(cat "$2/etc/config/passwall2")" = new ] && [ ! -e "$2/usr/lib/lua/luci/passwall2/xvcore.lua" ] || exit 1
+      : >"$3/partial-observed"
+    fi
+  fi;;
 start-new)
   printf new-state >"$2/etc/vless-node-curator/state.tsv"
   printf added >"$2/etc/vless-node-curator/new.tsv"
@@ -46,27 +55,52 @@ start-new)
 *) exit 1;;
 esac
 EOF
-  for op in apply restore; do printf '#!/bin/sh\nexec /bin/sh "%s" %s "%s" "%s"\n' "$engine" "$op" "$dir" "$root" >"$dir/$op.sh"; done
+  cp "$engine" "$dir/engine.sh"
+  for op in apply restore; do printf '#!/bin/sh\nexec /bin/sh "%s" %s "%s" "%s"\n' "$dir/engine.sh" "$op" "$dir" "$root" >"$dir/$op.sh"; done
   case "$scenario" in
     unlisted) printf bad >"$dir/payload/extra";;
     symlink) rm "$root/etc/vless-node-curator/state.tsv"; ln -s "$root/outside" "$root/etc/vless-node-curator/state.tsv";;
     hardlink) ln "$root/etc/config/passwall2" "$root/hardlink";;
   esac
   case "$scenario" in
-    unlisted|symlink|hardlink) if sh "$engine" prepare "$dir" "$root"; then exit 1; fi;;
+    unlisted|symlink|hardlink) if sh "$dir/engine.sh" prepare "$dir" "$root"; then exit 1; fi;;
     *)
-      sh "$engine" prepare "$dir" "$root"
+      sh "$dir/engine.sh" prepare "$dir" "$root"
       case "$scenario" in
-        corrupt) printf bad >"$dir/before/etc/config/passwall2"; if sh "$engine" verify "$dir" "$root"; then exit 1; fi;;
-        drift) printf drift >"$root/etc/config/passwall2"; if sh "$engine" verify "$dir" "$root"; then exit 1; fi;;
+        corrupt) printf bad >"$dir/before/etc/config/passwall2"; if sh "$dir/engine.sh" verify "$dir" "$root"; then exit 1; fi;;
+        drift) printf drift >"$root/etc/config/passwall2"; if sh "$dir/engine.sh" verify "$dir" "$root"; then exit 1; fi;;
         *)
-          sh "$engine" verify "$dir" "$root"
+          sh "$dir/engine.sh" verify "$dir" "$root"
           seconds=20; [ "$scenario" != timeout ] || seconds=3
           sh "$watchdog" arm "$dir" "$seconds" & wp=$!
           n=0; while [ ! -f "$dir/status" ]; do n=$((n+1)); [ "$n" -le 10 ] || exit 1; sleep 1; done
           if [ "$scenario" = timeout ]; then wait "$wp"; wp="";
-          elif [ "$scenario" = apply-fail ]; then if sh "$watchdog" write "$dir"; then exit 1; fi;
-          else sh "$watchdog" write "$dir"; [ "$(cat "$root/etc/config/passwall2")" = new ]; sh "$watchdog" rollback "$dir"; fi
+          elif [ "$scenario" = apply-fail ] || [ "$scenario" = partial-payload ]; then
+            if sh "$watchdog" write "$dir"; then exit 1; fi
+            if [ "$scenario" = partial-payload ]; then [ -f "$dir/partial-observed" ]; fi
+          else
+            sh "$watchdog" write "$dir"; [ "$(cat "$root/etc/config/passwall2")" = new ]
+            case "$scenario" in
+              payload-changed) printf damaged >"$dir/payload/etc/config/passwall2";;
+              payload-missing) rm -rf "$dir/payload";;
+              payload-manifest) rm "$dir/payload.manifest" "$dir/PAYLOAD-SEALED";;
+              plan-changed) printf 'S tmp/vless-node-curator.log\n' >>"$dir/plan";;
+              driver-changed) printf '\n# changed\n' >>"$dir/services.sh";;
+              snapshot-changed) printf damaged >"$dir/before/etc/config/passwall2";;
+              engine-changed) printf '\n# changed\n' >>"$dir/engine.sh";;
+            esac
+            case "$scenario" in
+              plan-changed|driver-changed|snapshot-changed|engine-changed)
+                if sh "$watchdog" rollback "$dir"; then exit 1; fi
+                [ "$(cat "$dir/status")" = restore_failed ]
+                [ "$(cat "$root/etc/config/passwall2")" = new ]
+                if wait "$wp"; then exit 1; fi; wp=""
+                [ "$(cat "$root/outside")" = untouched ]
+                cleanup; root=""; dir=""; wp=""
+                printf "PASS %s\n" "$scenario"; continue;;
+              *) sh "$watchdog" rollback "$dir";;
+            esac
+          fi
           sh "$watchdog" rollback "$dir"
           if [ -n "$wp" ]; then wait "$wp"; wp=""; fi
           [ "$(cat "$dir/status")" = restored ]
@@ -80,4 +114,4 @@ EOF
   cleanup; root=""; dir=""; wp=""
   printf "PASS %s\n" "$scenario"
 done
-echo "8 portable callback fixture cases passed"
+echo "16 portable callback fixture cases passed"

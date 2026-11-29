@@ -114,14 +114,33 @@ payload_manifest(){
     data=$(entry "$dir/payload/$path") || fail "bad payload"; printf "%s %s\n" "$path" "$data" >>"$out"
   done <"$dir/plan"
 }
-verify_seal(){
-  [ -f "$dir/SEALED" ] && [ ! -L "$dir/SEALED" ] || fail "snapshot not sealed"
-  (cd "$dir" && sha256sum -c SEALED >/dev/null) || fail "seal corrupted"
-  [ -d "$dir/before" ] && [ ! -L "$dir/before" ] || fail "missing or symlink snapshot"
-  check_payload
-  manifest "$dir/before" "$dir/check.$$"; cmp -s "$dir/check.$$" "$dir/before.manifest" || fail "snapshot contents/metadata mismatch"; rm -f "$dir/check.$$"
-  payload_manifest "$dir/check.$$"; cmp -s "$dir/check.$$" "$dir/payload.manifest" || fail "payload mismatch"; rm -f "$dir/check.$$"
+# Independent restore and install seals. The restore path must never read payload.
+# Fixed filenames, no sha256sum -c on a potentially changed path list.
+restore_seal(){
+  (cd "$dir" && sha256sum plan before.manifest services.sh service-baseline apply.sh restore.sh engine.sha256)
 }
+engine_digest(){ sha256sum "$0" | awk '{print $1}'; }
+verify_restore(){
+  local name
+  for name in SEALED plan before.manifest services.sh service-baseline apply.sh restore.sh engine.sha256; do
+    [ -f "$dir/$name" ] && [ ! -L "$dir/$name" ] || fail "missing or symlink restore input: $name"
+  done
+  restore_seal >"$dir/check-seal.$" || fail "cannot calculate restore seal"
+  cmp -s "$dir/check-seal.$" "$dir/SEALED" || fail "restore seal corrupted"
+  rm -f "$dir/check-seal.$"
+  [ "$(engine_digest)" = "$(cat "$dir/engine.sha256")" ] || fail "engine changed"
+  [ -d "$dir/before" ] && [ ! -L "$dir/before" ] || fail "missing or symlink snapshot"
+  manifest "$dir/before" "$dir/check.$"; cmp -s "$dir/check.$" "$dir/before.manifest" || fail "snapshot contents/metadata mismatch"; rm -f "$dir/check.$"
+}
+verify_payload(){
+  [ -f "$dir/PAYLOAD-SEALED" ] && [ ! -L "$dir/PAYLOAD-SEALED" ] && [ -f "$dir/payload.manifest" ] && [ ! -L "$dir/payload.manifest" ] || fail "missing payload seal"
+  (cd "$dir" && sha256sum payload.manifest) >"$dir/check-seal.$" || fail "cannot calculate payload seal"
+  cmp -s "$dir/check-seal.$" "$dir/PAYLOAD-SEALED" || fail "payload seal corrupted"
+  rm -f "$dir/check-seal.$"
+  check_payload
+  payload_manifest "$dir/check.$"; cmp -s "$dir/check.$" "$dir/payload.manifest" || fail "payload mismatch"; rm -f "$dir/check.$"
+}
+verify_seal(){ verify_restore; verify_payload; }
 # Service driver is supplied from actual device inventory. It runs synchronously,
 # must check health/actual processes not just init.d status. Never receives lock fds.
 driver(){ timeout -k 5 60 /bin/sh "$dir/services.sh" "$1" "$root" "$dir" 7>&- 8>&- 9>&- || fail "service driver $1 failed"; }
@@ -160,7 +179,9 @@ prepare)
   manifest "$prefix" "$dir/before.manifest"; copy_snapshot
   manifest "$dir/before" "$dir/check.$$"; cmp -s "$dir/check.$$" "$dir/before.manifest" || fail "snapshot differs"; rm -f "$dir/check.$$"
   payload_manifest "$dir/payload.manifest"
-  (cd "$dir" && sha256sum plan before.manifest payload.manifest services.sh service-baseline > SEALED)
+  engine_digest >"$dir/engine.sha256"
+  restore_seal >"$dir/SEALED"
+  (cd "$dir" && sha256sum payload.manifest > PAYLOAD-SEALED)
   verify_seal; echo "SNAPSHOT VERIFIED";;
 verify) verify_seal; driver quiescent; manifest "$prefix" "$dir/check.$$"; cmp -s "$dir/check.$$" "$dir/before.manifest" || fail "live baseline changed"; rm -f "$dir/check.$$";;
 apply)
@@ -170,7 +191,13 @@ apply)
   # Mark before first mutation; rollback with no marker never overwrites unrelated edits.
   : >"$dir/mutation-started"
   driver stop
-  while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do [ "$mode" = F ] || continue; install_one "$dir/payload/$path" "$prefix/$path" F; done <"$dir/plan"
+  while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
+    [ "$mode" = F ] || continue
+    checkpath "$path" "$dir/payload"
+    filemeta "$dir/payload/$path" >/dev/null
+    install_one "$dir/payload/$path" "$prefix/$path" F
+  done <"$dir/plan"
+  verify_payload
   while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
     [ "$mode" = F ] || continue
     [ "$(entry "$prefix/$path")" = "$(entry "$dir/payload/$path")" ] || fail "installed file differs: $path"
@@ -178,7 +205,7 @@ apply)
   driver start-new; driver verify-new; check_budget;;
 restore)
   [ "$(cat "$dir/status")" = restoring ] || fail "restore only via watchdog rollback"
-  verify_seal; driver quiescent
+  verify_restore; driver quiescent
   if [ -e "$dir/mutation-started" ]; then
     driver stop
     while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
