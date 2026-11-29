@@ -2433,15 +2433,17 @@ local execute = function()
 			end)
 		end
 
+		if #subscribe_list == 0 then error("xvcore: no subscription sources requested",0) end
 		local manual_sub = arg[3] == "manual"
 
 		for index, value in ipairs(subscribe_list) do
 			local cfgid = value[".name"]
+			if not cfgid or value[".type"]~="subscribe_list" then error("xvcore: invalid subscription source",0) end
 			local remark = value.remark or ""
 			local url = value.url or ""
 			local headers
 
-			local url_is_local
+			local url_is_local, tmp_file, fetch_failed
 			if fs.access(url) then
 				-- debug, reads local files.
 				log(1, i18n.translatef("Start subscribing: %s", '【' .. remark .. '】' .. url))
@@ -2456,15 +2458,17 @@ local execute = function()
 				local return_code
 				return_code, value.http_code, headers = curl(url, tmp_file, ua, access_mode, value.hwid)
 				if return_code ~= 0 then
+					fetch_failed = true
 					fail_list[#fail_list + 1] = value
 					luci.sys.call("rm -f " .. tmp_file)
 				end
 			end
-			if fs.access(tmp_file) then
+			if not fetch_failed and fs.access(tmp_file) then
 				if luci.sys.call("[ -f " .. tmp_file .. " ] && sed -i -e '/^[ \t]*$/d' -e '/^[ \t]*\r$/d' " .. tmp_file) == 0 then
-					local f = io.open(tmp_file, "r")
+					local f = assert(io.open(tmp_file, "r"),"xvcore: cannot open subscription data")
 					local stdout = f:read("*all")
 					f:close()
+					if stdout==nil then error("xvcore: cannot read subscription data",0) end
 					local raw_data = api.trim(stdout)
 					local auto_dns = value.domain_resolver == nil or value.domain_resolver == ""
 					local resolver
@@ -2500,6 +2504,9 @@ local execute = function()
 							end
 						end
 					end
+					if #parsed_nodes==0 then
+						error("xvcore: subscription returned no compatible nodes; old configuration retained",0)
+					end
 					local old_md5 = value.md5 or ""
 					local md5_content = jsonStringify(parsed_nodes)
 					if value.domain_resolver and value.domain_resolver ~= "" and value.domain_resolver ~= "disable" then
@@ -2532,6 +2539,8 @@ local execute = function()
 				else
 					luci.sys.call("rm -f " .. tmp_file)
 				end
+			elseif not fetch_failed then
+				fail_list[#fail_list + 1] = value
 			end
 		end
 
@@ -2539,6 +2548,7 @@ local execute = function()
 			for index, value in ipairs(fail_list) do
 				log(1, i18n.translatef("[%s] Subscription failed. This could be due to an invalid subscription address or a network issue. Please diagnose the problem! [%s]", value.remark, tostring(value.http_code)))
 			end
+			error("xvcore: subscription batch failed; old configuration retained",0)
 		end
 		local nodes_changed = update_node(0)
 		local info_changed = update_subscribe_info()

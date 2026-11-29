@@ -94,8 +94,16 @@ function M.outbound(o, node, s, decode)
       if quic then o.transport.quic_params=quic end
     end
     if #masks > 0 then
-      if o.transport then error("xvcore: TCP FinalMask with HTTP transport is not validated",0) end
       if tls and tls.enabled then
+        -- ClientHello shaping lives in the shared TLS dialer, not the raw VLESS TCP wrapper.
+        -- XHTTP H1/H2 and gRPC use it; QUIC cannot carry TLS records.
+        if o.transport then
+          local kind=o.transport.type
+          if kind~="xhttp" and kind~="grpc" then error("xvcore: TLS FinalMask with this transport is not validated",0) end
+          if type(tls.alpn)=="table" then
+            for _,v in ipairs(tls.alpn) do if v=="h3" then error("xvcore: TCP TLS FinalMask cannot be used over HTTP/3",0) end end
+          end
+        end
         local mask = masks[1]
         if #masks ~= 1 or mask.type ~= "fragment" or type(mask.settings) ~= "table" or mask.settings.packets ~= "tlshello" then
           error("xvcore: unsupported TCP FinalMask with TLS/REALITY", 0)
