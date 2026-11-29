@@ -87,22 +87,7 @@ xvcore_test_mark() {
     fi
   } | LC_ALL=C sort | sha256sum | cut -d ' ' -f1''')
     # Always use SOCKS even if the caller's environment has NO_PROXY.
-    marker='--socks5-hostname "127.0.0.1:
-    return once(s,'[ "$mode" = manual ] && ids=$(uci -q get "$pkg.$section.balancing_node")','''field=balancing_node
-[ "$(uci -q get "$pkg.$section.protocol")" != _urltest ] || field=urltest_node
-[ "$mode" = manual ] && ids=$(uci -q get "$pkg.$section.$field")''')
-def reset(s):
-    if s.count("pidof xray 2>/dev/null || true")!=2: raise SystemExit("Reset context mismatch")
-    return s.replace("pidof xray 2>/dev/null || true","pidof xray sing-box xvcore 2>/dev/null || true")
-def controller(s):
-    return once(s,'  local raw_pool = uci:get_list("passwall2", section, "balancing_node") or {}','''  local field = uci:get("passwall2", section, "protocol") == "_urltest" and "urltest_node" or "balancing_node"
-  local raw_pool = uci:get_list("passwall2", section, field) or {}''')
-changes=[edit("usr/libexec/vless-node-curator",worker),
-         edit("usr/libexec/vless-node-curator-current-node",current),
-         edit("usr/libexec/vless-node-curator-reset",reset),
-         edit("usr/lib/lua/luci/controller/vless_node_curator.lua",controller)]
-for path,new in changes: path.write_text(new)
-
+    marker='--socks5-hostname "127.0.0.1:$'
     if s.count(marker)!=5: raise SystemExit("Unexpected SOCKS curl count")
     s=s.replace(marker, '--noproxy "" '+marker)
     return s
