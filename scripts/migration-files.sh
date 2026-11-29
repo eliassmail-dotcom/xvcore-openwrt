@@ -52,20 +52,21 @@ tree_manifest(){
 }
 manifest(){
   local base out mode path extra x data; base="$1"; out="$2"; : >"$out"
-  while read -r mode path extra; do
+  while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
     checkpath "$path" "$base"
     x="$base/$path"
     if [ "$mode" = T ] && [ -d "$x" ]; then
       tree_manifest "$x" "$dir/tree.$$"; sed "s|^|$path/|" "$dir/tree.$$" >>"$out"; rm -f "$dir/tree.$$"
     else
       [ ! -d "$x" ] || fail "unexpected directory: $path"
+      if [ "$mode" = T ] && [ -e "$x" ]; then fail "state tree must be directory"; fi
       data=$(entry "$x") || fail "bad entry: $path"; printf "%s %s\n" "$path" "$data" >>"$out"
     fi
   done <"$dir/plan"
 }
 validate_plan(){
   local mode path extra old; [ -s "$dir/plan" ] || fail "empty plan"; : >"$dir/paths.$$"
-  while read -r mode path extra; do
+  while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
     [ -z "${extra:-}" ] || fail "extra plan field"
     case "$mode" in F|S|T) ;; *) fail "unknown plan mode";; esac
     validpath "$path" || fail "invalid plan path"
@@ -87,7 +88,7 @@ validate_plan(){
 }
 copy_snapshot(){
   local mode path extra src dst; mkdir -m 700 "$dir/before"
-  while read -r mode path extra; do
+  while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
     src="$prefix/$path"; dst="$dir/before/$path"; mkdir -p "${dst%/*}"
     if [ -e "$src" ]; then cp -a "$src" "$dst" || fail "snapshot copy failed"; fi
   done <"$dir/plan"
@@ -95,7 +96,7 @@ copy_snapshot(){
 check_payload(){
   local mode path extra; [ -d "$dir/payload" ] && [ ! -L "$dir/payload" ] || fail "missing payload"
   : >"$dir/expected.$$"
-  while read -r mode path extra; do
+  while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
     [ "$mode" = F ] || continue
     checkpath "$path" "$dir/payload"
     filemeta "$dir/payload/$path" >/dev/null
@@ -108,7 +109,7 @@ check_payload(){
 }
 payload_manifest(){
   local out mode path extra data; out="$1"; : >"$out"
-  while read -r mode path extra; do
+  while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
     [ "$mode" = F ] || continue
     data=$(entry "$dir/payload/$path") || fail "bad payload"; printf "%s %s\n" "$path" "$data" >>"$out"
   done <"$dir/plan"
@@ -116,6 +117,7 @@ payload_manifest(){
 verify_seal(){
   [ -f "$dir/SEALED" ] && [ ! -L "$dir/SEALED" ] || fail "snapshot not sealed"
   (cd "$dir" && sha256sum -c SEALED >/dev/null) || fail "seal corrupted"
+  [ -d "$dir/before" ] && [ ! -L "$dir/before" ] || fail "missing or symlink snapshot"
   check_payload
   manifest "$dir/before" "$dir/check.$$"; cmp -s "$dir/check.$$" "$dir/before.manifest" || fail "snapshot contents/metadata mismatch"; rm -f "$dir/check.$$"
   payload_manifest "$dir/check.$$"; cmp -s "$dir/check.$$" "$dir/payload.manifest" || fail "payload mismatch"; rm -f "$dir/check.$$"
@@ -141,6 +143,16 @@ install_one(){
 }
 assert_driver(){ [ -f "$dir/services.sh" ] && [ ! -L "$dir/services.sh" ] && [ -f "$dir/service-baseline" ] && [ ! -L "$dir/service-baseline" ] || fail "missing actual service driver/baseline"; }
 validate_plan; assert_driver
+if [ "$root" = / ]; then
+  # Required paths from the confirmed R0.4.1 installed-source manifest + overlay.
+  for path in etc/config/passwall2 etc/config/xvcore usr/lib/lua/luci/passwall2/util_sing-box.lua usr/libexec/vless-node-curator usr/libexec/vless-node-curator-current-node usr/libexec/vless-node-curator-reset usr/lib/lua/luci/controller/vless_node_curator.lua usr/lib/lua/vless_curator_policy.lua usr/libexec/vless-node-curator-policy usr/share/passwall2/subscribe.lua usr/share/passwall2/clash_subconverter.lua usr/lib/lua/luci/passwall2/xvcore.lua usr/lib/lua/luci/passwall2/xvcore_compat.lua usr/libexec/xvcore-check-probe usr/lib/lua/luci/controller/xvcore.lua usr/lib/lua/luci/model/cbi/xvcore/settings.lua; do
+    grep -Fxq "F $path" "$dir/plan" || fail "required replacement absent: $path"
+  done
+  for path in etc/config/vless-node-curator tmp/.uci/passwall2 tmp/.uci/vless-node-curator tmp/.uci/xvcore; do
+    grep -Fxq "S $path" "$dir/plan" || fail "required snapshot absent: $path"
+  done
+  grep -Fxq "T etc/vless-node-curator" "$dir/plan" || fail "Curator state snapshot absent"
+fi
 case "$op" in
 prepare)
   [ ! -e "$dir/before" ] && [ ! -e "$dir/SEALED" ] || fail "already prepared"
@@ -158,14 +170,18 @@ apply)
   # Mark before first mutation; rollback with no marker never overwrites unrelated edits.
   : >"$dir/mutation-started"
   driver stop
-  while read -r mode path extra; do [ "$mode" = F ] || continue; install_one "$dir/payload/$path" "$prefix/$path" F; done <"$dir/plan"
+  while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do [ "$mode" = F ] || continue; install_one "$dir/payload/$path" "$prefix/$path" F; done <"$dir/plan"
+  while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
+    [ "$mode" = F ] || continue
+    [ "$(entry "$prefix/$path")" = "$(entry "$dir/payload/$path")" ] || fail "installed file differs: $path"
+  done <"$dir/plan"
   driver start-new; driver verify-new; check_budget;;
 restore)
   [ "$(cat "$dir/status")" = restoring ] || fail "restore only via watchdog rollback"
   verify_seal; driver quiescent
   if [ -e "$dir/mutation-started" ]; then
     driver stop
-    while read -r mode path extra; do
+    while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
       # A previous interrupted copy may leave only this reserved transaction temp.
       tmp="$prefix/$path.xvcore-txn"; [ ! -L "$tmp" ] || fail "unexpected temp symlink"; rm -rf "$tmp"
       install_one "$dir/before/$path" "$prefix/$path" "$mode"

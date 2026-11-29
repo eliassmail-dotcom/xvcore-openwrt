@@ -28,6 +28,7 @@ jobs:
           python3 tests/watchdog.py
           busybox sh -n scripts/migration-files.sh
           sudo python3 tests/migration-files.py
+          sudo busybox sh scripts/test-migration-files.sh
           python3 tests/probe.py
           python3 -m py_compile scripts/patch-passwall.py scripts/patch-curator.py scripts/verify-core.py tests/probe.py
           python3 scripts/patch-passwall.py /tmp/passwall2
