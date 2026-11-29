@@ -15,7 +15,7 @@ fail(){ echo "migration-files: $*" >&2; exit 1; }
 # Plan: F <path> = replace with staged file; S <path> = snapshot only regular file;
 # T <path> = snapshot entire dedicated state tree. All paths canonical relative to root.
 # Whitespace, links, special files, hard-linked regular files, overlapping entries rejected.
-validpath(){ case "$1" in /*|""|*[^A-Za-z0-9_./-]*|*//*|*/|.|..|./*|../*|*/./*|*/../*|*/.|*/..) return 1;; esac; }
+validpath(){ case "$1" in /*|""|*[!A-Za-z0-9_./-]*|*//*|*/|.|..|./*|../*|*/./*|*/../*|*/.|*/..) return 1;; esac; }
 checkpath(){
   local rel base p rest; rel="$1"; base="$2"; validpath "$rel" || fail "invalid path"
   p="$base"; rest="$rel"
