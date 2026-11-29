@@ -59,3 +59,22 @@ assert(good.tls.reality.key_share=="hybrid" and good.routing_mark==255 and not g
 assert(not edge.tls.reality.key_share and not chain.tls.reality.key_share and not xh.tls.reality.key_share and classical.tls.reality.key_share=="classical")
 assert(conf2.lx.sniff_guard.nodes.outbound_type[1]=="vless" and conf2.lx.sniff_guard.nodes.sni_mismatch and conf2.lx.sniff_guard.override==false)
 print("FinalMask H3, selective hybrid and scoped Sniff Guard tests passed")
+
+-- TLS ClientHello mask for XHTTP packet-up and gRPC, never raw TCP or QUIC.
+local function frag() return {tcp={{type="fragment",settings={packets="tlshello",length="20-40",delay="0",maxSplit="3"}}}} end
+local function testnode(kind,tls,alpn)
+ return {type="sing-box",protocol="vless",address="example.org",port="443",uuid=node.uuid,transport=kind,tls=tls,alpn=alpn,xhttp_mode="packet-up",finalmask="encoded"}
+end
+for _,kind in ipairs({"xhttp","grpc"}) do
+ local n=testnode(kind,"1","h2")
+ assert(xv.validate(n,{finalmask="1"},frag))
+ local o=vless({enabled=true,alpn={"h2"}})
+ o.transport={type=kind}
+ xv.outbound(o,n,{finalmask="1",sniff_guard="record_fragment"},frag)
+ assert(o.tls.finalmask_fragment.packets=="tlshello" and o.tls.finalmask_fragment.length=="20-40" and o.tls.finalmask_fragment.max_split=="3")
+ assert(not o.finalmask_tcp and o.transport.type==kind)
+ n.alpn="h3";assert(not pcall(xv.validate,n,{finalmask="1"},frag))
+ n.alpn="h2";n.tls="0";assert(not pcall(xv.validate,n,{finalmask="1"},frag))
+ n.tls="1";assert(not pcall(xv.validate,n,{finalmask="1"},function()return {tcp={{type="fragment",settings={packets="1-2",length="20"}}}}end))
+end
+print("TLS FinalMask over XHTTP packet-up and gRPC regression passed")

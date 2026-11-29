@@ -33,6 +33,7 @@ jobs:
           luac5.1 -p /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
           luac5.1 -p /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/clash_subconverter.lua
           python3 tests/subscribe-refresh.py /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
+          python3 tests/subscribe-batch.py /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
           luac5.1 -p /tmp/passwall2/luci-app-passwall2/luasrc/passwall2/xvcore_compat.lua
           git -C /tmp/passwall2 diff --check
           git -C /tmp/passwall2 diff --stat

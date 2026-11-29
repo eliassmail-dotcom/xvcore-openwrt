@@ -93,6 +93,38 @@ local function xvdecode(v) return require("luci.jsonc").parse(api.base64Decode(v
 						uci:revert(c_config)
 						error("xvcore: managed subscription returned no compatible nodes; old configuration retained",0)
 					end''')
+ # A start request is one batch: no nodes, account metadata, or MD5 changes
+ # are committed until EVERY requested source has been successfully read.
+ start=s.index("local execute = function()")
+ end=s.index('if arg[1] == "start" then',start)
+ v=s[start:end]
+ v=once(v,'\t\tlocal manual_sub = arg[3] == "manual"','''		if #subscribe_list == 0 then error("xvcore: no subscription sources requested",0) end
+		local manual_sub = arg[3] == "manual"''')
+ v=once(v,'local cfgid = value[".name"]\n\t\t\tlocal remark','''local cfgid = value[".name"]
+			if not cfgid or value[".type"]~="subscribe_list" then error("xvcore: invalid subscription source",0) end
+			local remark''')
+ v=once(v,'\t\t\tlocal url_is_local\n','\t\t\tlocal url_is_local, tmp_file, fetch_failed\n')
+ v=once(v,'\t\t\t\tif return_code ~= 0 then\n','\t\t\t\tif return_code ~= 0 then\n\t\t\t\t\tfetch_failed = true\n')
+ v=once(v,'\t\t\tif fs.access(tmp_file) then\n','\t\t\tif not fetch_failed and fs.access(tmp_file) then\n')
+ v=once(v,'local f = io.open(tmp_file, "r")\n\t\t\t\t\tlocal stdout = f:read("*all")\n\t\t\t\t\tf:close()','''local f = assert(io.open(tmp_file, "r"),"xvcore: cannot open subscription data")
+					local stdout = f:read("*all")
+					f:close()
+					if stdout==nil then error("xvcore: cannot read subscription data",0) end''')
+ v=once(v,'local old_md5 = value.md5 or ""','''if #parsed_nodes==0 then
+						error("xvcore: subscription returned no compatible nodes; old configuration retained",0)
+					end
+					local old_md5 = value.md5 or ""''')
+ v=once(v,'\t\t\t\telse\n\t\t\t\t\tluci.sys.call("rm -f " .. tmp_file)\n\t\t\t\tend\n\t\t\tend\n\t\tend','''				else
+					luci.sys.call("rm -f " .. tmp_file)
+				end
+			elseif not fetch_failed then
+				fail_list[#fail_list + 1] = value
+			end
+		end''')
+ v=once(v,'\t\tend\n\t\tlocal nodes_changed = update_node(0)','''			error("xvcore: subscription batch failed; old configuration retained",0)
+		end
+		local nodes_changed = update_node(0)''')
+ s=s[:start]+v+s[end:]
  s=once(s,'\txpcall(execute, function(e)','\tlocal completed = xpcall(execute, function(e)')
  s=once(s,'\tlog(0, i18n.translate("Subscription complete...") .. "\\n")','''	if not completed then
 		uci:revert(c_config)
