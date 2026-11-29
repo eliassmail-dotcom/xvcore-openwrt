@@ -1,0 +1,8 @@
+config transport 'transport'
+	option enabled '0'
+	option ip_race '1'
+	option finalmask '1'
+	option sniff_guard 'off'
+	option key_share 'auto'
+	option record_fragment '0'
+	option passive_guard '0'
