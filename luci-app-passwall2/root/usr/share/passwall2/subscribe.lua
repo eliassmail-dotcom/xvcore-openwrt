@@ -74,6 +74,13 @@ local has_ssr = api.is_finded("ssr-local") and api.is_finded("ssr-redir")
 local has_singbox = api.finded_com("sing-box")
 local has_xray = api.finded_com("xray")
 local DEFAULT_ALLOWINSECURE = true
+local xv = require "luci.passwall2.xvcore"
+local compat = require "luci.passwall2.xvcore_compat"
+local xvsettings = xv.settings(api)
+local managed_pool = uci:get("vless-node-curator", "main", "pool_section") or "youtube_leastload"
+local managed_group = uci:get("vless-node-curator", "main", "node_group") or "GruVPN"
+local function managed_active() return xvsettings and uci:get(c_config,managed_pool,"type")=="sing-box" and uci:get(c_config,managed_pool,"protocol")=="_urltest" end
+local function xvdecode(v) return require("luci.jsonc").parse(api.base64Decode(v)) end
 -- Expand each DynamicList row, preserving spaces and ignoring empty or duplicate keywords.
 local function split_filter_keywords(list)
 	local keywords, seen = {}, {}
@@ -408,12 +415,17 @@ do
 			end
 			CONFIG[#CONFIG + 1] = {
 				remarks = flag,
+				xvcore_managed = xvsettings and node_id == managed_pool and node.type == "sing-box",
 				currentNodes = currentNodes,
 				newNodes = newNodes,
 				set = function(o, newNodes)
 					if o then
 						if not newNodes then newNodes = o.newNodes end
 						uci_set(node_id, "urltest_node", newNodes or {})
+						if o.xvcore_managed then
+							if newNodes and #newNodes > 0 then uci_set(node_id, "fallback_node", newNodes[1])
+							else uci_del(node_id, "fallback_node") end
+						end
 					end
 				end
 			}
@@ -1249,7 +1261,8 @@ local function processData(szType, content, add_mode, group, sub_cfg)
 
 			if not params.type then params.type = "tcp" end
 			params.type = string.lower(params.type)
-			if ({ xhttp=true, kcp=true, mkcp=true })[params.type] and result.type ~= "Xray" and has_xray then
+			if xvsettings and result.type == "sing-box" and params.type == "splithttp" then params.type = "xhttp" end
+			if ({ xhttp=true, kcp=true, mkcp=true })[params.type] and result.type ~= "Xray" and has_xray and not xvsettings then
 				result.type = "Xray"
 			end
 			if result.type == "sing-box" and params.type == "raw" then
@@ -1304,9 +1317,14 @@ local function processData(szType, content, add_mode, group, sub_cfg)
 			if params.type == 'xhttp' or params.type == 'splithttp' then
 				result.xhttp_host = params.host
 				result.xhttp_path = params.path
-				result.xhttp_mode = params.mode or "auto"
+				result.xhttp_mode = (xvsettings and result.type=="sing-box") and (params.mode or "") or (params.mode or "auto")
 				result.use_xhttp_extra = (params.extra and params.extra ~= "") and "1" or nil
 				result.xhttp_extra = (params.extra and params.extra ~= "") and api.base64Encode(params.extra) or nil
+				if xvsettings and result.type=="sing-box" then
+					local extra=compat.uri_extra(params,jsonParse)
+					result.xhttp_extra=extra and api.base64Encode(jsonStringify(extra)) or nil
+					result.use_xhttp_extra=extra and "1" or nil
+				end
 				local success, Data = pcall(jsonParse, params.extra)
 				if success and Data then
 					local address = (Data.extra and Data.extra.downloadSettings and Data.extra.downloadSettings.address)
@@ -1319,6 +1337,7 @@ local function processData(szType, content, add_mode, group, sub_cfg)
 				result.httpupgrade_path = params.path
 			end
 			result.encryption = params.encryption or "none"
+			if xvsettings and result.type=="sing-box" then result.xvcore_key_share=params.key_share or params.keyShare end
 			result.flow = params.flow
 
 			if (not params.security or params.security == "") and params.flow then
@@ -1357,9 +1376,16 @@ local function processData(szType, content, add_mode, group, sub_cfg)
 			result.use_finalmask = (params.fm and params.fm ~= "") and "1" or nil
 			result.finalmask = (params.fm and params.fm ~= "") and api.base64Encode(params.fm) or nil
 
-			if result.type == "sing-box" and (result.transport == "mkcp" or result.transport == "xhttp") then
+			if result.type == "sing-box" and (result.transport == "mkcp" or (result.transport == "xhttp" and not xvsettings)) then
 				log(2, i18n.translatef("Skip node: %s. Because Sing-Box does not support the %s protocol's %s transmission method, Xray needs to be used instead.", result.remarks, szType, result.transport))
 				return nil
+			end
+			if result.type == "sing-box" and xvsettings then
+				local ok, accepted = pcall(xv.validate, result, xvsettings, xvdecode)
+				if not ok or accepted~=true then
+					log(2, "xvcore: skipped incompatible VLESS transport or settings")
+					return nil
+				end
 			end
 		end
 	elseif szType == 'hysteria' then
@@ -1985,6 +2011,15 @@ local function truncate_nodes(group)
 end
 
 local function select_node(nodes, config, parentConfig)
+	if parentConfig and parentConfig.xvcore_managed then
+		parentConfig.usedNodes = parentConfig.usedNodes or {}
+		local id = compat.match(config.currentNode, nodes, parentConfig.usedNodes)
+		if id then
+			parentConfig.usedNodes[id] = true
+			config.set(parentConfig, id)
+		end
+		return
+	end
 	local log_level = 1
 	if parentConfig then
 		log_level = log_level + 1
@@ -2255,12 +2290,20 @@ local function update_node(manual)
 		end)
 
 		for _, config in pairs(CONFIG) do
+			if config.xvcore_managed and (not config.currentNodes or #config.currentNodes==0) then
+				uci:revert(c_config)
+				error("xvcore: managed URLTest pool has no original members; old configuration retained",0)
+			end
 			if config.currentNodes and #config.currentNodes > 0 then
 				if config.remarks and config.currentNodes[1].log ~= false then
 					log(1, i18n.translatef("Update [%s]", config.remarks))
 				end
 				for kk, vv in pairs(config.currentNodes) do
 					select_node(nodes, vv, config)
+				end
+				if config.xvcore_managed and (not config.newNodes or #config.newNodes == 0) then
+					uci:revert(c_config)
+					error("xvcore: subscription refresh would empty managed URLTest pool; old configuration retained", 0)
 				end
 				config.set(config)
 				if not config.newNodes or #config.newNodes == 0 then
@@ -2443,6 +2486,10 @@ local execute = function()
 					-- Buffer parsing details until the parsed nodes are known to have changed.
 					log_buffer = {}
 					local parsed_nodes = parse_link(raw_data, "2", remark, value)
+					if managed_active() and remark==managed_group and #parsed_nodes==0 then
+						uci:revert(c_config)
+						error("xvcore: managed subscription returned no compatible nodes; old configuration retained",0)
+					end
 					if auto_dns and resolver and resolver.nodes then
 						for _, node in ipairs(parsed_nodes) do
 							local dns = resolver.nodes[node.address:lower():gsub("%.$", "")]
@@ -2513,7 +2560,7 @@ end
 
 if arg[1] == "start" then
 	log(0, i18n.translate("Start subscribing..."))
-	xpcall(execute, function(e)
+	local completed = xpcall(execute, function(e)
 		flush_log_buffer()
 		log(1, e)
 		if type(debug) == "table" and type(debug.traceback) == "function" then
@@ -2521,6 +2568,11 @@ if arg[1] == "start" then
 		end
 		log(1, i18n.translate("An error occurred during subscription."))
 	end)
+	if not completed then
+		uci:revert(c_config)
+		update_lock:close()
+		os.exit(1)
+	end
 	log(0, i18n.translate("Subscription complete...") .. "\n")
 elseif arg[1] == "add" then
 	local f = assert(io.open("/tmp/links.conf", 'r'))

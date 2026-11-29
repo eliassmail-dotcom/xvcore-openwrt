@@ -1,5 +1,7 @@
 module("luci.passwall2.util_sing-box", package.seeall)
 local api = require "luci.passwall2.api"
+local xv = require "luci.passwall2.xvcore"
+local xvsettings = xv.settings(api)
 local sys = api.sys
 local jsonc = api.jsonc
 local fs = api.fs
@@ -753,6 +755,9 @@ function gen_outbound(flag, node, tag, proxy_table)
 				result[key] = value
 			end
 		end
+	end
+	if result and node then
+		xv.outbound(result, node, xvsettings, function(v) return jsonc.parse(api.base64Decode(v)) end)
 	end
 	return result
 end
@@ -2420,6 +2425,7 @@ function gen_config(var)
 				config.endpoints = endpoints
 			end
 		end
+		xv.config(config, xvsettings, true)
 		return jsonc.stringify(config, 1)
 	end
 end
@@ -2498,6 +2504,7 @@ function gen_proto_config(var)
 		inbounds = inbounds,
 		outbounds = outbounds,
 	}
+	xv.config(config, xvsettings, false)
 	return jsonc.stringify(config, 1)
 end
 

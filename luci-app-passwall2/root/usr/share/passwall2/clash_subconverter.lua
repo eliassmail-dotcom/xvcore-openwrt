@@ -59,7 +59,12 @@ local function build_xhttp_extra(opts)
 		["session-length"] = "sessionIDLength", ["seq-placement"] = "seqPlacement", ["seq-key"] = "seqKey",
 		["uplink-data-placement"] = "uplinkDataPlacement", ["uplink-data-key"] = "uplinkDataKey",
 		["uplink-chunk-size"] = "uplinkChunkSize", ["sc-max-each-post-bytes"] = "scMaxEachPostBytes",
-		["sc-min-posts-interval-ms"] = "scMinPostsIntervalMs"
+		["sc-min-posts-interval-ms"] = "scMinPostsIntervalMs",
+		["sc-max-concurrent-posts"] = "scMaxConcurrentPosts",
+		["server-max-header-bytes"] = "serverMaxHeaderBytes",
+		["no-sse-header"] = "noSSEHeader",
+		["sc-max-buffered-posts"] = "scMaxBufferedPosts",
+		["sc-stream-up-server-secs"] = "scStreamUpServerSecs"
 	}
 	for source, target in pairs(fields) do extra[target] = opts[source] end
 	-- jsonc treats empty tables as arrays and repeated table references as null.
@@ -264,6 +269,14 @@ local function encode_vless(node)
 
 	if type(node.flow) == "string" and node.flow:sub(1, 5) == "xtls-" then add_param(p, "flow", node.flow) end
 	add_param(p, "encryption", node.encryption)
+	local fm=node.finalmask or node["final-mask"] or node.fm
+	if fm then add_param(p, "fm", type(fm)=="table" and json.stringify(fm) or fm) end
+	local ro=node["reality-opts"]
+	if type(ro)=="table" then
+		add_param(p,"key_share",ro["key-share"] or ro.key_share)
+		add_param(p,"pqv",ro["mldsa65-verify"] or ro.mldsa65Verify)
+		add_param(p,"spx",ro["spider-x"] or ro.spiderX)
+	end
 
 	-- TLS
 	add_param(p, "security", o.tls.security)
