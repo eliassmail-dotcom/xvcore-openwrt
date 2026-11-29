@@ -81,9 +81,11 @@ jobs:
           tree=$(git -C /tmp/pw-source write-tree)
           export GIT_AUTHOR_NAME="xv. Core integration" GIT_AUTHOR_EMAIL="actions@users.noreply.github.com" GIT_COMMITTER_NAME="xv. Core integration" GIT_COMMITTER_EMAIL="actions@users.noreply.github.com"
           # Reuse checkout credential without printing it. No PAT is required.
+          auth_header="$(git config --local --get http.https://github.com/.extraheader)"
+          test -n "$auth_header"
           export GIT_CONFIG_COUNT=1
           export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
-          export GIT_CONFIG_VALUE_0="$(git config --local --get http.https://github.com/.extraheader)"
+          export GIT_CONFIG_VALUE_0="$auth_header"
           remote="https://github.com/$GITHUB_REPOSITORY.git"
           target=refs/heads/passwall2/26.11.23-xvcore
           existing=$(git -C /tmp/pw-source ls-remote "$remote" "$target")
