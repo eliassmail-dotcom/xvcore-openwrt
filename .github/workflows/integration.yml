@@ -77,6 +77,10 @@ jobs:
           python3 scripts/patch-passwall.py /tmp/pw-source
           python3 scripts/patch-node-compat.py --upstream /tmp/pw-source
           git -C /tmp/pw-source add luci-app-passwall2/luasrc/passwall2/{util_sing-box,xvcore,xvcore_compat}.lua luci-app-passwall2/root/usr/share/passwall2/{subscribe,clash_subconverter}.lua
+          # Do not import upstream automation into this repository. It remains
+          # available unchanged in the original parent commit. The application
+          # source and all packaging files are retained.
+          git -C /tmp/pw-source rm -r --ignore-unmatch .github/workflows
           git -C /tmp/pw-source diff --cached --check
           tree=$(git -C /tmp/pw-source write-tree)
           export GIT_AUTHOR_NAME="xv. Core integration" GIT_AUTHOR_EMAIL="actions@users.noreply.github.com" GIT_COMMITTER_NAME="xv. Core integration" GIT_COMMITTER_EMAIL="actions@users.noreply.github.com"
@@ -97,9 +101,10 @@ jobs:
             if [ "$(git -C /tmp/pw-source rev-parse "$parent^{tree}")" = "$tree" ]; then
               printf "PassWall source unchanged: %s\n" "$parent"; exit 0
             fi
-            # Do not overwrite any manual source changes outside our five files.
+            # Do not overwrite any manual source changes outside our five files
+            # or the deliberately omitted upstream automation.
             git -C /tmp/pw-source diff --name-only "$pin" "$parent" | while IFS= read -r path; do
-              case "$path" in luci-app-passwall2/luasrc/passwall2/util_sing-box.lua|luci-app-passwall2/luasrc/passwall2/xvcore.lua|luci-app-passwall2/luasrc/passwall2/xvcore_compat.lua|luci-app-passwall2/root/usr/share/passwall2/subscribe.lua|luci-app-passwall2/root/usr/share/passwall2/clash_subconverter.lua) :;; *) echo "Unexpected previous source change"; exit 1;; esac
+              case "$path" in luci-app-passwall2/luasrc/passwall2/util_sing-box.lua|luci-app-passwall2/luasrc/passwall2/xvcore.lua|luci-app-passwall2/luasrc/passwall2/xvcore_compat.lua|luci-app-passwall2/root/usr/share/passwall2/subscribe.lua|luci-app-passwall2/root/usr/share/passwall2/clash_subconverter.lua|.github/workflows/*) :;; *) echo "Unexpected previous source change"; exit 1;; esac
             done
           fi
           commit=$(printf "xv. Core transport integration %s\n" "$GITHUB_SHA" | git -C /tmp/pw-source commit-tree "$tree" -p "$parent")
