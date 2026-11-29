@@ -1,6 +1,12 @@
 repository=https://github.com/eliassmail-dotcom/sing-box
 branch=platform/openwrt-xvcore
-commit=4dea079f1275d6a31f314ac22ba3416c94458314
+commit=08282a90fd32fc88f1516aef3f949e52603ed768
+source_baseline=4dea079f1275d6a31f314ac22ba3416c94458314
+run_id=46286795042
+artifact_id=15320292853
+artifact_sha256=2aa0ecd3cf3b7e48d13a5e6b1806805ad29068ce4c5925b99338f608252cf1ed
+binary_sha256=d325a3f234201c18c8b5e768b3537470c6780a29c1e480bad723d8987dceae55
+manifest_sha256=fb4693db4ea9811a30064c1ad8eb3ad1327a0bbe8a4b10e9d723c973af479195
 target=linux/arm64
 openwrt_arch=aarch64_cortex-a53
-status=unvalidated-baseline
+status=core-build-and-emulated-smoke-passed-router-pending

@@ -41,7 +41,7 @@ xvcore_test_pid() {
 xvcore_test_mark() {
   case "$(uci -q get "passwall2.$1.type")" in
     Xray|xray) jsonfilter -q -i "$TEST_CFG" -e '@.outbounds[*].streamSettings.sockopt.mark' 2>/dev/null | grep -qx 255;;
-    sing-box) lua /usr/libexec/xvcore-check-probe "$TEST_CFG";;
+    sing-box) lua /usr/libexec/xvcore-check-probe "$TEST_CFG" "$2";;
     *) return 1;;
   esac
 }
@@ -51,8 +51,8 @@ xvcore_test_mark() {
     if s.count(old)!=2: raise SystemExit("Probe process context mismatch")
     s=s.replace(old,'TEST_PID=$(xvcore_test_pid "$port")')
     old="jsonfilter -q -i \"$TEST_CFG\" -e '@.outbounds[*].streamSettings.sockopt.mark' 2>/dev/null |"
-    s=once(s,old+' grep -qx 255 || { cleanup_test; return 2; }','xvcore_test_mark "$node" || { cleanup_test; return 2; }')
-    s=once(s,old+'\n    grep -qx 255 || { cleanup_test; MEASURE_RESULT=', 'xvcore_test_mark "$node" || { cleanup_test; MEASURE_RESULT=')
+    s=once(s,old+' grep -qx 255 || { cleanup_test; return 2; }','xvcore_test_mark "$node" "$port" || { cleanup_test; return 2; }')
+    s=once(s,old+'\n    grep -qx 255 || { cleanup_test; MEASURE_RESULT=', 'xvcore_test_mark "$node" "$port" || { cleanup_test; MEASURE_RESULT=')
     old='uci -q get passwall2.$(getcfg pool_section youtube_leastload).balancing_node'
     if s.count(old)!=3: raise SystemExit("Unexpected pool reader count")
     s=s.replace(old,'xvcore_pool_members "$(getcfg pool_section youtube_leastload)"')
@@ -86,6 +86,25 @@ xvcore_test_mark() {
       sha256sum /usr/bin/xvcore 2>/dev/null || :
     fi
   } | LC_ALL=C sort | sha256sum | cut -d ' ' -f1''')
+    # Always use SOCKS even if the caller's environment has NO_PROXY.
+    marker='--socks5-hostname "127.0.0.1:
+    return once(s,'[ "$mode" = manual ] && ids=$(uci -q get "$pkg.$section.balancing_node")','''field=balancing_node
+[ "$(uci -q get "$pkg.$section.protocol")" != _urltest ] || field=urltest_node
+[ "$mode" = manual ] && ids=$(uci -q get "$pkg.$section.$field")''')
+def reset(s):
+    if s.count("pidof xray 2>/dev/null || true")!=2: raise SystemExit("Reset context mismatch")
+    return s.replace("pidof xray 2>/dev/null || true","pidof xray sing-box xvcore 2>/dev/null || true")
+def controller(s):
+    return once(s,'  local raw_pool = uci:get_list("passwall2", section, "balancing_node") or {}','''  local field = uci:get("passwall2", section, "protocol") == "_urltest" and "urltest_node" or "balancing_node"
+  local raw_pool = uci:get_list("passwall2", section, field) or {}''')
+changes=[edit("usr/libexec/vless-node-curator",worker),
+         edit("usr/libexec/vless-node-curator-current-node",current),
+         edit("usr/libexec/vless-node-curator-reset",reset),
+         edit("usr/lib/lua/luci/controller/vless_node_curator.lua",controller)]
+for path,new in changes: path.write_text(new)
+
+    if s.count(marker)!=5: raise SystemExit("Unexpected SOCKS curl count")
+    s=s.replace(marker, '--noproxy "" '+marker)
     return s
 def current(s):
     return once(s,'[ "$mode" = manual ] && ids=$(uci -q get "$pkg.$section.balancing_node")','''field=balancing_node

@@ -1,18 +1,109 @@
--- Reject ambiguous sing-box probes: one VLESS leaf, marked direct carrier,
--- no selector or urltest and route.final points at that exact leaf.
-local json=require("luci.jsonc")
-local f=io.open(arg[1],"r")
-if not f then os.exit(1) end
-local ok,c=pcall(json.parse,f:read("*a"));f:close()
-if not ok or type(c)~="table" then os.exit(1) end
-local leaf, direct
-for _,o in ipairs(c.outbounds or {}) do
-  if o.type=="vless" then
-    if leaf then os.exit(1) end
-    leaf=o
-  elseif o.type=="direct" and o.tag=="direct" and o.routing_mark==255 then direct=o
-  elseif o.type=="selector" or o.type=="urltest" then os.exit(1) end
+-- Fail closed: validate the isolated Curator SOCKS probe, not production routing.
+-- Only bootstrap DNS for the VLESS endpoint is permitted locally; SOCKS target
+-- names are sent to the leaf (Curator uses --socks5-hostname).
+local function keys(t, allowed)
+  if type(t) ~= "table" then return false end
+  for k in pairs(t) do if not allowed[k] then return false end end
+  return true
 end
-if not leaf or not c.route or c.route.final~=leaf.tag then os.exit(1) end
-if leaf.detour=="direct" and direct or not leaf.detour and leaf.routing_mark==255 then os.exit(0) end
-os.exit(1)
+local function array(t)
+  if type(t) ~= "table" then return false end
+  local n=0
+  for k in pairs(t) do
+    if type(k) ~= "number" or k < 1 or k % 1 ~= 0 or k > #t then return false end
+    n=n+1
+  end
+  return n == #t
+end
+local function nonempty(s) return type(s)=="string" and s~="" end
+local function port(n) return type(n)=="number" and n%1==0 and n>=1 and n<=65535 end
+local function resolver(r)
+  if nonempty(r) then return r end
+  if keys(r,{server=true,strategy=true}) and nonempty(r.server) and
+      (r.strategy==nil or ({prefer_ipv4=true,prefer_ipv6=true,ipv4_only=true,ipv6_only=true,[""]=true})[r.strategy]) then return r.server end
+end
+local function empty(t) return t==nil or type(t)=="table" and next(t)==nil end
+local function validate(c, expected_port)
+  if not port(expected_port) then return false end
+  if not keys(c,{log=true,dns=true,inbounds=true,outbounds=true,route=true,lx=true,experimental=true}) or
+      not empty(c.experimental) then return false end
+  if c.lx and not keys(c.lx,{sniff_guard=true}) then return false end
+  -- No additional listeners, endpoint types, services or control-plane rules.
+  if not array(c.inbounds) or #c.inbounds~=1 then return false end
+  local i=c.inbounds[1]
+  if not keys(i,{type=true,tag=true,listen=true,listen_port=true}) or
+      i.type~="socks" or i.tag~="socks-in" or i.listen~="127.0.0.1" or i.listen_port~=expected_port then return false end
+  if not array(c.outbounds) or #c.outbounds<1 or #c.outbounds>2 then return false end
+  local leaf,direct
+  for _,o in ipairs(c.outbounds) do
+    if type(o)~="table" then return false end
+    if o.type=="vless" then
+      if leaf or not nonempty(o.tag) or o.tag=="direct" or not nonempty(o.server) or not port(o.server_port) or not nonempty(o.uuid) then return false end
+      leaf=o
+    elseif o.type=="direct" then
+      if direct or not keys(o,{type=true,tag=true,routing_mark=true}) or o.tag~="direct" or o.routing_mark~=255 then return false end
+      direct=o
+    else return false end
+  end
+  if not leaf then return false end
+  if leaf.detour=="direct" then
+    if not direct then return false end
+  elseif leaf.detour~=nil or leaf.routing_mark~=255 then return false end
+  -- PassWall sets only a SOCKS-in sniff action for this probe. Reject every
+  -- other action/selector, including route-options, resolve, hijack-dns and
+  -- logical/nested rules; no rule may override the chosen leaf.
+  local r=c.route
+  if not keys(r,{final=true,rules=true,default_domain_resolver=true}) or r.final~=leaf.tag then return false end
+  if r.rules~=nil then
+    if not array(r.rules) then return false end
+    for _,rule in ipairs(r.rules) do
+      if not keys(rule,{action=true,inbound=true}) or rule.action~="sniff" or
+        not (rule.inbound==i.tag or array(rule.inbound) and #rule.inbound==1 and rule.inbound[1]==i.tag) then return false end
+    end
+  end
+  -- No destination resolution or DNS hijack is reachable via the route above.
+  -- Permit only the stock local resolver, optional marked bootstrap resolver,
+  -- and a node-specific resolver/rule scoped exactly to the VLESS server.
+  local lr=leaf.domain_resolver and resolver(leaf.domain_resolver)
+  if leaf.domain_resolver~=nil and not lr then return false end
+  local rr=r.default_domain_resolver and resolver(r.default_domain_resolver)
+  if r.default_domain_resolver~=nil and rr~="local" then return false end
+  if c.dns==nil then return lr==nil and rr==nil end
+  local d=c.dns
+  if not keys(d,{servers=true,rules=true,final=true,disable_cache=true,disable_expire=true,independent_cache=true,reverse_mapping=true,strategy=true}) or
+    not array(d.servers) or #d.servers<1 or #d.servers>3 then return false end
+  local seen,custom={},nil
+  for _,s in ipairs(d.servers) do
+    if type(s)~="table" or not nonempty(s.tag) or seen[s.tag] then return false end
+    seen[s.tag]=s
+    if s.tag=="local" then
+      if s.type~="local" or not keys(s,{type=true,tag=true}) then return false end
+    elseif s.tag=="direct" then
+      if not direct or not keys(s,{type=true,tag=true,server=true,server_port=true,detour=true}) or
+        (s.type~="udp" and s.type~="tcp") or not nonempty(s.server) or not port(s.server_port) or s.detour~="direct" then return false end
+    else
+      if custom or not direct or s.tag~=lr or not keys(s,{type=true,tag=true,server=true,server_port=true,path=true,domain_resolver=true,detour=true}) or
+        not ({udp=true,tcp=true,https=true,tls=true})[s.type] or not nonempty(s.server) or not port(s.server_port) or
+        s.detour~="direct" or (s.domain_resolver~="local" and s.domain_resolver~="direct") then return false end
+      custom=s.tag
+    end
+  end
+  if not seen["local"] or d.servers[1].tag~="local" or
+    (d.final~=nil and d.final~="local") or (lr and lr~="local" and lr~=custom) then return false end
+  if custom and seen[custom].domain_resolver=="direct" and not seen.direct then return false end
+  if d.rules~=nil and not array(d.rules) then return false end
+  if custom then
+    if not d.rules or #d.rules~=1 then return false end
+    local rule=d.rules[1]
+    if not keys(rule,{action=true,server=true,domain=true}) or rule.action~="route" or rule.server~=custom or
+      not (rule.domain==leaf.server or array(rule.domain) and #rule.domain==1 and rule.domain[1]==leaf.server) then return false end
+  elseif not empty(d.rules) then return false end
+  return true
+end
+local ok, result=pcall(function()
+  local json=require("luci.jsonc")
+  local f=assert(io.open(arg[1],"r"))
+  local raw=f:read("*a"); f:close()
+  return validate(json.parse(raw),tonumber(arg[2]))
+end)
+os.exit(ok and result==true and 0 or 1)
