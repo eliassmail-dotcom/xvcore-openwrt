@@ -1,5 +1,6 @@
 -- xv. Core transport adapter. No subscription, routing or pool ownership.
 local M = {}
+local compat = require "luci.passwall2.xvcore_compat"
 local function present(v) return v ~= nil and v ~= "" end
 local function require_type(v, t, msg)
   if type(v) ~= t then error("xvcore: " .. msg, 0) end
@@ -25,6 +26,7 @@ function M.settings(api)
 end
 function M.outbound(o, node, s, decode)
   if not s or not node or not o or o.type ~= "vless" or node.type ~= "sing-box" then return o end
+  if node.transport == "xhttp" then o.transport = compat.xhttp(node, decode) end
   if present(s.connect_timeout) then o.connect_timeout = s.connect_timeout end
   if present(node.encryption) and node.encryption ~= "none" then o.encryption = node.encryption end
   local tls = o.tls
@@ -68,6 +70,16 @@ function M.outbound(o, node, s, decode)
     end
   end
   return o
+end
+-- Used for candidate admission and import; actual generated JSON still needs
+-- the core's check before use.
+function M.validate(node,s,decode)
+  if not s then return false end
+  local t=compat.check(node,decode)
+  local tls=node.tls=="1" and {enabled=true,reality=node.reality=="1" and {enabled=true} or nil} or nil
+  local transport=t or ((node.transport and node.transport~="tcp") and {type=node.transport} or nil)
+  M.outbound({type="vless",tls=tls,transport=transport,flow=node.flow},node,s,decode)
+  return true
 end
 function M.config(c,s,groups)
   if not s then return c end
