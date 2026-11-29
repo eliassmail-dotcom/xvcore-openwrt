@@ -1,5 +1,6 @@
 -- xv. Core transport adapter. No subscription, routing or pool ownership.
 local M = {}
+local compat = require "luci.passwall2.xvcore_compat"
 local function present(v) return v ~= nil and v ~= "" end
 local function require_type(v, t, msg)
   if type(v) ~= t then error("xvcore: " .. msg, 0) end
@@ -25,6 +26,8 @@ function M.settings(api)
 end
 function M.outbound(o, node, s, decode)
   if not s or not node or not o or o.type ~= "vless" or node.type ~= "sing-box" then return o end
+  local transport = compat.check(node, decode)
+  if transport then o.transport = transport end
   if present(s.connect_timeout) then o.connect_timeout = s.connect_timeout end
   if present(node.encryption) and node.encryption ~= "none" then o.encryption = node.encryption end
   local tls = o.tls

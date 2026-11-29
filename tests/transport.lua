@@ -1,6 +1,7 @@
+package.preload["luci.passwall2.xvcore_compat"] = function() return dofile("passwall2/xvcore_compat.lua") end
 local xv = dofile("passwall2/xvcore.lua")
 local function vless(tls) return {type="vless",tls=tls} end
-local node = {type="sing-box",encryption="none",finalmask="fake"}
+local node = {type="sing-box",protocol="vless",address="example.org",port="443",uuid="11111111-1111-4111-8111-111111111111",encryption="none",finalmask="fake"}
 local settings = {ip_race="1",key_share="hybrid",finalmask="1",record_fragment="1"}
 local o=vless({enabled=true,reality={enabled=true}})
 xv.outbound(o,node,settings,function() return {tcp={{type="fragment",settings={packets="tlshello",length=40,delay="0",maxSplit=3}}}} end)
