@@ -1,0 +1,48 @@
+name: OpenWrt integration candidate
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch pinned official PassWall
+        run: |
+          set -eux
+          git clone --depth 1 --branch 26.11.23-1 https://github.com/Openwrt-Passwall/openwrt-passwall2.git /tmp/passwall2
+          test "$(git -C /tmp/passwall2 rev-parse HEAD)" = 8900ebcb1daeffce1aabe069b6b5af96901e5ffc
+      - name: Test transport and patch
+        run: |
+          set -eux
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
+          lua5.1 tests/transport.lua
+          python3 -m py_compile scripts/patch-passwall.py scripts/patch-curator.py
+          python3 scripts/patch-passwall.py /tmp/passwall2
+          git -C /tmp/passwall2 diff --check
+          git -C /tmp/passwall2 diff --stat
+          luac5.1 -p /tmp/passwall2/luci-app-passwall2/luasrc/passwall2/util_sing-box.lua
+          luac5.1 -p /tmp/passwall2/luci-app-passwall2/luasrc/passwall2/xvcore.lua
+          find luci-app-xvcore/luasrc -name '*.lua' -exec luac5.1 -p {} \;
+          luac5.1 -p luci-app-xvcore/root/usr/libexec/xvcore-check-probe
+      - name: Package integration candidate (not production)
+        run: |
+          set -eux
+          mkdir -p dist/overlay/usr/lib/lua/luci/passwall2 dist/overlay/usr/lib/lua/luci
+          cp /tmp/passwall2/luci-app-passwall2/luasrc/passwall2/{util_sing-box,xvcore}.lua dist/overlay/usr/lib/lua/luci/passwall2/
+          cp -a luci-app-xvcore/luasrc/. dist/overlay/usr/lib/lua/luci/
+          cp -a luci-app-xvcore/root/. dist/overlay/
+          cp -a scripts docs passwall2 core tests dist/
+          git -C /tmp/passwall2 diff > dist/passwall2/upstream.patch
+          printf '%s\n' "$(git rev-parse HEAD)" > dist/INTEGRATION-COMMIT
+          (cd dist && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xvcore-openwrt-integration-candidate
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
