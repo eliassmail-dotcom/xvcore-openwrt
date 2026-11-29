@@ -72,6 +72,27 @@ function M.outbound(o, node, s, decode)
 end
 function M.config(c,s,groups)
   if not s then return c end
+  -- PassWall wraps ordinary server sockets in the stock marked direct
+  -- outbound after gen_outbound. IP Race requires a real socket dialer.
+  -- Convert only an exact, otherwise unmodified stock direct carrier.
+  local carrier
+  for _,o in ipairs(c.outbounds or {}) do
+    if o.tag=="direct" and o.type=="direct" and o.routing_mark==255 then
+      local plain=true
+      for k in pairs(o) do if k~="tag" and k~="type" and k~="routing_mark" then plain=false end end
+      if plain then carrier=o end
+    end
+  end
+  for _,o in ipairs(c.outbounds or {}) do
+    if o.type=="vless" and o.tcp_concurrent then
+      if o.detour=="direct" and carrier and (o.routing_mark==nil or o.routing_mark==255) then
+        o.detour=nil
+        o.routing_mark=255
+      elseif o.detour~=nil then
+        error("xvcore: IP Race requires a direct socket; disable IP Race for chained nodes",0)
+      end
+    end
+  end
   if s.sniff_guard and s.sniff_guard ~= "off" then
     c.lx = c.lx or {}
     c.lx.sniff_guard = {tls={method=s.sniff_guard}}

@@ -18,3 +18,15 @@ xv.config(c,{sniff_guard="record_fragment",passive_guard="1"},true)
 assert(c.lx.sniff_guard.tls.method=="record_fragment" and c.outbounds[1].passive_guard and not c.outbounds[2].passive_guard)
 local d={outbounds={{type="urltest"}}};xv.config(d,{passive_guard="1"},false);assert(not d.outbounds[1].passive_guard)
 print("transport adapter tests passed")
+
+local leaf={type="vless",tag="leaf",detour="direct",tcp_concurrent=true}
+local direct={type="direct",tag="direct",routing_mark=255}
+local config={outbounds={leaf,direct}}
+xv.config(config,settings,true)
+assert(leaf.detour==nil and leaf.routing_mark==255 and leaf.tcp_concurrent)
+assert(direct.routing_mark==255)
+local chain={outbounds={{type="vless",detour="other",tcp_concurrent=true},direct}}
+assert(not pcall(xv.config,chain,settings,true))
+local custom={outbounds={{type="vless",detour="direct",tcp_concurrent=true},{type="direct",tag="direct",routing_mark=255,bind_interface="eth0"}}}
+assert(not pcall(xv.config,custom,settings,true))
+print("IP Race final-config mark preservation passed")

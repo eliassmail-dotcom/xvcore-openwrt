@@ -1,7 +1,7 @@
 name: OpenWrt integration candidate
 on:
   push:
-    branches: [develop]
+    branches: [develop, feature/vless-router-core]
   workflow_dispatch:
 permissions:
   contents: read
