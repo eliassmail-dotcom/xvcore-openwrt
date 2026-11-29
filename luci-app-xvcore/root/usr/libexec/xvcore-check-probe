@@ -1,0 +1,18 @@
+-- Reject ambiguous sing-box probes: one VLESS leaf, marked direct carrier,
+-- no selector or urltest and route.final points at that exact leaf.
+local json=require("luci.jsonc")
+local f=io.open(arg[1],"r")
+if not f then os.exit(1) end
+local ok,c=pcall(json.parse,f:read("*a"));f:close()
+if not ok or type(c)~="table" then os.exit(1) end
+local leaf, direct
+for _,o in ipairs(c.outbounds or {}) do
+  if o.type=="vless" then
+    if leaf then os.exit(1) end
+    leaf=o
+  elseif o.type=="direct" and o.tag=="direct" and o.routing_mark==255 then direct=o
+  elseif o.type=="selector" or o.type=="urltest" then os.exit(1) end
+end
+if not leaf or not c.route or c.route.final~=leaf.tag then os.exit(1) end
+if leaf.detour=="direct" and direct or not leaf.detour and leaf.routing_mark==255 then os.exit(0) end
+os.exit(1)
