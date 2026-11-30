@@ -11,7 +11,8 @@ assert 'if [ "$action" = "xvcore-refresh" ]' in source
 with tempfile.TemporaryDirectory() as d:
     root=pathlib.Path(d)
     ipkg=root/"ipkg"; utils=ipkg/"usr/share/passwall2"; utils.mkdir(parents=True)
-    lockdir=root/"locks"; appdir=root/"app"; appdir.mkdir()
+    lockdir=root/"locks"; lockdir.mkdir()
+    appdir=root/"app"; appdir.mkdir()
     bindir=root/"bin"; bindir.mkdir()
     sublock=lockdir/"passwall2_sub_rule.lock"
     events=root/"events"
