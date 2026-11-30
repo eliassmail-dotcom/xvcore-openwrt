@@ -4,7 +4,8 @@ No root, no actual router data or network. Fake external resource/service/uci co
 """
 import os,pathlib,subprocess,tempfile
 src=pathlib.Path("luci-app-xvcore/root/usr/libexec/xvcore-refresh-rotation").read_text()
-assert 'rotation_watch "$$"' in pathlib.Path("scripts/patch-subscription-rotation.py").read_text()
+assert 'rotation_watch "$"' in pathlib.Path("scripts/patch-subscription-rotation.py").read_text()
+assert '/etc/init.d/passwall2 restart xvcore-refresh 8>&- 9>&-' in src
 with tempfile.TemporaryDirectory() as d:
     root=pathlib.Path(d)
     for scenario in ("success","metadata","drift","pending","rpc-delta","resource","restart-fail","restore-fail","external-edit"):
@@ -27,7 +28,8 @@ with tempfile.TemporaryDirectory() as d:
         command("uci",'[ "$SCENARIO" != pending ] || echo delta\nexit 0')
         command("df","printf 'header\\na b c 25000 x\\n'")
         command("worker",'[ "$SCENARIO" != restore-fail ] && [ "$SCENARIO" != restart-fail -o "$(cat "$LIVEFILE")" = old ]')
-        command("restart",'''echo restart >>"$EVENTS"
+        command("restart",'''[ "$1" = restart ] && [ "$2" = xvcore-refresh ] || exit 91
+echo restart >>"$EVENTS"
 if [ "$SCENARIO" = external-edit ]; then echo external >"$LIVEFILE"; exit 1; fi
 if [ "$SCENARIO" = restore-fail ]; then exit 1; fi
 if [ "$SCENARIO" = restart-fail ] && [ "$(cat "$LIVEFILE")" = new ]; then
