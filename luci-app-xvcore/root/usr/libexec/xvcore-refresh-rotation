@@ -87,10 +87,10 @@ case "${1:-}" in
   : >"$dir/apply-started"
   replace "$dir/install" || exit 1
   if [ "$action" = metadata ]; then : >"$dir/apply-complete"; exit 0; fi
-  if /etc/init.d/passwall2 restart 8>&- 9>&- && verify; then : >"$dir/apply-complete"; exit 0; fi
+  if /etc/init.d/passwall2 restart xvcore-refresh 8>&- 9>&- && verify; then : >"$dir/apply-complete"; exit 0; fi
   # Don't overwrite a concurrent external edit. Curator and subscription locks held.
   if ! cmp -s "$LIVE" "$dir/install"; then echo "refresh rollback blocked by external edit" >&2; exit 2; fi
-  if replace "$dir/before" restore && /etc/init.d/passwall2 restart 8>&- 9>&- && verify; then
+  if replace "$dir/before" restore && /etc/init.d/passwall2 restart xvcore-refresh 8>&- 9>&- && verify; then
     : >"$dir/restored"
     echo "refresh runtime validation failed; original configuration restored" >&2; exit 1
   fi
