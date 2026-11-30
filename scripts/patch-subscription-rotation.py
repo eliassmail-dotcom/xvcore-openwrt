@@ -43,6 +43,8 @@ if rotation_dir then
  uci_get,uci_set,uci_del,uci_foreach,uci_save=rotation.bind_uci(api,uci,c_config)
 end
 uci:revert(c_config)''')
+    s=once(s,'local restart_required = false','''local restart_required = false
+local rotation_apply_action = nil''')
     s=once(s,'uci:section(c_config, "nodes", api.gen_random_char(), values)','''local created
             if rotation_dir then
                 local rotation=require("luci.passwall2.xvcore_rotation")
@@ -80,26 +82,43 @@ uci:revert(c_config)''')
 			restart_required = nodes_changed''','''		if nodes_changed or next(info_changed) then
 			uci_save(true)
             if rotation_dir then
-                local action=nodes_changed and "restart" or "metadata"
-                assert(luci.sys.call("/usr/libexec/xvcore-refresh-rotation apply "..rotation_dir.." "..action)==0,
-                    "xvcore: staged subscription apply failed")
+                rotation_apply_action = nodes_changed and "restart" or "metadata"
             else restart_required = nodes_changed end''')
+    s=once(s,'''update_lock:close()
+if restart_required then
+	local action = arg[3] == "cron" and " cron" or ""
+	luci.sys.call("/etc/init.d/passwall2 restart" .. action .. " > /dev/null 2>&1 &")
+end''','''update_lock:close()
+if rotation_dir and rotation_apply_action then
+    -- Apply/restart only after close(): init.d keeps its stock _sub_rule.lock wait.
+    assert(luci.sys.call("/usr/libexec/xvcore-refresh-rotation apply "..rotation_dir.." "..rotation_apply_action)==0,
+        "xvcore: staged subscription apply failed")
+elseif restart_required then
+	local action = arg[3] == "cron" and " cron" or ""
+	luci.sys.call("/etc/init.d/passwall2 restart" .. action .. " > /dev/null 2>&1 &")
+end''')
     return s
 def init_script(s):
     s=once(s,'''restart() {
 	local action=${2:-$1}
 	[ "$action" = "restart" ] && action=
-	set_lock || {''','''restart() {
-	local action=${2:-$1}
-	local skip_subscription_lock=0
+	local refresh_mode=0
 	if [ "$action" = "xvcore-refresh" ]; then
 		action=
-		skip_subscription_lock=1
-	else
-		[ "$action" = "restart" ] && action=
+		refresh_mode=1
 	fi
 	set_lock || {''')
-    old='''	local update_status=1
+    s=once(s,'''\t\tlog_i18n 0 "The script is already running, do not run it again. Exit."
+\t\t[ "$action" = "boot" ] && return 1
+\t\treturn 0
+\t}
+\tlocal update_status=1''','''\t\tlog_i18n 0 "The script is already running, do not run it again. Exit."
+\t\t[ "$refresh_mode" -eq 1 ] && return 75
+\t\t[ "$action" = "boot" ] && return 1
+\t\treturn 0
+\t}
+\tlocal update_status=1''')
+    old='''\tlocal update_status=1
 	for i in $(seq 1 300); do
 		PASSWALL2_UPDATE_LOCK="${LOCK_PATH}/${CONFIG}_sub_rule.lock" lua -e '
 			local nixio = require "nixio"
