@@ -17,14 +17,27 @@ local function clone(x) if type(x)~="table" then return x end;local v={};for k,y
 local old={[".name"]="old",[".type"]="nodes",type="sing-box",protocol="vless",group="test",remarks="alias",address="example.org",tls_serverName="old.example.org",port="443",uuid="11111111-1111-4111-8111-111111111111",transport="tcp",add_mode="2"}
 local committed={old=old,pool={[".name"]="pool",[".type"]="nodes",type="sing-box",protocol="_urltest",urltest_node={"old"}}}
 local staged=clone(committed)
-local uci={}
+local uci={next=0}
 function uci:revert(pkg) assert(pkg==c_config);staged=clone(committed);print("REVERT") end
-function uci:section(pkg,t,id,values) assert(pkg==c_config);staged[id]=clone(values);staged[id][".name"]=id;staged[id][".type"]=t;return id end
-local function uci_foreach(t,fn) local list={};for _,v in pairs(staged)do if v[".type"]==t then list[#list+1]=clone(v) end end;for _,v in ipairs(list)do fn(v)end end
-local function uci_get(id,k) return staged[id] and (k and staged[id][k] or staged[id]) end
-local function uci_del(id,k) if k then staged[id][k]=nil else staged[id]=nil end end
-local function uci_set(id,k,v) staged[id][k]=clone(v) end
-local function uci_save() committed=clone(staged);print("COMMIT") end
+function uci:add(pkg,t)
+ assert(pkg==c_config and t=="nodes");self.next=self.next+1
+ local id="cfg"..string.format("%05x",self.next)
+ staged[id]={[".name"]=id,[".type"]=t};return id
+end
+function uci:set(pkg,id,key,value)
+ assert(pkg==c_config and staged[id] and type(key)=="string")
+ staged[id][key]=clone(value);return true
+end
+function uci:get(pkg,id,key) assert(pkg==c_config);return staged[id] and (key and staged[id][key] or staged[id]) end
+function uci:get_all(pkg,id) assert(pkg==c_config);return id and staged[id] or staged end
+function uci:delete(pkg,id,key) assert(pkg==c_config);if key then staged[id][key]=nil else staged[id]=nil end;return true end
+function uci:foreach(pkg,t,fn) assert(pkg==c_config);for _,v in pairs(staged)do if v[".type"]==t then fn(clone(v)) end end;return true end
+function uci:commit(pkg) assert(pkg==c_config);committed=clone(staged);print("COMMIT");return true end
+local function uci_foreach(t,fn) return uci:foreach(c_config,t,fn) end
+local function uci_get(id,k) return uci:get(c_config,id,k) end
+local function uci_del(id,k) return uci:delete(c_config,id,k) end
+local function uci_set(id,k,v) return uci:set(c_config,id,k,v) end
+local function uci_save() return uci:commit(c_config) end
 local api={gen_random_char=function() return "new" end}
 local update_lock={close=function() print("CLOSE") end}
 local luci={sys={call=function() print("RESTART");return 0 end}}
@@ -34,19 +47,23 @@ if scenario~="exact" then new.tls_serverName="new.example.org" end
 local nodeResult={{remark="test",list={new},sub_cfg={}}}
 local CONFIG={{xvcore_managed=true,currentNodes={{currentNode=old,log=false,set=function(o,id)table.insert(o.newNodes,id)end}},newNodes={},set=function(o)uci_set("pool","urltest_node",o.newNodes);uci_set("pool","fallback_node",o.newNodes[1])end}}
 local rotation_dir="/tmp/xvcore-refresh.FIXTURE"
+assert(uci.section==nil and uci.set_list==nil)
 local managed_group="test"
 local xvsettings={}
 local xvdecode=function()end
 local subscribe_info={}
+local rotation_impl=dofile("passwall2/xvcore_rotation.lua")
 package.preload["luci.passwall2.xvcore_rotation"]=function()
- return {seed=function(_,_,nodes,group,_,_,dir)
+ local module={add_node_section=rotation_impl.add_node_section,bind_uci=rotation_impl.bind_uci}
+ module.seed=function(_,_,nodes,group,_,_,dir)
    assert(group=="test" and dir==rotation_dir)
    assert(committed.old and not committed.new and committed.pool.urltest_node[1]=="old","live configuration changed before probe")
    assert(not staged.old and staged.new and staged.new.tls_serverName=="new.example.org")
    print("PROBE")
    if scenario=="qualified" or scenario=="available" then return "new" end
    if scenario=="diagnostic" then error("probe failed") end
- end}
+ end
+ return module
 end
 local real_exit=os.exit
 os.exit=function(code)
