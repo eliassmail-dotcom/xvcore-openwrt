@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Exercise the patched real PassWall init.d restart lock protocol with POSIX locks."""
+"""Exercise the pinned PassWall init.d restart lock protocol with POSIX locks."""
 import os,pathlib,subprocess,sys,tempfile,time,fcntl
 
 source=pathlib.Path(sys.argv[1]).read_text()
-assert 'skip_subscription_lock=1' in source
-assert 'if [ "$skip_subscription_lock" -ne 1 ]; then' in source
+assert 'refresh_mode=1' in source
+assert '[ "$refresh_mode" -eq 1 ] && return 75' in source
 assert 'for i in $(seq 1 300)' in source
-assert 'if [ "$action" = "xvcore-refresh" ]' in source
+assert 'skip_subscription_lock' not in source
 
 with tempfile.TemporaryDirectory() as d:
     root=pathlib.Path(d)
@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory() as d:
     appdir=root/"app"; appdir.mkdir()
     bindir=root/"bin"; bindir.mkdir()
     sublock=lockdir/"passwall2_sub_rule.lock"
+    service_lock=lockdir/"passwall2.lock"
     events=root/"events"
     (utils/"utils.sh").write_text(
         'LOCK_PATH="$TEST_LOCK_PATH"\nCONFIG=passwall2\nAPP_PATH="$TEST_APP_PATH"\n'
@@ -43,12 +44,11 @@ sys.exit(0)
     sleep.write_text('#!/bin/sh\n/bin/sleep 0.05\n')
     sleep.chmod(0o755)
 
-    # rc.common normally dispatches the named function. Append the same dispatch
-    # to a test copy so the actual patched restart() body executes unchanged.
+    # Match rc.common: it consumes script path + action, then invokes action "$@".
     wrapper=root/"initd-test"
     wrapper.write_text(source+"""
 case "$1" in
- restart) shift; restart restart "$@" ;;
+ restart) shift; restart "$@" ;;
  *) exit 64 ;;
 esac
 """)
@@ -80,8 +80,8 @@ fcntl.flock(fd,fcntl.LOCK_UN)
         assert ready.exists(),"lock holder did not start"
         return p,release
 
-    # Ordinary restart must continue waiting while subscribe.lua owns _sub_rule.lock.
-    holder,release=start_holder("normal",sublock)
+    # Ordinary restart must wait for a subscription holding _sub_rule.lock.
+    holder,release=start_holder("normal-sub",sublock)
     normal=subprocess.Popen(["/bin/sh",str(wrapper),"restart"],env=env,
                              stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
     time.sleep(.25)
@@ -93,24 +93,37 @@ fcntl.flock(fd,fcntl.LOCK_UN)
     holder.wait(timeout=2)
     assert events.read_text().splitlines()==["stop|","start|"]
 
-    # Refresh restart must finish while the same lock remains held by its caller.
+    # Managed restart also waits: it is now invoked only after subscribe.lua closes this lock.
     events.unlink()
-    holder,release=start_holder("refresh",sublock)
-    refresh=subprocess.run(["/bin/sh",str(wrapper),"restart","xvcore-refresh"],env=env,
-                           capture_output=True,text=True,timeout=2)
-    assert refresh.returncode==0,(refresh.returncode,refresh.stdout,refresh.stderr)
-    assert holder.poll() is None,"refresh test lost its lock holder prematurely"
+    holder,release=start_holder("managed-sub",sublock)
+    managed=subprocess.Popen(["/bin/sh",str(wrapper),"restart","xvcore-refresh"],env=env,
+                             stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+    time.sleep(.25)
+    assert managed.poll() is None,"managed restart bypassed the subscription lock"
+    assert not events.exists(),"managed restart started app while subscription lock was held"
+    release.touch()
+    out,err=managed.communicate(timeout=4)
+    assert managed.returncode==0,(managed.returncode,out,err)
+    holder.wait(timeout=2)
     assert events.read_text().splitlines()==["stop|","start|"]
-    release.touch();holder.wait(timeout=2)
 
-    # The bypass must still honor PassWall's independent service set_lock.
+    # A busy service lock is a hard, explicit refusal for managed restart (75).
     events.unlink()
-    service_lock=lockdir/"passwall2.lock"
-    holder,release=start_holder("service",service_lock,service_holder_code)
+    holder,release=start_holder("managed-service",service_lock,service_holder_code)
     protected=subprocess.run(["/bin/sh",str(wrapper),"restart","xvcore-refresh"],env=env,
                              capture_output=True,text=True,timeout=2)
-    assert protected.returncode==0,(protected.returncode,protected.stdout,protected.stderr)
+    assert protected.returncode==75,(protected.returncode,protected.stdout,protected.stderr)
     assert holder.poll() is None,"service lock holder exited unexpectedly"
-    assert not events.exists(),"refresh bypass also bypassed the PassWall service set_lock"
+    assert not events.exists(),"managed restart ran while service set_lock was held"
     release.touch();holder.wait(timeout=2)
-print("patched init.d: normal restart waits; refresh bypasses only _sub_rule.lock and retains service set_lock")
+
+    # Preserve stock behavior for ordinary restart when service set_lock is busy.
+    events.unlink(missing_ok=True)
+    holder,release=start_holder("normal-service",service_lock,service_holder_code)
+    ordinary_busy=subprocess.run(["/bin/sh",str(wrapper),"restart"],env=env,
+                                 capture_output=True,text=True,timeout=2)
+    assert ordinary_busy.returncode==0,(ordinary_busy.returncode,ordinary_busy.stdout,ordinary_busy.stderr)
+    assert holder.poll() is None,"service lock holder exited unexpectedly"
+    assert not events.exists(),"ordinary restart ran while service set_lock was held"
+    release.touch();holder.wait(timeout=2)
+print("patched init.d: ordinary and managed restarts wait for _sub_rule.lock; managed mode reports service-lock busy as 75")
