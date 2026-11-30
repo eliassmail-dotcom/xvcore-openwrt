@@ -29,7 +29,7 @@ A silent Curator interval is not automatically a failure: it may be waiting for 
 
 ## 2. File integrity snapshot
 
-Run `sha256sum` against the six rotation files. The expected reference values currently available in the handoff are only 16-character prefixes:
+Run `sha256sum` against the six rotation files and the other critical paths:
 
 ```sh
 sha256sum \
@@ -38,20 +38,27 @@ sha256sum \
   /usr/libexec/vless-node-curator \
   /usr/lib/lua/luci/passwall2/xvcore_rotation.lua \
   /usr/libexec/xvcore-refresh-rotation \
-  /usr/libexec/xvcore-verify-rotation-pool
+  /usr/libexec/xvcore-verify-rotation-pool \
+  /usr/bin/xvcore \
+  /usr/libexec/vless-node-curator-reset \
+  /usr/libexec/vless-node-curator-current-node \
+  /usr/lib/lua/luci/controller/vless_node_curator.lua \
+  /usr/share/passwall2/app.sh
 ```
 
-Compare against the accepted inventory in [MAINTENANCE-R05.md](MAINTENANCE-R05.md). A prefix match is a quick identity check, not a substitute for comparing the complete 64-character digest with the CI artifact and the protected accepted backup.
+Compare the complete 64-character values with [deployment/r05-runtime-inventory.lock](../deployment/r05-runtime-inventory.lock). The inventory contains the full live SHA-256 values captured 2026-12-01 at approximately 01:10. These identify the accepted bytes on the router at that time; they do not by themselves prove source provenance or package ownership.
+
+The four additional Curator components are also hashed in the inventory: `vless-node-curator-policy`, `vless-node-curator-speed-policy`, `vless-node-curator-tx` and `vless-node-curator-vless-activity`. Their exact installed paths were not included in the handoff; resolve them from the package manifest before adding them to a path-based command or package update.
 
 Also check:
 
 - owner is `root:root`;
 - shell executables and init script have mode `0755`;
 - Lua source/module files have mode `0644`;
-- `/usr/bin/xvcore` matches the separately captured full runtime SHA-256;
-- the reset utility, current-node helper and Curator LuCI controller match their separately captured full hashes.
+- the four additional Curator components match the recorded hashes at their actual installed paths;
+- `xray-core 26.11.9-r1` remains an installed but inactive package; PassWall 2 uses `/usr/bin/xvcore`.
 
-Do not infer that a missing/unknown hash is acceptable. The complete runtime inventory is still being collected.
+The critical runtime file hashes are now captured. Package-level inventory remains partial until the exact package/IPK hashes, ownership and complete package file manifests are recorded.
 
 ## 3. UCI, transaction and lock health
 
@@ -133,16 +140,20 @@ Use only the installed reset utility:
 /usr/libexec/vless-node-curator-reset
 ```
 
-The accepted reset behavior:
+The accepted reset behavior, confirmed by code review and a live reset at approximately 00:13 on 2026-12-01:
 
 **Clears**
-- `/etc/vless-node-curator/state.tsv`;
+- `state.tsv`;
 - `last_run`;
 - `fallback-last`;
 - `last_scope`;
+- `needs-confirm`;
+- PIDFILE;
+- `phase`;
 - the Curator log at `/tmp/vless-node-curator.log`.
 
 **Preserves**
+- `pool-status.tsv` (confirmed present immediately after reset and subsequently updated by Curator);
 - Curator configuration;
 - the active PassWall pool;
 - emergency hold.
@@ -153,9 +164,9 @@ The utility refuses to reset while there are unsaved UCI changes or an unfinishe
 cat /tmp/vless-node-curator-reset.status
 ```
 
-The state directory also contains `pool-status.tsv`; the supplied reset contract does not list it among the cleared files. Do not assume it is cleared. Confirm the installed reset implementation before documenting any additional reset effects.
+`pool-status.tsv` is deliberately preserved. Do not manually delete it or add it to a reset procedure.
 
-Never manually remove `state.tsv`, `last_run`, `fallback-last`, `pool-status.tsv`, transaction markers or lock files. A reset is an explicit measurement-history operation, not a routine repair for every Curator issue.
+Never manually remove `state.tsv`, `last_run`, `fallback-last`, `last_scope`, `needs-confirm`, PIDFILE, `phase`, `pool-status.tsv`, transaction markers or lock files. A reset is an explicit measurement-history operation, not a routine repair for every Curator issue.
 
 ## 7. First-line troubleshooting
 

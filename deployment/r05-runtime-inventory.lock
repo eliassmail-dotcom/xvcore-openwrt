@@ -1,13 +1,13 @@
-# R05 runtime inventory snapshot — operator-reported
+# R05 runtime inventory snapshot — operator-reported live router state
+# Captured 2026-12-01 at approximately 01:10, after full R05 acceptance.
+# Full SHA-256 values below are from the live router. This is still a partial
+# package inventory: hashes do not identify package ownership/source revision,
+# and the complete package-owned file manifests/IPK digests are not captured.
 
-# This is an incomplete inventory snapshot, not a complete cryptographic lock.
-# Prefixes below are the first 16 hex characters of SHA-256 supplied by the
-# operator for the accepted R05 rotation state. Capture full 64-character
-# digests from both CI artifacts and the live router before automated use.
-
-schema_version=1
-inventory_completeness=partial
+schema_version=2
+inventory_completeness=partial-package-manifest
 snapshot_date=2026-12-01
+snapshot_time_local=approximately-01:10
 target_device=Xiaomi AX3000T
 openwrt_version=24.10.7
 openwrt_target=mediatek/filogic
@@ -16,26 +16,48 @@ accepted_rotation_source_commit=7585401740397571773bef9a16ac93dd40388a2e
 accepted_rotation_status=live-accepted-on-target
 accepted_rotation_acceptance_date=2026-12-01
 
-# Source pins recorded in passwall2/upstream.lock.
+# PassWall 2 source pin vs installed package revision.
+passwall2_package_name=luci-app-passwall2
 passwall2_upstream_tag=26.11.23-1
 passwall2_upstream_commit=8900ebcb1daeffce1aabe069b6b5af96901e5ffc
 passwall2_packages_feed_commit=1ad22706a9377880628a6fd334c6a20298d1281e
-passwall2_version_recorded_in_upstream_lock=26.11.23-r1
+passwall2_previous_lock_value=26.11.23-r1
+passwall2_version_at_r05_deployment=26.11.23-r2
+passwall2_installed_version_after_r05=26.11.23-r2
+passwall2_ipk_sha256=NOT_CAPTURED
+runtime_file_owner=root:root
+runtime_modes_status=operator-confirmed-as-documented
 
-# Runtime SHA-256 prefixes: prefix16 only; not full digest pins.
-runtime_subscribe_sha256_prefix16=1537b04e0fc974c5
-runtime_passwall_init_sha256_prefix16=e2d216f18f936463
-runtime_curator_worker_sha256_prefix16=f28657c2cdff5b5e
-runtime_rotation_module_sha256_prefix16=494dbf5adb30b376
-runtime_rotation_refresh_sha256_prefix16=7f11ce057df53af6
-runtime_rotation_verify_sha256_prefix16=352ccf2781b9728d
+# Six-file R05 rotation set: complete SHA-256 values from the live router.
+runtime_subscribe_sha256=1537b04e0fc974c5a4f6bbc0acb402aac7dc672920a6a38f8c5b3bb08a061b9c
+runtime_passwall_init_sha256=e2d216f18f93646398f33130f65388a0da92ccd7b89694bd778dcd79506b61b0
+runtime_curator_worker_sha256=f28657c2cdff5b5eed0cb515549be588396fd96d66dc5b63689a8af2df2d4660
+runtime_rotation_module_sha256=494dbf5adb30b376ccb41f9f54967f56a5719c72b6182bb6e735cfa6e0161980
+runtime_rotation_refresh_sha256=7f11ce057df53af6065dd9a2c553a133ac439c056ce30aa546a754633736a104
+runtime_rotation_verify_sha256=352ccf2781b9728d92551bf137267b0ca67f08001f71f1cb0943adb2ff7c6ed4
 
-# Full runtime hashes and exact package/source provenance not included in this packet.
-runtime_xvcore_sha256=NOT_CAPTURED
-runtime_curator_reset_sha256=NOT_CAPTURED
-runtime_curator_current_node_sha256=NOT_CAPTURED
-runtime_curator_luci_controller_sha256=NOT_CAPTURED
-runtime_passwall_app_sh_sha256=NOT_CAPTURED
+# Additional critical runtime files.
+runtime_xvcore_sha256=89b47b9e516a7aadfd9d09da46f1b1d65a127de5cccf177076da489bb03b7ef4
+runtime_curator_reset_sha256=2bdcad9f9b2cfcc81bd1972077b332da45bf80e058bd3f987b0a25c24ff11fba
+runtime_curator_current_node_sha256=90d5b663fa259c4636db6c56a70e85ca86aa7f7e47f8efd760234e38530e9fc2
+runtime_curator_luci_controller_sha256=99ef87718777a812687b02f094f1db18272d49f865ed0054fe067c7fded71c12
+runtime_passwall_app_sh_sha256=39d439a69ef46f84b38cf881584c668adb90fca467cbae0700f5f539a0b27a8d
+
+# Additional installed Curator components. Exact installed paths and package
+# ownership were not included in the live handoff; names are kept verbatim.
+runtime_curator_policy_name=vless-node-curator-policy
+runtime_curator_policy_sha256=23a3a8dba122371ecca2e1d3f183ac4c00e6158fa54d8f95c724bed11b1b1e05
+runtime_curator_speed_policy_name=vless-node-curator-speed-policy
+runtime_curator_speed_policy_sha256=ed4eac65ba7e3252ec01b6859bb7cc763a3dead828cc4663a963180c4b8fa8a8
+runtime_curator_tx_name=vless-node-curator-tx
+runtime_curator_tx_sha256=576445ae8841fde79c7b62124f17c4c15772cfccc889de895844619779ca5d1d
+runtime_vless_activity_guard_name=vless-node-curator-vless-activity
+runtime_vless_activity_guard_sha256=e1c0660da6bc4e244fc53956ef9fefa30a5650c8ff2f31dd33656a7f78b9965d
+
+# Known installed but inactive package; not the active transport backend.
+xray_core_package_version=26.11.9-r1
+xray_core_runtime_status=installed-but-unused
+active_transport_binary=/usr/bin/xvcore
 
 # Delivery contract.
 rotation_ci_overlay_file_count=5

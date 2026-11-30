@@ -12,13 +12,20 @@ Read `passwall2/upstream.lock` before any work. The currently documented pins ar
 | PassWall 2 tag | `26.11.23-1` |
 | PassWall 2 commit | `8900ebcb1daeffce1aabe069b6b5af96901e5ffc` |
 | PassWall packages feed commit | `1ad22706a9377880628a6fd334c6a20298d1281e` |
-| Installed version recorded in lock | `26.11.23-r1` |
+| Previous value in upstream.lock | `26.11.23-r1` (stale lock value) |
+| Package installed when R05 was deployed / current live package | `luci-app-passwall2 26.11.23-r2` (operator-confirmed 2026-12-01) |
 | OpenWrt / target | `24.10.7` / `mediatek/filogic` |
 | Architecture / package | `aarch64_cortex-a53` / IPK |
 
-The package-feed commit is a source pin, not proof that a package built from it reproduces the official release dependencies. Record the actual IPK SHA-256 and package metadata for every accepted package.
+The upstream source tag remains `26.11.23-1`; R05 was deployed on the router while `luci-app-passwall2 26.11.23-r2` was installed, and that is still the reported live package revision. The earlier `26.11.23-r1` value in `upstream.lock` was stale and has been retained only as the previous lock value, not as the package version used by R05. Do not confuse the upstream tag, the package revision and the integration commit.
+
+The package-feed commit is a source pin, not proof that a package built from it reproduces the official release dependencies. The exact installed IPK SHA-256 and complete package file manifest have not yet been captured; record them before any future package upgrade.
 
 Do not use a moving `main` branch as a production source. Do not run a broad `opkg upgrade` to follow upstream. Prefer an explicitly selected, locally verified IPK and update only the intended package.
+
+### Installed but inactive Xray package
+
+The target still has `xray-core 26.11.9-r1` installed. This is a known package-hygiene state, not the active transport backend: PassWall 2 is running the xvcore binary at `/usr/bin/xvcore`. Do not automatically remove, replace, upgrade or otherwise "repair" `xray-core` as part of routine maintenance. Any later cleanup must be a separate reviewed change after checking reverse dependencies, package scripts, rollback needs and whether any Xray-managed groups/configuration still rely on it.
 
 ## 2. Mandatory pre-update checks
 

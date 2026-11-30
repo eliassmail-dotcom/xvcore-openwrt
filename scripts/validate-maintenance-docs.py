@@ -55,16 +55,44 @@ if inventory.exists():
         if line and not line.startswith("#") and "=" in line:
             key, value = line.split("=", 1)
             values[key] = value
-    if values.get("inventory_completeness") != "partial":
-        errors.append("runtime inventory must remain marked partial until full hashes are captured")
-    for key, value in values.items():
-        if key.endswith("_sha256_prefix16") and not re.fullmatch(r"[0-9a-f]{16}", value):
-            errors.append(f"invalid 16-hex SHA prefix: {key}")
-    for key in ("runtime_xvcore_sha256", "runtime_curator_reset_sha256",
-                "runtime_curator_current_node_sha256", "runtime_curator_luci_controller_sha256",
-                "runtime_passwall_app_sh_sha256"):
-        if values.get(key) != "NOT_CAPTURED":
-            errors.append(f"{key} must remain explicitly NOT_CAPTURED until measured on target")
+    if not values.get("inventory_completeness", "").startswith("partial-"):
+        errors.append("runtime inventory must remain explicitly partial until package manifests/provenance are complete")
+    required_runtime_hashes = (
+        "runtime_subscribe_sha256",
+        "runtime_passwall_init_sha256",
+        "runtime_curator_worker_sha256",
+        "runtime_rotation_module_sha256",
+        "runtime_rotation_refresh_sha256",
+        "runtime_rotation_verify_sha256",
+        "runtime_xvcore_sha256",
+        "runtime_curator_reset_sha256",
+        "runtime_curator_current_node_sha256",
+        "runtime_curator_luci_controller_sha256",
+        "runtime_passwall_app_sh_sha256",
+        "runtime_curator_policy_sha256",
+        "runtime_curator_speed_policy_sha256",
+        "runtime_curator_tx_sha256",
+        "runtime_vless_activity_guard_sha256",
+    )
+    for key in required_runtime_hashes:
+        if not re.fullmatch(r"[0-9a-f]{64}", values.get(key, "")):
+            errors.append(f"{key} must contain a full 64-character SHA-256 digest")
+    if values.get("runtime_file_owner") != "root:root" or values.get("runtime_modes_status") != "operator-confirmed-as-documented":
+        errors.append("runtime file ownership/mode confirmation must remain recorded")
+    if values.get("passwall2_package_name") != "luci-app-passwall2":
+        errors.append("installed PassWall package name must be recorded")
+    if values.get("passwall2_previous_lock_value") != "26.11.23-r1":
+        errors.append("the stale previous PassWall lock value must remain documented as r1")
+    if values.get("passwall2_version_at_r05_deployment") != "26.11.23-r2":
+        errors.append("R05 deployment must be recorded as having run over PassWall package r2")
+    if values.get("passwall2_installed_version_after_r05") != "26.11.23-r2":
+        errors.append("post-R05 PassWall installed package version must be r2")
+    if values.get("xray_core_package_version") != "26.11.9-r1" or values.get("xray_core_runtime_status") != "installed-but-unused":
+        errors.append("known inactive xray-core package state must remain documented")
+    curator_doc = (ROOT / "docs/CURATOR-UPDATE-R05.md").read_text(encoding="utf-8")
+    health_doc = (ROOT / "docs/HEALTH-AND-RECOVERY-R05.md").read_text(encoding="utf-8")
+    if "preserves" not in curator_doc or "pool-status.tsv" not in curator_doc or "preserved" not in health_doc:
+        errors.append("Curator reset documentation must state that pool-status.tsv is preserved")
 
 if errors:
     print("\n".join(f"ERROR: {item}" for item in errors), file=sys.stderr)

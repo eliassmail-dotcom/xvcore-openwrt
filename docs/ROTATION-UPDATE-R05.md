@@ -28,7 +28,7 @@ Reference 16-character SHA-256 prefixes for repository snapshot `758540174039757
 | `xvcore-verify-rotation-pool` | `352ccf2781b9728d` |
 | `vless-node-curator` | `f28657c2cdff5b5e` |
 
-These are abbreviated prefixes supplied from the target acceptance report. Record full 64-character digests from both the artifact and installed router before treating them as cryptographic pins.
+These prefixes are retained as a quick visual cross-check against the original R05 acceptance snapshot. The full 64-character live-router digests for all six files are now recorded in [deployment/r05-runtime-inventory.lock](../deployment/r05-runtime-inventory.lock). Before automated deployment, still compare the CI artifact digests and offline patch outputs byte-for-byte with the accepted runtime files; a live hash alone does not establish source provenance.
 
 ## 2. Verify the CI artifact on the workstation
 

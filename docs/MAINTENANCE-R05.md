@@ -21,10 +21,12 @@
 | Device / OS | Xiaomi AX3000T / OpenWrt 24.10.7 |
 | Target / ABI | mediatek/filogic / aarch64 Cortex-A53 / musl |
 | PassWall 2 upstream pin | Tag `26.11.23-1`, commit `8900ebcb1daeffce1aabe069b6b5af96901e5ffc` |
+| Installed PassWall package | `luci-app-passwall2 26.11.23-r2` (installed when R05 was deployed; `26.11.23-r1` was the stale previous lock value) |
 | PassWall packages feed pin | `1ad22706a9377880628a6fd334c6a20298d1281e` |
 | Repository snapshot for accepted R05 rotation | `7585401740397571773bef9a16ac93dd40388a2e` |
 | Live R05 rotation / TV acceptance | Operator-confirmed 2026-12-01 |
-| Current full runtime SHA-256 inventory | Incomplete; see [runtime inventory](../deployment/r05-runtime-inventory.lock) |
+| Critical runtime SHA-256 inventory | Full hashes captured for the named live files; complete package manifest/provenance remains partial. See [runtime inventory](../deployment/r05-runtime-inventory.lock) |
+| Installed but inactive Xray package | `xray-core 26.11.9-r1` remains installed; PassWall 2 uses `/usr/bin/xvcore`. Do not automatically remove or upgrade it. |
 
 The PassWall and core lock files record source/build pins, not proof by themselves of the bytes currently installed on the router. In particular, do not treat the existing `core/source.lock` binary SHA as the live binary SHA until it has been compared with `sha256sum /usr/bin/xvcore` from the target. Likewise, the PassWall lock does not prove which package payload is currently installed.
 
@@ -36,16 +38,18 @@ The R05 live acceptance confirms the subscription-rotation behavior and TV traff
 
 There are six runtime files in the rotation set. Five are delivered in the CI overlay; the Curator worker is generated offline and must **not** be copied from the CI artifact.
 
-| Runtime path | Role / provenance | Reference SHA-256 prefix (16 hex) |
+| Runtime path | Role / provenance | Full SHA-256 (live router, 2026-12-01 ~01:10) |
 |---|---|---|
-| `/usr/share/passwall2/subscribe.lua` | PassWall subscription importer; patched from the pinned stock source | `1537b04e0fc974c5` |
-| `/etc/init.d/passwall2` | PassWall service; adds managed restart behavior while retaining stock subscription-lock wait | `e2d216f18f936463` |
-| `/usr/libexec/vless-node-curator` | Curator worker; patched offline, not supplied by CI | `f28657c2cdff5b5e` |
-| `/usr/lib/lua/luci/passwall2/xvcore_rotation.lua` | Native UCI staging/rotation adapter; CI overlay | `494dbf5adb30b376` |
-| `/usr/libexec/xvcore-refresh-rotation` | Serialized refresh, staged apply, restart, verify and rollback; CI overlay | `7f11ce057df53af6` |
-| `/usr/libexec/xvcore-verify-rotation-pool` | Lua verifier for the live URLTest pool; CI overlay | `352ccf2781b9728d` |
+| `/usr/share/passwall2/subscribe.lua` | PassWall subscription importer; patched from the pinned stock source | `1537b04e0fc974c5a4f6bbc0acb402aac7dc672920a6a38f8c5b3bb08a061b9c` |
+| `/etc/init.d/passwall2` | PassWall service; adds managed restart behavior while retaining stock subscription-lock wait | `e2d216f18f93646398f33130f65388a0da92ccd7b89694bd778dcd79506b61b0` |
+| `/usr/libexec/vless-node-curator` | Curator worker; patched offline, not supplied by CI | `f28657c2cdff5b5eed0cb515549be588396fd96d66dc5b63689a8af2df2d4660` |
+| `/usr/lib/lua/luci/passwall2/xvcore_rotation.lua` | Native UCI staging/rotation adapter; CI overlay | `494dbf5adb30b376ccb41f9f54967f56a5719c72b6182bb6e735cfa6e0161980` |
+| `/usr/libexec/xvcore-refresh-rotation` | Serialized refresh, staged apply, restart, verify and rollback; CI overlay | `7f11ce057df53af6065dd9a2c553a133ac439c056ce30aa546a754633736a104` |
+| `/usr/libexec/xvcore-verify-rotation-pool` | Lua verifier for the live URLTest pool; CI overlay | `352ccf2781b9728d92551bf137267b0ca67f08001f71f1cb0943adb2ff7c6ed4` |
 
-These are operator-reported **16-character SHA-256 prefixes** for the accepted repository snapshot above, not full SHA-256 digests. They are useful for quick identification only. Capture and record all 64 hexadecimal characters from the router and CI artifact before using this inventory as an automated integrity lock.
+These are the operator-reported **full 64-character SHA-256 digests from the live router**, captured 2026-12-01 at approximately 01:10 after acceptance. They identify the installed bytes at that time; they do not independently prove source provenance or byte identity with the CI artifact. Before automated deployment, compare the CI artifact digests and offline patch outputs against these accepted runtime hashes.
+
+For the live files captured in sections 3.1–3.2, the operator confirms `root:root` ownership and modes consistent with the relevant file-type procedures. The inventory stores hashes and this confirmation, not a per-file numeric mode manifest; verify exact modes again with `stat` before any replacement.
 
 Expected ownership is `root:root`. Expected modes:
 
@@ -55,20 +59,35 @@ Expected ownership is `root:root`. Expected modes:
 
 ### 3.2 Related runtime files outside the six-file rotation set
 
-- `/usr/bin/xvcore` — active transport binary.
-- `/usr/libexec/vless-node-curator-reset` — Curator reset entry point. The integration patcher also adjusts its process detection to recognize `sing-box` / `xvcore`; do not replace it with an unpatched stock copy.
-- `/usr/libexec/vless-node-curator-current-node` — Curator helper patched by `scripts/patch-curator.py`.
-- `/usr/lib/lua/luci/controller/vless_node_curator.lua` — Curator LuCI controller patched by `scripts/patch-curator.py`.
-- Other installed PassWall 2 / xvcore Lua and LuCI files are governed by the integration overlay and package-specific procedure. Inventory them before changing the corresponding package.
+| Runtime component | Live SHA-256 | Operational note |
+|---|---|---|
+| `/usr/bin/xvcore` | `89b47b9e516a7aadfd9d09da46f1b1d65a127de5cccf177076da489bb03b7ef4` | Active transport binary |
+| `/usr/libexec/vless-node-curator-reset` | `2bdcad9f9b2cfcc81bd1972077b332da45bf80e058bd3f987b0a25c24ff11fba` | Reset entry point; recognizes Xray / sing-box / xvcore process names |
+| `/usr/libexec/vless-node-curator-current-node` | `90d5b663fa259c4636db6c56a70e85ca86aa7f7e47f8efd760234e38530e9fc2` | Reads backend-appropriate pool membership |
+| `/usr/lib/lua/luci/controller/vless_node_curator.lua` | `99ef87718777a812687b02f094f1db18272d49f865ed0054fe067c7fded71c12` | Curator LuCI controller |
+| PassWall `app.sh` | `39d439a69ef46f84b38cf881584c668adb90fca467cbae0700f5f539a0b27a8d` | Installed PassWall package file; inspect on every package update |
 
-The current packet does not contain reference hashes for the reset utility, current-node helper, LuCI controller or active xvcore binary. A Curator package update is blocked until their installed versions and hashes are captured and reconciled with the exact offline patch output.
+Additional installed Curator components were also present in the live inventory:
+
+| Component name | Live SHA-256 |
+|---|---|
+| `vless-node-curator-policy` | `23a3a8dba122371ecca2e1d3f183ac4c00e6158fa54d8f95c724bed11b1b1e05` |
+| `vless-node-curator-speed-policy` | `ed4eac65ba7e3252ec01b6859bb7cc763a3dead828cc4663a963180c4b8fa8a8` |
+| `vless-node-curator-tx` | `576445ae8841fde79c7b62124f17c4c15772cfccc889de895844619779ca5d1d` |
+| `vless-node-curator-vless-activity` (guard) | `e1c0660da6bc4e244fc53956ef9fefa30a5650c8ff2f31dd33656a7f78b9965d` |
+
+The handoff supplied names and hashes for these four Curator components, but not their exact installed paths, package ownership or source revisions. Do not assume that `scripts/patch-curator.py` modifies them. Before a Curator package update, identify their paths and owning package from the target package manifest, back them up, and compare the candidate package's complete file list. Do not overwrite or rebuild these components merely because the worker patcher has run.
+
+The target also has `xray-core 26.11.9-r1` installed but unused. PassWall 2 currently runs `/usr/bin/xvcore`. Keep the Xray package state visible during package hygiene; do not automatically remove or upgrade it.
+
+The hashes above complete the critical live-file SHA capture requested for this R05 snapshot. The inventory remains partial at package level until exact package/IPK digests, package ownership, complete installed file manifests and source revisions are recorded.
 
 ### 3.3 State, logs, evidence and backups
 
 | Purpose | Location |
 |---|---|
 | Curator state directory | `/etc/vless-node-curator/` |
-| Known state files | `state.tsv`, `last_run`, `fallback-last`, `pool-status.tsv` |
+| Known state files | `state.tsv`, `last_run`, `fallback-last`, `last_scope`, `needs-confirm`, PIDFILE, `phase`, `pool-status.tsv` |
 | Curator log | `/tmp/vless-node-curator.log` |
 | PassWall log | `/tmp/log/passwall2.log` |
 | Failed/incomplete rotation apply evidence | `/tmp/xvcore-refresh.*` |
@@ -78,6 +97,8 @@ The current packet does not contain reference hashes for the reset utility, curr
 A successful rotation refresh removes its temporary workspace through the exit trap. An apply that began but did not complete or restore retains its evidence directory and logs the location. Do not delete retained evidence before the failure is understood and recovery is complete.
 
 Back up files with metadata, relevant `/etc/config/*` files, package IPKs and any local package modifications as appropriate. Keep a second copy off the router. The directory naming convention is not a substitute for checking backup contents and hashes.
+
+The reset utility clears `state.tsv`, `last_run`, `fallback-last`, `last_scope`, `needs-confirm`, PIDFILE and `phase`, and clears the Curator log. It preserves `pool-status.tsv`, Curator configuration, the active pool and emergency hold. This exact behavior was confirmed against code and by a live reset; see [Curator update](CURATOR-UPDATE-R05.md) and [health/recovery](HEALTH-AND-RECOVERY-R05.md).
 
 ## 4. Resource and safety gates
 
@@ -133,14 +154,15 @@ Documentation and public CI artifacts may contain source commits, package versio
 - [Core source lock](../core/source.lock)
 - [Operator runtime inventory snapshot](../deployment/r05-runtime-inventory.lock)
 
-## 9. Known documentation gaps
+## 9. Remaining package-level inventory work
 
-Before calling the runtime inventory complete, capture full 64-character SHA-256 values and exact installed versions for:
+The critical runtime file SHA-256 values supplied from the live router on 2026-12-01 at approximately 01:10 are recorded in `deployment/r05-runtime-inventory.lock`. The named runtime hash capture is complete for this handoff.
 
-- `/usr/bin/xvcore`;
-- `/usr/libexec/vless-node-curator-reset`;
-- `/usr/libexec/vless-node-curator-current-node`;
-- `/usr/lib/lua/luci/controller/vless_node_curator.lua`;
-- all installed PassWall / xvcore integration files affected by the installed package version.
+The inventory intentionally remains partial at package level. Before declaring a complete package lock, capture:
 
-Also record the exact Curator package/source revision, package checksums, and the precise state/evidence backup contents. Until then, this runbook is operationally useful but the inventory lock remains explicitly partial.
+- exact installed paths, owners/modes and owning package for `vless-node-curator-policy`, `vless-node-curator-speed-policy`, `vless-node-curator-tx` and `vless-node-curator-vless-activity`;
+- Curator and PassWall package provenance, exact package versions and IPK SHA-256 digests;
+- complete package-owned file manifests and package install/upgrade scripts;
+- exact source revisions for the four additional Curator components and any other package-owned runtime files.
+
+The installed `xray-core 26.11.9-r1` is recorded as present but inactive; do not remove or upgrade it automatically.
