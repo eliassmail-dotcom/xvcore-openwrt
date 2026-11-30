@@ -118,43 +118,7 @@ def init_script(s):
 \t\treturn 0
 \t}
 \tlocal update_status=1''')
-    old='''\tlocal update_status=1
-	for i in $(seq 1 300); do
-		PASSWALL2_UPDATE_LOCK="${LOCK_PATH}/${CONFIG}_sub_rule.lock" lua -e '
-			local nixio = require "nixio"
-			local file = nixio.open(os.getenv("PASSWALL2_UPDATE_LOCK"), "a")
-			if not file then os.exit(2) end
-			os.exit(file:lock("tlock") and 0 or 1)
-		'
-		update_status=$?
-		[ "$update_status" -ne 1 ] && break
-		sleep 2
-	done
-	if [ "$update_status" -ne 0 ]; then
-		log_i18n 0 "Failed or timed out waiting for subscription/rule updates. Restart cancelled."
-		unset_lock
-		return 1
-	fi'''
-    new='''	if [ "$skip_subscription_lock" -ne 1 ]; then
-		local update_status=1
-		for i in $(seq 1 300); do
-			PASSWALL2_UPDATE_LOCK="${LOCK_PATH}/${CONFIG}_sub_rule.lock" lua -e '
-				local nixio = require "nixio"
-				local file = nixio.open(os.getenv("PASSWALL2_UPDATE_LOCK"), "a")
-				if not file then os.exit(2) end
-				os.exit(file:lock("tlock") and 0 or 1)
-			'
-			update_status=$?
-			[ "$update_status" -ne 1 ] && break
-			sleep 2
-		done
-		if [ "$update_status" -ne 0 ]; then
-			log_i18n 0 "Failed or timed out waiting for subscription/rule updates. Restart cancelled."
-			unset_lock
-			return 1
-		fi
-	fi'''
-    s=once(s,old,new)
+    # Keep the stock sub_rule.lock wait unchanged: managed apply runs after subscribe.lua closes it.
     return s
 
 def worker(s):
