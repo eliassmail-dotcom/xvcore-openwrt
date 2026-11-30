@@ -18,10 +18,11 @@ local old={[".name"]="old",[".type"]="nodes",type="sing-box",protocol="vless",gr
 local committed={old=old,pool={[".name"]="pool",[".type"]="nodes",type="sing-box",protocol="_urltest",urltest_node={"old"}}}
 local staged=clone(committed)
 local uci={next=0}
+local fresh_id="cfg00001"
 function uci:revert(pkg) assert(pkg==c_config);staged=clone(committed);print("REVERT") end
 function uci:add(pkg,t)
  assert(pkg==c_config and t=="nodes");self.next=self.next+1
- local id="cfg"..string.format("%05x",self.next)
+ local id=fresh_id
  staged[id]={[".name"]=id,[".type"]=t};return id
 end
 function uci:set(pkg,id,key,value)
@@ -60,14 +61,14 @@ package.preload["luci.passwall2.xvcore_rotation"]=function()
    assert(committed.old and not committed.new and committed.pool.urltest_node[1]=="old","live configuration changed before probe")
    assert(not staged.old and staged.new and staged.new.tls_serverName=="new.example.org")
    print("PROBE")
-   if scenario=="qualified" or scenario=="available" then return "new" end
+   if scenario=="qualified" or scenario=="available" then return fresh_id end
    if scenario=="diagnostic" then error("probe failed") end
  end
  return module
 end
 local real_exit=os.exit
 os.exit=function(code)
- assert(code==1 and committed.old and not committed.new and staged.old and not staged.new and committed.pool.urltest_node[1]=="old")
+ assert(code==1 and committed.old and not committed[fresh_id] and staged.old and not staged[fresh_id] and committed.pool.urltest_node[1]=="old")
  print("OLD_CONFIG_PRESERVED");real_exit(code)
 end
 '''
@@ -75,7 +76,7 @@ execute=r'''
 local execute=function()
  local changed=update_node(0)
  if changed then uci_save();restart_required=true end
- assert(committed.pool.urltest_node[1]=="new" and committed.pool.fallback_node=="new" and committed.new and not committed.old)
+ assert(committed.pool.urltest_node[1]==fresh_id and committed.pool.fallback_node==fresh_id and committed[fresh_id] and not committed.old)
 end
 '''
 with tempfile.TemporaryDirectory() as tmp:
