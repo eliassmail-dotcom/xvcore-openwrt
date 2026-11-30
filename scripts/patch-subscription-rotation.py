@@ -102,6 +102,9 @@ def init_script(s):
     s=once(s,'''restart() {
 	local action=${2:-$1}
 	[ "$action" = "restart" ] && action=
+	set_lock || {''','''restart() {
+	local action=${2:-$1}
+	[ "$action" = "restart" ] && action=
 	local refresh_mode=0
 	if [ "$action" = "xvcore-refresh" ]; then
 		action=
