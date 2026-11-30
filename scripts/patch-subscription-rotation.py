@@ -37,26 +37,20 @@ if rotation_dir then
  assert(rotation_dir:match("^/tmp/xvcore%-refresh%.[%w]+$") and arg[1]=="start","invalid refresh context")
  assert(luci.sys.call("/usr/libexec/xvcore-refresh-rotation prepare "..rotation_dir)==0,"rotation preparation failed")
  uci=require("uci").cursor(rotation_dir.."/config",rotation_dir.."/delta")
- api.uci=uci
- -- Native UCI supports table-valued set; avoid LuCI's ubus/global delta.
- uci_set=function(id,key,value)
-  if type(value)=="number" then value=tostring(value) end
-  if value==nil or #value==0 then
-   if uci:get(c_config,id,key)~=nil then assert(uci:delete(c_config,id,key)) end
-  else assert(uci:set(c_config,id,key,value),"staged UCI set failed") end
- end
- uci_del=function(id,key)
-  if key then
-   if uci:get(c_config,id,key)~=nil then assert(uci:delete(c_config,id,key),"staged UCI delete failed") end
-  else
-   if uci:get(c_config,id)~=nil then assert(uci:delete(c_config,id),"staged UCI section delete failed") end
-  end
- end
- uci_save=function() assert(uci:commit(c_config),"staged UCI commit failed") end
+ local rotation=require("luci.passwall2.xvcore_rotation")
+ -- Rebind subscribe.lua aliases and PassWall API callbacks to the private cursor.
+ -- Native UCI has no LuCI :section() method.
+ uci_get,uci_set,uci_del,uci_foreach,uci_save=rotation.bind_uci(api,uci,c_config)
 end
 uci:revert(c_config)''')
-    s=once(s,'uci:section(c_config, "nodes", api.gen_random_char(), values)','''local created=uci:section(c_config, "nodes", api.gen_random_char(), values)
-            if rotation_dir then assert(created,"staged node creation failed") end''')
+    s=once(s,'uci:section(c_config, "nodes", api.gen_random_char(), values)','''local created
+            if rotation_dir then
+                local rotation=require("luci.passwall2.xvcore_rotation")
+                created=rotation.add_node_section(uci,c_config,values)
+            else
+                created=uci:section(c_config, "nodes", api.gen_random_char(), values)
+            end
+            assert(created,"subscription node creation failed")''')
     s=once(s,'''if config.xvcore_managed and (not config.newNodes or #config.newNodes == 0) then
 					uci:revert(c_config)
 					error("xvcore: subscription refresh would empty managed URLTest pool; old configuration retained", 0)

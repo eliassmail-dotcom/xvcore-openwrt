@@ -1,5 +1,96 @@
 -- R05 full rotation: fresh seed only; do not mutate UCI or speed history here.
 local M={}
+
+-- Native libuci cursor adapter. Keep subscription reads/writes on the private
+-- staging cursor; api.lua's closures otherwise continue using its live cursor.
+function M.bind_uci(api,cursor,package)
+ local function get(section,option)
+  if not section then return cursor:get_all(package) end
+  if option then return cursor:get(package,section,option) or nil end
+  return cursor:get_all(package,section)
+ end
+ local function del(section,option)
+  if option then return cursor:delete(package,section,option) end
+  return cursor:delete(package,section)
+ end
+ local function set(section,option,value)
+  if type(value)=="number" then value=tostring(value) end
+  if value==nil then return del(section,option) end
+  if type(value)=="string" then
+   if value=="" then return del(section,option) end
+   return cursor:set(package,section,option,value)
+  end
+  if type(value)=="table" then
+   local count=#value
+   if count==0 then return del(section,option) end
+   local list={}
+   for i=1,count do
+    local item=value[i]
+    if type(item)=="number" then item=tostring(item) end
+    assert(type(item)=="string","unsupported native UCI list item")
+    list[i]=item
+   end
+   for k in pairs(value) do
+    assert(type(k)=="number" and k%1==0 and k>=1 and k<=count,
+      "native UCI list must be a dense array")
+   end
+   -- Native libuci Lua: set(package, section, option, table) writes a list.
+   return cursor:set(package,section,option,list)
+  end
+  error("unsupported native UCI value for "..tostring(option),0)
+ end
+ local function foreach(section_type,callback)
+  return cursor:foreach(package,section_type,callback)
+ end
+ local function save()
+  return cursor:commit(package)
+ end
+ api.uci=cursor
+ api.uci_get_c=get
+ api.uci_set_c=set
+ api.uci_del_c=del
+ api.uci_foreach_c=foreach
+ api.uci_save_c=function() return save() end
+ return get,set,del,foreach,save
+end
+
+-- Create node sections using only native libuci methods.
+-- add() supplies a collision-free cfg* section name; set() stores scalar or list.
+function M.add_node_section(cursor,package,values)
+ assert(type(cursor.add)=="function" and type(cursor.set)=="function",
+  "native UCI add/set methods unavailable")
+ local id,err=cursor:add(package,"nodes")
+ assert(id and id~="","native UCI could not add node section: "..tostring(err))
+ for option,value in pairs(values) do
+  assert(type(option)=="string" and option~="","invalid UCI option name")
+  if type(value)=="number" then value=tostring(value) end
+  if type(value)=="string" then
+   if value~="" then
+    assert(cursor:set(package,id,option,value),"native UCI scalar set failed: "..option)
+   end
+  elseif type(value)=="table" then
+   local count=#value
+   if count>0 then
+    local list={}
+    for i=1,count do
+     local item=value[i]
+     if type(item)=="number" then item=tostring(item) end
+     assert(type(item)=="string","invalid native UCI list item: "..option)
+     list[i]=item
+    end
+    for k in pairs(value) do
+     assert(type(k)=="number" and k%1==0 and k>=1 and k<=count,
+      "native UCI list must be a dense array: "..option)
+    end
+    assert(cursor:set(package,id,option,list),"native UCI list set failed: "..option)
+   end
+  else
+   error("unsupported native UCI node value: "..option,0)
+  end
+ end
+ return id
+end
+
 local function die() error("xvcore: staged rotation probe failed; old configuration retained",0) end
 local function read(path)
  local f=assert(io.open(path,"r"));local x=f:read("*a");f:close();return x

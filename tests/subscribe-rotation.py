@@ -2,6 +2,8 @@
 """Actual patched subscription update_node and main tail; new seed callback mocked."""
 import pathlib,subprocess,tempfile,sys
 src=pathlib.Path(sys.argv[1]).read_text()
+assert 'rotation.bind_uci(api,uci,c_config)' in src
+assert 'rotation.add_node_section(uci,c_config,values)' in src
 logic=src[src.index("local function select_node(nodes, config, parentConfig)"):src.index("local function parse_link(")]
 tail=src[src.index('if arg[1] == "start" then',src.index("local execute = function()")):]
 fixture=r'''

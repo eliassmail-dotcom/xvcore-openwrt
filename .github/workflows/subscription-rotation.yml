@@ -34,6 +34,7 @@ jobs:
           python3 tests/subscribe-batch.py "$sub"
           python3 tests/subscribe-rotation.py "$sub"
           lua5.1 tests/rotation-seed.lua
+          lua5.1 tests/rotation-native-uci.lua
           python3 tests/rotation-apply.py
           git -C /tmp/pw diff --check
       - name: Package review candidate (no private files)
