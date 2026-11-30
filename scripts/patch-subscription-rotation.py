@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""R05 rotation patch for the exact R0.4.1 installed integration, offline only."""
+import argparse,pathlib
+p=argparse.ArgumentParser()
+p.add_argument("root",type=pathlib.Path)
+p.add_argument("--upstream",action="store_true")
+a=p.parse_args()
+root=a.root.resolve()
+if root==pathlib.Path("/"):raise SystemExit("refusing live root")
+base=root/"luci-app-passwall2/root" if a.upstream else root
+def once(s,old,new):
+    if s.count(old)!=1:raise SystemExit("rotation context mismatch: "+old[:100])
+    return s.replace(old,new,1)
+def subscribe(s):
+    s=once(s,'local c_config = api.c_config','''local c_config = api.c_config
+-- Outer invocation serializes with Curator/reset; child owns stock subscription lock.
+local rotation_dir = os.getenv("XVCORE_REFRESH_DIR")
+local function rotation_managed()
+ local pool=api.uci:get("vless-node-curator","main","pool_section") or "youtube_leastload"
+ return api.uci:get(c_config,pool,"type")=="sing-box" and api.uci:get(c_config,pool,"protocol")=="_urltest"
+    and api.get_app_path("sing-box")=="/usr/bin/xvcore"
+    and api.uci:get("xvcore","transport","enabled")=="1"
+end
+if arg[1]=="start" and rotation_managed() and not rotation_dir then
+ if not arg[2] or not arg[2]:match("^[%w_@,%[%]%-]+$") then os.exit(1) end
+ local mode=arg[3] or ""
+ if mode~="" and mode~="manual" and mode~="cron" then os.exit(1) end
+ local rc=luci.sys.call("/usr/libexec/xvcore-refresh-rotation start "..string.format("%q",arg[2]).." "..string.format("%q",mode))
+ os.exit(rc==0 and 0 or 1)
+end''')
+    s=once(s,'if not arg[1] then os.exit(0) end','''if not arg[1] then os.exit(0) end
+if arg[1]=="start" and (not arg[2] or arg[2]=="") then
+ log(0,"xvcore: missing subscription source");os.exit(1)
+end''')
+    s=once(s,'update_lock:seek(0, "set")\nuci:revert(c_config)','''update_lock:seek(0, "set")
+if rotation_dir then
+ assert(rotation_dir:match("^/tmp/xvcore%-refresh%.[%w]+$") and arg[1]=="start","invalid refresh context")
+ assert(luci.sys.call("/usr/libexec/xvcore-refresh-rotation prepare "..rotation_dir)==0,"rotation preparation failed")
+ uci=require("uci").cursor(rotation_dir.."/config",rotation_dir.."/delta")
+ api.uci=uci
+ -- Native UCI supports table-valued set; avoid LuCI's ubus/global delta.
+ uci_set=function(id,key,value)
+  if type(value)=="number" then value=tostring(value) end
+  if value==nil or #value==0 then
+   if uci:get(c_config,id,key)~=nil then assert(uci:delete(c_config,id,key)) end
+  else assert(uci:set(c_config,id,key,value),"staged UCI set failed") end
+ end
+ uci_del=function(id,key)
+  if uci:get(c_config,id,key)~=nil then assert(uci:delete(c_config,id,key),"staged UCI delete failed") end
+ end
+ uci_save=function() assert(uci:commit(c_config),"staged UCI commit failed") end
+end
+uci:revert(c_config)''')
+    s=once(s,'uci:section(c_config, "nodes", api.gen_random_char(), values)','''local created=uci:section(c_config, "nodes", api.gen_random_char(), values)
+            if rotation_dir then assert(created,"staged node creation failed") end''')
+    s=once(s,'''if config.xvcore_managed and (not config.newNodes or #config.newNodes == 0) then
+					uci:revert(c_config)
+					error("xvcore: subscription refresh would empty managed URLTest pool; old configuration retained", 0)
+				end''','''if config.xvcore_managed and (not config.newNodes or #config.newNodes == 0) then
+                    if rotation_dir then
+                        local rotation=require("luci.passwall2.xvcore_rotation")
+                        local seed=rotation.seed(api,uci,nodes,managed_group,xvsettings,xvdecode,rotation_dir)
+                        if seed then config.newNodes={seed} end
+                    end
+					if not config.newNodes or #config.newNodes==0 then
+						uci:revert(c_config)
+						error("xvcore: subscription refresh would empty managed URLTest pool; old configuration retained", 0)
+					end
+				end''')
+    # Commit private staging only after actual update_node and metadata succeeded.
+    s=once(s,'''		if nodes_changed or next(info_changed) then
+			uci_save(true)
+			restart_required = nodes_changed''','''		if nodes_changed or next(info_changed) then
+			uci_save(true)
+            if rotation_dir then
+                local action=nodes_changed and "restart" or "metadata"
+                assert(luci.sys.call("/usr/libexec/xvcore-refresh-rotation apply "..rotation_dir.." "..action)==0,
+                    "xvcore: staged subscription apply failed")
+            else restart_required = nodes_changed end''')
+    return s
+def worker(s):
+    if 'xvcore_test_pid()' not in s or 'xvcore_test_mark()' not in s:raise SystemExit("require patched R0.4.1 Curator")
+    start=s.index("measure_node() {")
+    end=s.index("\nconfig_hash()",start)
+    m=s[start:end]
+    m=once(m,'port=$(free_port) || { MEASURE_RESULT=\'error|0|0\'; return; }','''if [ -n "${ROTATION_CFG:-}" ]; then port="$ROTATION_PORT"; else
+    port=$(free_port) || { MEASURE_RESULT='error|0|0'; return; }
+  fi'''.replace(r'${','${'))
+    a=m.index('  XRAY_LOCATION_ASSET=')
+    b=m.index('  i=1\n',a)
+    original=m[a:b]
+    m=m[:a]+'''  if [ -n "${ROTATION_CFG:-}" ]; then
+    TEST_CFG="$RUN_DIR/probe.json"; TEST_LOG="$RUN_DIR/probe.log"
+    [ -r "$ROTATION_CFG" ] && cp "$ROTATION_CFG" "$TEST_CFG" || return 2
+    lua /usr/libexec/xvcore-check-probe "$TEST_CFG" "$port" || return 2
+    rotation_resources || return 75
+    /usr/bin/xvcore check -c "$TEST_CFG" >"$TEST_LOG" 2>&1 || return 2
+    rotation_resources || return 75
+    /usr/bin/xvcore run -c "$TEST_CFG" >>"$TEST_LOG" 2>&1 8>&- 9>&- &
+    TEST_PID=$!
+    ROTATION_PID=$TEST_PID
+  else
+'''+original+'''  fi
+'''+m[b:]
+    m=once(m,'TEST_PID=$(xvcore_test_pid "$port")','''if [ -n "${ROTATION_CFG:-}" ]; then
+      rotation_resources || return 75
+      [ "$(xvcore_test_pid "$port")" = "$ROTATION_PID" ] && break
+    else
+      TEST_PID=$(xvcore_test_pid "$port")
+    fi''')
+    # The original loop would break merely because the newly spawned PID is nonempty.
+    m=once(m,'    [ -n "$TEST_PID" ] && break','    [ -z "${ROTATION_CFG:-}" ] && [ -n "$TEST_PID" ] && break')
+    m=once(m,'''  xvcore_test_mark "$node" "$port" || { cleanup_test; MEASURE_RESULT='error|0|0'; return; }''','''  if [ -n "${ROTATION_CFG:-}" ]; then
+    [ "$(xvcore_test_pid "$port")" = "$ROTATION_PID" ] || return 2
+    [ "$(readlink "/proc/$ROTATION_PID/exe")" = /usr/bin/xvcore ] || return 2
+    lua /usr/libexec/xvcore-check-probe "$TEST_CFG" "$port" || return 2
+  else
+    xvcore_test_mark "$node" "$port" || { cleanup_test; MEASURE_RESULT='error|0|0'; return; }
+  fi''')
+    m=once(m,'''  [ "$probe" = 204 ] || { cleanup_test; MEASURE_RESULT='unavailable|0|0'; return; }''','''  [ "$probe" = 204 ] || { cleanup_test; MEASURE_RESULT='unavailable|0|0'; return; }
+  if [ -n "${ROTATION_CFG:-}" ]; then
+    rotation_resources || return 75
+    probe=$(curl -4 -sS --noproxy "" --socks5-hostname "127.0.0.1:$port" --connect-timeout 5 --max-time 8 -o /dev/null -w '%{http_code}' https://www.youtube.com/generate_204 2>/dev/null || true)
+    [ "$probe" = 204 ] || { cleanup_test; MEASURE_RESULT='unavailable|0|0'; return; }
+  fi''')
+    m=once(m,'''  for p in $CPIDS; do wait "$p" 2>/dev/null || true; done''','''  if [ -n "${ROTATION_CFG:-}" ]; then
+    while :; do
+      rotation_resources || return 75
+      alive=0; for p in $CPIDS; do kill -0 "$p" 2>/dev/null && alive=1; done
+      [ "$alive" = 1 ] || break
+      sleep 1
+    done
+  fi
+  for p in $CPIDS; do wait "$p" 2>/dev/null || true; done''')
+    s=s[:start]+m+s[end:]
+    marker='# Manual CLI requests must respect a reset in progress as well as LuCI requests.'
+    s=once(s,marker,'''# Only the serialized refresh parent may request a staged probe.
+rotation_resources() {
+  resource_ok || return 1
+  awk '/^MemAvailable:/ {exit !($2>=51200)}' /proc/meminfo || return 1
+  [ "$(df -k /overlay | awk 'END{print $4}')" -ge 10240 ] || return 1
+}
+rotation_core_count() {
+  local p exe count=0
+  for p in /proc/[0-9]*/exe; do
+    exe=$(readlink "$p" 2>/dev/null) || continue
+    case "$exe" in /usr/bin/xvcore|/usr/bin/sing-box|/usr/bin/xray) count=$((count+1));; esac
+  done
+  printf '%s\\n' "$count"
+}
+rotation_measure() {
+  local dir="$2" rc
+  [ "$#" = 3 ] && [ "$dir" = "${XVCORE_REFRESH_DIR:-}" ] && [ "$3" = 49300 ] || return 2
+  case "$dir" in /tmp/xvcore-refresh.*) ;; *) return 2;; esac
+  [ -f "$dir/prepared" ] && [ ! -e "$TX_PENDING" ] || return 2
+  [ "$(rotation_core_count)" = 1 ] && rotation_resources || return 75
+  netstat -lnt | grep -q ":$3 " && return 75
+  RUN_DIR=$(mktemp -d "$dir/probe.XXXXXX") || return 2
+  trap 'cleanup_all' EXIT
+  trap 'exit 143' HUP INT TERM
+  ROTATION_CFG="$dir/candidate.json"; ROTATION_PORT="$3"
+  OOKLA_CACHE="$dir/ookla-cache"; [ -f "$OOKLA_CACHE" ] || cp /etc/vless-node-curator/ookla-servers-fallback "$OOKLA_CACHE" 2>/dev/null || :
+  measure_node rotation; rc=$?
+  [ "$rc" = 0 ] && rotation_resources || return 75
+  printf '%s\\n' "$MEASURE_RESULT"
+}
+rotation_verify() {
+  [ -n "${XVCORE_REFRESH_DIR:-}" ] && [ "$(rotation_core_count)" = 1 ] || return 1
+  local p pid="" cfg=/tmp/etc/passwall2/acl/acl_default.json pool
+  for p in /proc/[0-9]*/exe; do
+    [ "$(readlink "$p" 2>/dev/null)" = /usr/bin/xvcore ] || continue
+    pid=${p#/proc/}; pid=${pid%/exe}
+  done
+  [ -n "$pid" ] && tr '\\000' '\\n' <"/proc/$pid/cmdline" | grep -qxF "$cfg" || return 1
+  pool=$(getcfg pool_section youtube_leastload)
+  jsonfilter -q -i "$cfg" -e '@.outbounds[*].tag' | grep -qxF "urltest-$pool" || return 1
+  rotation_resources && route_youtube_ok
+}
+'''.replace(r'${','${')+marker)
+    s=once(s,'  recover) recover_transaction ;;','''  recover) recover_transaction ;;
+  rotation-measure) rotation_measure "$@" ;;
+  rotation-verify) rotation_verify ;;''')
+    return s
+sub=base/"usr/share/passwall2/subscribe.lua"
+changes={sub:subscribe(sub.read_text())}
+if not a.upstream:
+    w=root/"usr/libexec/vless-node-curator";changes[w]=worker(w.read_text())
+for f,s in changes.items():f.write_bytes(s.encode())
