@@ -64,16 +64,24 @@ pathlib.Path(sys.argv[2]).touch()
 while not pathlib.Path(sys.argv[3]).exists(): time.sleep(.01)
 fcntl.lockf(fd,fcntl.LOCK_UN)
 '''
-    def start_holder(tag):
+    service_holder_code=r'''
+import fcntl,os,sys,time,pathlib
+fd=os.open(sys.argv[1],os.O_CREAT|os.O_RDWR,0o600)
+fcntl.flock(fd,fcntl.LOCK_EX)
+pathlib.Path(sys.argv[2]).touch()
+while not pathlib.Path(sys.argv[3]).exists(): time.sleep(.01)
+fcntl.flock(fd,fcntl.LOCK_UN)
+'''
+    def start_holder(tag,lock_path,code=holder_code):
         ready=root/(tag+".ready"); release=root/(tag+".release")
-        p=subprocess.Popen([sys.executable,"-c",holder_code,str(sublock),str(ready),str(release)])
+        p=subprocess.Popen([sys.executable,"-c",code,str(lock_path),str(ready),str(release)])
         deadline=time.monotonic()+3
         while not ready.exists() and time.monotonic()<deadline: time.sleep(.01)
-        assert ready.exists(),"POSIX subscription lock holder did not start"
+        assert ready.exists(),"lock holder did not start"
         return p,release
 
     # Ordinary restart must continue waiting while subscribe.lua owns _sub_rule.lock.
-    holder,release=start_holder("normal")
+    holder,release=start_holder("normal",sublock)
     normal=subprocess.Popen(["/bin/sh",str(wrapper),"restart"],env=env,
                              stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
     time.sleep(.25)
@@ -87,11 +95,22 @@ fcntl.lockf(fd,fcntl.LOCK_UN)
 
     # Refresh restart must finish while the same lock remains held by its caller.
     events.unlink()
-    holder,release=start_holder("refresh")
+    holder,release=start_holder("refresh",sublock)
     refresh=subprocess.run(["/bin/sh",str(wrapper),"restart","xvcore-refresh"],env=env,
                            capture_output=True,text=True,timeout=2)
     assert refresh.returncode==0,(refresh.returncode,refresh.stdout,refresh.stderr)
     assert holder.poll() is None,"refresh test lost its lock holder prematurely"
     assert events.read_text().splitlines()==["stop|","start|"]
     release.touch();holder.wait(timeout=2)
-print("patched init.d: ordinary restart waits; xvcore-refresh bypasses only the held subscription lock")
+
+    # The bypass must still honor PassWall's independent service set_lock.
+    events.unlink()
+    service_lock=lockdir/"passwall2.lock"
+    holder,release=start_holder("service",service_lock,service_holder_code)
+    protected=subprocess.run(["/bin/sh",str(wrapper),"restart","xvcore-refresh"],env=env,
+                             capture_output=True,text=True,timeout=2)
+    assert protected.returncode==0,(protected.returncode,protected.stdout,protected.stderr)
+    assert holder.poll() is None,"service lock holder exited unexpectedly"
+    assert not events.exists(),"refresh bypass also bypassed the PassWall service set_lock"
+    release.touch();holder.wait(timeout=2)
+print("patched init.d: normal restart waits; refresh bypasses only _sub_rule.lock and retains service set_lock")
