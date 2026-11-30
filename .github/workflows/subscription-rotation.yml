@@ -36,12 +36,14 @@ jobs:
           lua5.1 tests/rotation-seed.lua
           lua5.1 tests/rotation-native-uci.lua
           python3 tests/rotation-apply.py
+          python3 tests/rotation-restart-lock.py /tmp/pw/luci-app-passwall2/root/etc/init.d/passwall2
           git -C /tmp/pw diff --check
       - name: Package review candidate (no private files)
         run: |
           set -eux
-          mkdir -p dist/overlay/usr/share/passwall2 dist/overlay/usr/lib/lua/luci/passwall2 dist/overlay/usr/libexec dist/scripts
+          mkdir -p dist/overlay/usr/share/passwall2 dist/overlay/usr/lib/lua/luci/passwall2 dist/overlay/usr/libexec dist/overlay/etc/init.d dist/scripts
           cp /tmp/pw/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua dist/overlay/usr/share/passwall2/
+          cp /tmp/pw/luci-app-passwall2/root/etc/init.d/passwall2 dist/overlay/etc/init.d/
           cp passwall2/xvcore_rotation.lua dist/overlay/usr/lib/lua/luci/passwall2/
           cp luci-app-xvcore/root/usr/libexec/xvcore-{refresh-rotation,verify-rotation-pool} dist/overlay/usr/libexec/
           cp scripts/patch-subscription-rotation.py dist/scripts/
