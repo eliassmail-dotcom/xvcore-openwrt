@@ -29,7 +29,7 @@ unchanged() {
   cmp -s /etc/config/vless-node-curator "$1/config/vless-node-curator"
 }
 replace() {
-  local src="$1" mode="${2:-normal}" tmp="/etc/config/.passwall2.xvcore-refresh.$"
+  local src="$1" mode="${2:-normal}" tmp="/etc/config/.passwall2.xvcore-refresh.$$"
   [ ! -e "$tmp" ] && [ ! -L "$tmp" ] || return 1
   cp -p "$src" "$tmp" && { [ "$mode" = restore ] || resources; } && mv -f "$tmp" "$LIVE" && sync || { rm -f "$tmp"; return 1; }
 }
