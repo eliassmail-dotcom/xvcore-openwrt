@@ -1,5 +1,5 @@
 -- Read/modify ONLY an offline UCI copy at /tmp/xvcore-stage-<id>.
--- Usage: lua prepare-pool.lua plan STAGE | stage STAGE [verified-member-ID ...]
+-- Usage: lua prepare-pool.lua plan|stage STAGE [verified-member-ID ...]
 -- The initial URLTest uses converted stable IDs, never guessed cross-backend IDs.
 local mode,root=arg[1],arg[2]
 assert(mode=="plan" or mode=="stage","expected plan or stage")
@@ -70,6 +70,7 @@ else
  if type(old)=="string" then old={old} end
  for _,id in ipairs(old) do add(id) end
 end
+if #members==0 and mode=="plan" then print("INITIAL none; provide verified seed IDs to stage");return end
 assert(#members>0,"no eligible old members; specify independently checked new member IDs")
 print("INITIAL "..table.concat(members," "))
 if mode=="plan" then return end

@@ -21,6 +21,8 @@ local xv = require "luci.passwall2.xvcore"
 local compat = require "luci.passwall2.xvcore_compat"
 local xvsettings = xv.settings(api)
 local managed_pool = uci:get("vless-node-curator", "main", "pool_section") or "youtube_leastload"
+local managed_group = uci:get("vless-node-curator", "main", "node_group") or "GruVPN"
+local function managed_active() return xvsettings and uci:get(c_config,managed_pool,"type")=="sing-box" and uci:get(c_config,managed_pool,"protocol")=="_urltest" end
 local function xvdecode(v) return require("luci.jsonc").parse(api.base64Decode(v)) end''')
  start=s.index('\telseif szType == "vless" then')
  end=s.index("\telseif szType == 'hysteria' then",start)
@@ -28,9 +30,19 @@ local function xvdecode(v) return require("luci.jsonc").parse(api.base64Decode(v
  v=once(v,'if ({ xhttp=true, kcp=true, mkcp=true })[params.type] and result.type ~= "Xray" and has_xray then','''if xvsettings and result.type == "sing-box" and params.type == "splithttp" then params.type = "xhttp" end
 			if ({ xhttp=true, kcp=true, mkcp=true })[params.type] and result.type ~= "Xray" and has_xray and not xvsettings then''')
  v=once(v,'if result.type == "sing-box" and (result.transport == "mkcp" or result.transport == "xhttp") then','if result.type == "sing-box" and (result.transport == "mkcp" or (result.transport == "xhttp" and not xvsettings)) then')
+ # Preserve outer URI extras as well as params.extra, and do not rewrite
+ # Xray/stock subscription paths when the xv adapter is disabled.
+ v=once(v,'result.xhttp_extra = (params.extra and params.extra ~= "") and api.base64Encode(params.extra) or nil','''result.xhttp_extra = (params.extra and params.extra ~= "") and api.base64Encode(params.extra) or nil
+				if xvsettings and result.type=="sing-box" then
+					local extra=compat.uri_extra(params,jsonParse)
+					result.xhttp_extra=extra and api.base64Encode(jsonStringify(extra)) or nil
+					result.use_xhttp_extra=extra and "1" or nil
+				end''')
  # Insert after the final transport rejection, before leaving this VLESS branch.
  tail='\t\t\t\treturn nil\n\t\t\tend\n\t\tend\n'
  if not v.endswith(tail): raise SystemExit("VLESS tail mismatch")
+ v=once(v,'result.xhttp_mode = params.mode or "auto"','result.xhttp_mode = (xvsettings and result.type=="sing-box") and (params.mode or "") or (params.mode or "auto")')
+ v=once(v,'result.encryption = params.encryption or "none"','result.encryption = params.encryption or "none"\n\t\t\tif xvsettings and result.type=="sing-box" then result.xvcore_key_share=params.key_share or params.keyShare end')
  v=v[:-len(tail)]+'''				return nil
 			end
 			if result.type == "sing-box" and xvsettings then
@@ -64,13 +76,85 @@ local function xvdecode(v) return require("luci.jsonc").parse(api.base64Decode(v
 		return
 	end
 ''')
+ s=once(s,'\t\tfor _, config in pairs(CONFIG) do\n\t\t\tif config.currentNodes and #config.currentNodes > 0 then','''		for _, config in pairs(CONFIG) do
+			if config.xvcore_managed and (not config.currentNodes or #config.currentNodes==0) then
+				uci:revert(c_config)
+				error("xvcore: managed URLTest pool has no original members; old configuration retained",0)
+			end
+			if config.currentNodes and #config.currentNodes > 0 then''')
  s=once(s,'\t\t\t\tconfig.set(config)\n\t\t\t\tif not config.newNodes','''				if config.xvcore_managed and (not config.newNodes or #config.newNodes == 0) then
 					uci:revert(c_config)
 					error("xvcore: subscription refresh would empty managed URLTest pool; old configuration retained", 0)
 				end
 				config.set(config)
 				if not config.newNodes''')
+ s=once(s,'local parsed_nodes = parse_link(raw_data, "2", remark, value)','''local parsed_nodes = parse_link(raw_data, "2", remark, value)
+					if managed_active() and remark==managed_group and #parsed_nodes==0 then
+						uci:revert(c_config)
+						error("xvcore: managed subscription returned no compatible nodes; old configuration retained",0)
+					end''')
+ # A start request is one batch: no nodes, account metadata, or MD5 changes
+ # are committed until EVERY requested source has been successfully read.
+ start=s.index("local execute = function()")
+ end=s.index('if arg[1] == "start" then',start)
+ v=s[start:end]
+ v=once(v,'\t\tlocal manual_sub = arg[3] == "manual"','''		if #subscribe_list == 0 then error("xvcore: no subscription sources requested",0) end
+		local manual_sub = arg[3] == "manual"''')
+ v=once(v,'local cfgid = value[".name"]\n\t\t\tlocal remark','''local cfgid = value[".name"]
+			if not cfgid or value[".type"]~="subscribe_list" then error("xvcore: invalid subscription source",0) end
+			local remark''')
+ v=once(v,'\t\t\tlocal url_is_local\n','\t\t\tlocal url_is_local, tmp_file, fetch_failed\n')
+ v=once(v,'\t\t\t\tif return_code ~= 0 then\n','\t\t\t\tif return_code ~= 0 then\n\t\t\t\t\tfetch_failed = true\n')
+ v=once(v,'\t\t\tif fs.access(tmp_file) then\n','\t\t\tif not fetch_failed and fs.access(tmp_file) then\n')
+ v=once(v,'local f = io.open(tmp_file, "r")\n\t\t\t\t\tlocal stdout = f:read("*all")\n\t\t\t\t\tf:close()','''local f = assert(io.open(tmp_file, "r"),"xvcore: cannot open subscription data")
+					local stdout = f:read("*all")
+					f:close()
+					if stdout==nil then error("xvcore: cannot read subscription data",0) end''')
+ v=once(v,'local old_md5 = value.md5 or ""','''if #parsed_nodes==0 then
+						error("xvcore: subscription returned no compatible nodes; old configuration retained",0)
+					end
+					local old_md5 = value.md5 or ""''')
+ v=once(v,'\t\t\t\telse\n\t\t\t\t\tluci.sys.call("rm -f " .. tmp_file)\n\t\t\t\tend\n\t\t\tend\n\t\tend','''				else
+					luci.sys.call("rm -f " .. tmp_file)
+				end
+			elseif not fetch_failed then
+				fail_list[#fail_list + 1] = value
+			end
+		end''')
+ v=once(v,'\t\tend\n\t\tlocal nodes_changed = update_node(0)','''			error("xvcore: subscription batch failed; old configuration retained",0)
+		end
+		local nodes_changed = update_node(0)''')
+ s=s[:start]+v+s[end:]
+ s=once(s,'\txpcall(execute, function(e)','\tlocal completed = xpcall(execute, function(e)')
+ s=once(s,'\tlog(0, i18n.translate("Subscription complete...") .. "\\n")','''	if not completed then
+		uci:revert(c_config)
+		update_lock:close()
+		os.exit(1)
+	end
+	log(0, i18n.translate("Subscription complete...") .. "\\n")''')
  return s
+def clash(s):
+ # Keep stock converter; extend only VLESS serialization and known XHTTP
+ # options. The active adapter rejects unsupported extras after conversion.
+ s=once(s,'["sc-min-posts-interval-ms"] = "scMinPostsIntervalMs"','''["sc-min-posts-interval-ms"] = "scMinPostsIntervalMs",
+		["sc-max-concurrent-posts"] = "scMaxConcurrentPosts",
+		["server-max-header-bytes"] = "serverMaxHeaderBytes",
+		["no-sse-header"] = "noSSEHeader",
+		["sc-max-buffered-posts"] = "scMaxBufferedPosts",
+		["sc-stream-up-server-secs"] = "scStreamUpServerSecs"''')
+ start=s.index('local function encode_vless(node)')
+ end=s.index('-- Trojan',start)
+ v=s[start:end]
+ v=once(v,'add_param(p, "encryption", node.encryption)','''add_param(p, "encryption", node.encryption)
+	local fm=node.finalmask or node["final-mask"] or node.fm
+	if fm then add_param(p, "fm", type(fm)=="table" and json.stringify(fm) or fm) end
+	local ro=node["reality-opts"]
+	if type(ro)=="table" then
+		add_param(p,"key_share",ro["key-share"] or ro.key_share)
+		add_param(p,"pqv",ro["mldsa65-verify"] or ro.mldsa65Verify)
+		add_param(p,"spx",ro["spider-x"] or ro.spiderX)
+	end''')
+ return s[:start]+v+s[end:]
 def policy(s):
  s=once(s,'function M.candidates(uci, scope)','''function M.backend_ok(uci, n)
  if not n then return false end
@@ -101,6 +185,7 @@ def controller(s):
  s=once(s,'node.group == group and not is_technical(node.remarks)','node.group == group and policy.backend_ok(uci,node) and not is_technical(node.remarks)')
  return s
 edit(sub,subscribe)
+edit(sub.with_name("clash_subconverter.lua"),clash)
 if not a.upstream:
  edit(root/"usr/lib/lua/vless_curator_policy.lua",policy)
  edit(root/"usr/libexec/vless-node-curator-policy",cli)

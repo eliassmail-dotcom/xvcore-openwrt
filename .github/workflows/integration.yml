@@ -1,7 +1,7 @@
 name: OpenWrt integration candidate
 on:
   push:
-    branches: [feature/openwrt-r03-node-compat]
+    branches: [feature/passwall2-transport-parity]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,18 +19,24 @@ jobs:
         run: |
           set -eux
           sudo apt-get update -qq
-          sudo apt-get install -y lua5.1 lua-cjson
+          sudo apt-get install -y lua5.1 lua-cjson busybox
           lua5.1 tests/transport.lua
           lua5.1 tests/node-compat.lua
           luac5.1 -p scripts/prepare-pool.lua
           lua5.1 tests/staged-pool.lua
           sh -n scripts/migration-watchdog.sh
           python3 tests/watchdog.py
+          busybox sh -n scripts/migration-files.sh
+          sudo python3 tests/migration-files.py
+          sudo busybox sh scripts/test-migration-files.sh
           python3 tests/probe.py
           python3 -m py_compile scripts/patch-passwall.py scripts/patch-curator.py scripts/verify-core.py tests/probe.py
           python3 scripts/patch-passwall.py /tmp/passwall2
           python3 scripts/patch-node-compat.py --upstream /tmp/passwall2
           luac5.1 -p /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
+          luac5.1 -p /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/clash_subconverter.lua
+          python3 tests/subscribe-refresh.py /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
+          python3 tests/subscribe-batch.py /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
           luac5.1 -p /tmp/passwall2/luci-app-passwall2/luasrc/passwall2/xvcore_compat.lua
           git -C /tmp/passwall2 diff --check
           git -C /tmp/passwall2 diff --stat
@@ -43,11 +49,12 @@ jobs:
           set -eux
           mkdir -p dist/overlay/usr/lib/lua/luci/passwall2 dist/overlay/usr/lib/lua/luci dist/overlay/usr/share/passwall2
           cp /tmp/passwall2/luci-app-passwall2/luasrc/passwall2/{util_sing-box,xvcore,xvcore_compat}.lua dist/overlay/usr/lib/lua/luci/passwall2/
-          cp /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua dist/overlay/usr/share/passwall2/
+          cp /tmp/passwall2/luci-app-passwall2/root/usr/share/passwall2/{subscribe,clash_subconverter}.lua dist/overlay/usr/share/passwall2/
           cp -a luci-app-xvcore/luasrc/. dist/overlay/usr/lib/lua/luci/
           cp -a luci-app-xvcore/root/. dist/overlay/
           find scripts tests -type d -name __pycache__ -prune -exec rm -rf {} +
           cp -a scripts docs passwall2 core tests dist/
+          git -C /tmp/passwall2 add -N luci-app-passwall2/luasrc/passwall2/{xvcore,xvcore_compat}.lua
           git -C /tmp/passwall2 diff > dist/passwall2/upstream.patch
           printf '%s\n' "$(git rev-parse HEAD)" > dist/INTEGRATION-COMMIT
           (cd dist && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
@@ -57,3 +64,54 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 30
+
+  publish-passwall-source:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Publish pinned original PassWall plus reviewed transport changes
+        run: |
+          set -eu
+          git clone --single-branch --branch 26.11.23-1 https://github.com/Openwrt-Passwall/openwrt-passwall2.git /tmp/pw-source
+          pin=8900ebcb1daeffce1aabe069b6b5af96901e5ffc
+          test "$(git -C /tmp/pw-source rev-parse HEAD)" = "$pin"
+          python3 scripts/patch-passwall.py /tmp/pw-source
+          python3 scripts/patch-node-compat.py --upstream /tmp/pw-source
+          git -C /tmp/pw-source add luci-app-passwall2/luasrc/passwall2/{util_sing-box,xvcore,xvcore_compat}.lua luci-app-passwall2/root/usr/share/passwall2/{subscribe,clash_subconverter}.lua
+          # Do not import upstream automation into this repository. It remains
+          # available unchanged in the original parent commit. The application
+          # source and all packaging files are retained.
+          git -C /tmp/pw-source rm -r --ignore-unmatch .github/workflows
+          git -C /tmp/pw-source diff --cached --check
+          tree=$(git -C /tmp/pw-source write-tree)
+          export GIT_AUTHOR_NAME="xv. Core integration" GIT_AUTHOR_EMAIL="actions@users.noreply.github.com" GIT_COMMITTER_NAME="xv. Core integration" GIT_COMMITTER_EMAIL="actions@users.noreply.github.com"
+          # Reuse checkout credential without printing it. No PAT is required.
+          auth_header="$(git config --local --get http.https://github.com/.extraheader)"
+          test -n "$auth_header"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="$auth_header"
+          remote="https://github.com/$GITHUB_REPOSITORY.git"
+          target=refs/heads/passwall2/26.11.23-xvcore
+          existing=$(git -C /tmp/pw-source ls-remote "$remote" "$target")
+          parent="$pin"
+          if [ -n "$existing" ]; then
+            git -C /tmp/pw-source fetch "$remote" "$target"
+            parent=$(git -C /tmp/pw-source rev-parse FETCH_HEAD)
+            git -C /tmp/pw-source merge-base --is-ancestor "$pin" "$parent"
+            if [ "$(git -C /tmp/pw-source rev-parse "$parent^{tree}")" = "$tree" ]; then
+              printf "PassWall source unchanged: %s\n" "$parent"; exit 0
+            fi
+            # Do not overwrite any manual source changes outside our five files
+            # or the deliberately omitted upstream automation.
+            git -C /tmp/pw-source diff --name-only "$pin" "$parent" | while IFS= read -r path; do
+              case "$path" in luci-app-passwall2/luasrc/passwall2/util_sing-box.lua|luci-app-passwall2/luasrc/passwall2/xvcore.lua|luci-app-passwall2/luasrc/passwall2/xvcore_compat.lua|luci-app-passwall2/root/usr/share/passwall2/subscribe.lua|luci-app-passwall2/root/usr/share/passwall2/clash_subconverter.lua|.github/workflows/*) :;; *) echo "Unexpected previous source change"; exit 1;; esac
+            done
+          fi
+          commit=$(printf "xv. Core transport integration %s\n" "$GITHUB_SHA" | git -C /tmp/pw-source commit-tree "$tree" -p "$parent")
+          git -C /tmp/pw-source push "$remote" "$commit:$target"
+          test "$(git -C /tmp/pw-source ls-remote "$remote" "$target" | cut -f1)" = "$commit"
+          printf "Published PassWall source %s, upstream %s\n" "$commit" "$pin"
