@@ -2,7 +2,7 @@
 """Ensure the managed apply is invoked only after subscribe.lua releases _sub_rule.lock."""
 import pathlib,sys
 source=pathlib.Path(sys.argv[1]).read_text()
-close=source.index("update_lock:close()")
+close=source.rindex("update_lock:close()")
 apply=source.index('/usr/libexec/xvcore-refresh-rotation apply')
 seed=source.index("rotation_apply_action = nodes_changed")
 assert seed < close < apply, (seed,close,apply)
