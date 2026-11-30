@@ -3,7 +3,7 @@
 import pathlib,subprocess,tempfile,sys
 src=pathlib.Path(sys.argv[1]).read_text()
 assert 'rotation.bind_uci(api,uci,c_config)' in src
-assert 'rotation.add_node_section(uci,c_config,values)' in src
+assert 'rotation.add_node_section(uci,c_config,values,section_id)' in src
 logic=src[src.index("local function select_node(nodes, config, parentConfig)"):src.index("local function parse_link(")]
 tail=src[src.index('if arg[1] == "start" then',src.index("local execute = function()")):]
 fixture=r'''
@@ -17,6 +17,7 @@ local function clone(x) if type(x)~="table" then return x end;local v={};for k,y
 local old={[".name"]="old",[".type"]="nodes",type="sing-box",protocol="vless",group="test",remarks="alias",address="example.org",tls_serverName="old.example.org",port="443",uuid="11111111-1111-4111-8111-111111111111",transport="tcp",add_mode="2"}
 local committed={old=old,pool={[".name"]="pool",[".type"]="nodes",type="sing-box",protocol="_urltest",urltest_node={"old"}}}
 local staged=clone(committed)
+local fresh_id="newnode01"
 local uci={}
 function uci:revert(pkg) assert(pkg==c_config);staged=clone(committed);print("REVERT") end
 function uci:set(pkg,id,key,value)
@@ -56,7 +57,6 @@ local rotation_impl=dofile("passwall2/xvcore_rotation.lua")
 package.preload["luci.passwall2.xvcore_rotation"]=function()
  local module={add_node_section=rotation_impl.add_node_section,bind_uci=rotation_impl.bind_uci}
  module.seed=function(_,_,nodes,group,_,_,dir)
-   print("SEED group="..tostring(group).." dir="..tostring(dir).." old="..tostring(staged.old).." fresh="..tostring(staged[fresh_id]).." committed_old="..tostring(committed.old).." pool="..tostring(committed.pool.urltest_node[1]))
    assert(group=="test" and dir==rotation_dir)
    assert(committed.old and not committed[fresh_id] and committed.pool.urltest_node[1]=="old","live configuration changed before probe")
    assert(not staged.old and staged[fresh_id] and staged[fresh_id].tls_serverName=="new.example.org")
