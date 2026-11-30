@@ -25,7 +25,6 @@ function M.settings(api)
 end
 function M.outbound(o, node, s, decode)
   if not s or not node or not o or o.type ~= "vless" or node.type ~= "sing-box" then return o end
-  if s.ip_race == "1" then o.tcp_concurrent = true end
   if present(s.connect_timeout) then o.connect_timeout = s.connect_timeout end
   if present(node.encryption) and node.encryption ~= "none" then o.encryption = node.encryption end
   local tls = o.tls
@@ -75,6 +74,34 @@ function M.config(c,s,groups)
   if s.sniff_guard and s.sniff_guard ~= "off" then
     c.lx = c.lx or {}
     c.lx.sniff_guard = {tls={method=s.sniff_guard}}
+  end
+  -- Resolve IP Race only after PassWall has assigned its final detours.
+  -- Flatten only the stock mark-only direct carrier; never a genuine chain.
+  if s.ip_race == "1" then
+    local direct, count = nil, 0
+    for _,o in ipairs(c.outbounds or {}) do
+      if o.tag == "direct" then direct=o; count=count+1 end
+    end
+    local plain = count==1 and direct.type=="direct" and direct.routing_mark==255
+    if plain then
+      for k in pairs(direct) do
+        if k~="type" and k~="tag" and k~="routing_mark" then plain=false end
+      end
+    end
+    for _,o in ipairs(c.outbounds or {}) do
+      if o.type=="vless" then
+        if o.detour=="direct" and plain and not o.bind_interface and (o.routing_mark==nil or o.routing_mark==255) then
+          o.detour=nil
+          o.routing_mark=255
+          o.tcp_concurrent=true
+        elseif o.detour==nil and o.routing_mark==255 then
+          o.tcp_concurrent=true
+        else
+          -- The core rejects tcp_concurrent for all real detours.
+          o.tcp_concurrent=nil
+        end
+      end
+    end
   end
   if groups and s.passive_guard == "1" then
     for _,o in ipairs(c.outbounds or {}) do
