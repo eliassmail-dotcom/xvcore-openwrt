@@ -29,9 +29,9 @@ unchanged() {
   cmp -s /etc/config/vless-node-curator "$1/config/vless-node-curator"
 }
 replace() {
-  local src="$1" tmp="/etc/config/.passwall2.xvcore-refresh.$$"
+  local src="$1" mode="${2:-normal}" tmp="/etc/config/.passwall2.xvcore-refresh.$"
   [ ! -e "$tmp" ] && [ ! -L "$tmp" ] || return 1
-  cp -p "$src" "$tmp" && resources && mv -f "$tmp" "$LIVE" && sync || { rm -f "$tmp"; return 1; }
+  cp -p "$src" "$tmp" && { [ "$mode" = restore ] || resources; } && mv -f "$tmp" "$LIVE" && sync || { rm -f "$tmp"; return 1; }
 }
 verify() {
   local i=0
@@ -90,7 +90,7 @@ case "${1:-}" in
   if /etc/init.d/passwall2 restart 8>&- 9>&- && verify; then : >"$dir/apply-complete"; exit 0; fi
   # Don't overwrite a concurrent external edit. Curator and subscription locks held.
   if ! cmp -s "$LIVE" "$dir/install"; then echo "refresh rollback blocked by external edit" >&2; exit 2; fi
-  if replace "$dir/before" && /etc/init.d/passwall2 restart 8>&- 9>&- && verify; then
+  if replace "$dir/before" restore && /etc/init.d/passwall2 restart 8>&- 9>&- && verify; then
     : >"$dir/restored"
     echo "refresh runtime validation failed; original configuration restored" >&2; exit 1
   fi

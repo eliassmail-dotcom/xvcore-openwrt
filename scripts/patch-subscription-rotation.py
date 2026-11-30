@@ -128,15 +128,6 @@ def worker(s):
     probe=$(curl -4 -sS --noproxy "" --socks5-hostname "127.0.0.1:$port" --connect-timeout 5 --max-time 8 -o /dev/null -w '%{http_code}' https://www.youtube.com/generate_204 2>/dev/null || true)
     [ "$probe" = 204 ] || { cleanup_test; MEASURE_RESULT='unavailable|0|0'; return; }
   fi''')
-    m=once(m,'''  for p in $CPIDS; do wait "$p" 2>/dev/null || true; done''','''  if [ -n "${ROTATION_CFG:-}" ]; then
-    while :; do
-      rotation_resources || return 75
-      alive=0; for p in $CPIDS; do kill -0 "$p" 2>/dev/null && alive=1; done
-      [ "$alive" = 1 ] || break
-      sleep 1
-    done
-  fi
-  for p in $CPIDS; do wait "$p" 2>/dev/null || true; done''')
     s=s[:start]+m+s[end:]
     marker='# Manual CLI requests must respect a reset in progress as well as LuCI requests.'
     s=once(s,marker,'''# Only the serialized refresh parent may request a staged probe.
@@ -180,7 +171,7 @@ rotation_measure() {
       sleep 1
     done
   }
-  rotation_watch "$" 8>&- 9>&- & ROTATION_WATCH=$!
+  rotation_watch "$$" 8>&- 9>&- & ROTATION_WATCH=$!
   trap 'kill "$ROTATION_WATCH" 2>/dev/null || :; wait "$ROTATION_WATCH" 2>/dev/null || :; cleanup_all' EXIT
   trap 'exit 143' HUP INT TERM
   ROTATION_CFG="$dir/candidate.json"; ROTATION_PORT="$3"
