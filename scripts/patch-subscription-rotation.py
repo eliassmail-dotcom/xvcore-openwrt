@@ -47,10 +47,10 @@ uci:revert(c_config)''')
             if rotation_dir then
                 local rotation=require("luci.passwall2.xvcore_rotation")
                 created=rotation.add_node_section(uci,c_config,values)
+                assert(created,"staged subscription node creation failed")
             else
-                created=uci:section(c_config, "nodes", api.gen_random_char(), values)
-            end
-            assert(created,"subscription node creation failed")''')
+                uci:section(c_config, "nodes", api.gen_random_char(), values)
+            end''')
     s=once(s,'''if config.xvcore_managed and (not config.newNodes or #config.newNodes == 0) then
 					uci:revert(c_config)
 					error("xvcore: subscription refresh would empty managed URLTest pool; old configuration retained", 0)
