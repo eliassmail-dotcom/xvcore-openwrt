@@ -31,7 +31,7 @@ unchanged() {
 replace() {
   local src="$1" tmp="/etc/config/.passwall2.xvcore-refresh.$$"
   [ ! -e "$tmp" ] && [ ! -L "$tmp" ] || return 1
-  cp -p "$src" "$tmp" && mv -f "$tmp" "$LIVE" && sync || { rm -f "$tmp"; return 1; }
+  cp -p "$src" "$tmp" && resources && mv -f "$tmp" "$LIVE" && sync || { rm -f "$tmp"; return 1; }
 }
 verify() {
   local i=0

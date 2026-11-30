@@ -46,7 +46,11 @@ if rotation_dir then
   else assert(uci:set(c_config,id,key,value),"staged UCI set failed") end
  end
  uci_del=function(id,key)
-  if uci:get(c_config,id,key)~=nil then assert(uci:delete(c_config,id,key),"staged UCI delete failed") end
+  if key then
+   if uci:get(c_config,id,key)~=nil then assert(uci:delete(c_config,id,key),"staged UCI delete failed") end
+  else
+   if uci:get(c_config,id)~=nil then assert(uci:delete(c_config,id),"staged UCI section delete failed") end
+  end
  end
  uci_save=function() assert(uci:commit(c_config),"staged UCI commit failed") end
 end
@@ -99,6 +103,7 @@ def worker(s):
     /usr/bin/xvcore run -c "$TEST_CFG" >>"$TEST_LOG" 2>&1 8>&- 9>&- &
     TEST_PID=$!
     ROTATION_PID=$TEST_PID
+    printf '%s\\n' "$TEST_PID" >"$RUN_DIR/core.pid"
   else
 '''+original+'''  fi
 '''+m[b:]
@@ -156,7 +161,27 @@ rotation_measure() {
   rotation_context || return 75
   netstat -lnt | grep -q ":$3 " && return 75
   RUN_DIR=$(mktemp -d "$dir/probe.XXXXXX") || return 2
-  trap 'cleanup_all' EXIT
+  rotation_watch() {
+    local owner="$1" pid
+    while kill -0 "$owner" 2>/dev/null; do
+      if ! rotation_resources; then
+        if [ -r "$RUN_DIR/core.pid" ]; then
+          pid=$(cat "$RUN_DIR/core.pid")
+          case "$pid" in ''|*[!0-9]*) ;; *)
+            if [ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = /usr/bin/xvcore ] &&
+               tr '\\000' '\\n' <"/proc/$pid/cmdline" 2>/dev/null | grep -qxF "$RUN_DIR/probe.json"; then
+              kill "$pid" 2>/dev/null || :
+            fi;;
+          esac
+        fi
+        kill -TERM "$owner" 2>/dev/null || :
+        return
+      fi
+      sleep 1
+    done
+  }
+  rotation_watch "$" 8>&- 9>&- & ROTATION_WATCH=$!
+  trap 'kill "$ROTATION_WATCH" 2>/dev/null || :; wait "$ROTATION_WATCH" 2>/dev/null || :; cleanup_all' EXIT
   trap 'exit 143' HUP INT TERM
   ROTATION_CFG="$dir/candidate.json"; ROTATION_PORT="$3"
   OOKLA_CACHE="$dir/ookla-cache"; [ -f "$OOKLA_CACHE" ] || cp /etc/vless-node-curator/ookla-servers-fallback "$OOKLA_CACHE" 2>/dev/null || :
