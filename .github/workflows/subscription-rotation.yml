@@ -36,6 +36,7 @@ jobs:
           lua5.1 tests/rotation-seed.lua
           lua5.1 tests/rotation-native-uci.lua
           python3 tests/rotation-apply.py
+          python3 tests/rotation-subscribe-order.py "$sub"
           python3 tests/rotation-restart-lock.py /tmp/pw/luci-app-passwall2/root/etc/init.d/passwall2
           git -C /tmp/pw diff --check
       - name: Package review candidate (no private files)
