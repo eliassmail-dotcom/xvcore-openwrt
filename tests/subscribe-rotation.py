@@ -57,9 +57,10 @@ local rotation_impl=dofile("passwall2/xvcore_rotation.lua")
 package.preload["luci.passwall2.xvcore_rotation"]=function()
  local module={add_node_section=rotation_impl.add_node_section,bind_uci=rotation_impl.bind_uci}
  module.seed=function(_,_,nodes,group,_,_,dir)
+   print("SEED group="..tostring(group).." dir="..tostring(dir).." old="..tostring(staged.old).." fresh="..tostring(staged[fresh_id]).." committed_old="..tostring(committed.old).." pool="..tostring(committed.pool.urltest_node[1]))
    assert(group=="test" and dir==rotation_dir)
-   assert(committed.old and not committed.new and committed.pool.urltest_node[1]=="old","live configuration changed before probe")
-   assert(not staged.old and staged.new and staged.new.tls_serverName=="new.example.org")
+   assert(committed.old and not committed[fresh_id] and committed.pool.urltest_node[1]=="old","live configuration changed before probe")
+   assert(not staged.old and staged[fresh_id] and staged[fresh_id].tls_serverName=="new.example.org")
    print("PROBE")
    if scenario=="qualified" or scenario=="available" then return fresh_id end
    if scenario=="diagnostic" then error("probe failed") end
