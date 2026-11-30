@@ -61,7 +61,8 @@ if inventory.exists():
         if key.endswith("_sha256_prefix16") and not re.fullmatch(r"[0-9a-f]{16}", value):
             errors.append(f"invalid 16-hex SHA prefix: {key}")
     for key in ("runtime_xvcore_sha256", "runtime_curator_reset_sha256",
-                "runtime_curator_current_node_sha256", "runtime_curator_luci_controller_sha256",\n                "runtime_passwall_app_sh_sha256"):
+                "runtime_curator_current_node_sha256", "runtime_curator_luci_controller_sha256",
+                "runtime_passwall_app_sh_sha256"):
         if values.get(key) != "NOT_CAPTURED":
             errors.append(f"{key} must remain explicitly NOT_CAPTURED until measured on target")
 
