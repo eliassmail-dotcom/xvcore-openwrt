@@ -41,6 +41,18 @@ verify() {
   done
   return 1
 }
+managed_restart() {
+  local attempt=0 rc
+  # The subscription child has closed _sub_rule.lock before apply reaches here.
+  # Retry only the explicit service-lock-busy result; never treat a skipped restart as success.
+  while [ "$attempt" -lt 60 ]; do
+    if /etc/init.d/passwall2 restart xvcore-refresh 8>&- 9>&-; then return 0; else rc=$?; fi
+    [ "$rc" -eq 75 ] || return "$rc"
+    attempt=$((attempt+1))
+    sleep 1
+  done
+  return 75
+}
 case "${1:-}" in
  start)
   [ "$#" = 3 ] && [ "$(id -u)" = 0 ] || exit 1
@@ -87,10 +99,23 @@ case "${1:-}" in
   : >"$dir/apply-started"
   replace "$dir/install" || exit 1
   if [ "$action" = metadata ]; then : >"$dir/apply-complete"; exit 0; fi
-  if /etc/init.d/passwall2 restart xvcore-refresh 8>&- 9>&- && verify; then : >"$dir/apply-complete"; exit 0; fi
+  restart_status=0
+  managed_restart || restart_status=$?
+  if [ "$restart_status" -eq 75 ]; then
+    echo "refresh could not acquire PassWall service lock; staged configuration and evidence retained for manual recovery" >&2
+    exit 2
+  fi
+  if [ "$restart_status" -eq 0 ] && verify; then : >"$dir/apply-complete"; exit 0; fi
   # Don't overwrite a concurrent external edit. Curator and subscription locks held.
   if ! cmp -s "$LIVE" "$dir/install"; then echo "refresh rollback blocked by external edit" >&2; exit 2; fi
-  if replace "$dir/before" restore && /etc/init.d/passwall2 restart xvcore-refresh 8>&- 9>&- && verify; then
+  replace "$dir/before" restore || { echo "refresh rollback could not restore original configuration" >&2; exit 2; }
+  rollback_status=0
+  managed_restart || rollback_status=$?
+  if [ "$rollback_status" -eq 75 ]; then
+    echo "original configuration restored, but PassWall service lock remained busy; manual recovery required" >&2
+    exit 2
+  fi
+  if [ "$rollback_status" -eq 0 ] && verify; then
     : >"$dir/restored"
     echo "refresh runtime validation failed; original configuration restored" >&2; exit 1
   fi
