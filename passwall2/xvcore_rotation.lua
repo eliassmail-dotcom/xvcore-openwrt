@@ -56,11 +56,14 @@ end
 
 -- Create node sections using only native libuci methods.
 -- add() supplies a collision-free cfg* section name; set() stores scalar or list.
-function M.add_node_section(cursor,package,values)
- assert(type(cursor.add)=="function" and type(cursor.set)=="function",
-  "native UCI add/set methods unavailable")
- local id,err=cursor:add(package,"nodes")
- assert(id and id~="","native UCI could not add node section: "..tostring(err))
+function M.add_node_section(cursor,package,values,id)
+ assert(type(id)=="string" and id:match("^[%w_]+$"),"invalid named UCI section ID")
+ assert(type(cursor.get_all)=="function" and type(cursor.set)=="function",
+  "native UCI get_all/set methods unavailable")
+ assert(not cursor:get_all(package,id),"native UCI section ID collision")
+ -- Native libuci set(package, section_name, section_type) creates a NAMED section.
+ -- Do not use add(): anonymous cfg* IDs are re-hashed when the package is reloaded.
+ assert(cursor:set(package,id,"nodes"),"native UCI named section creation failed")
  for option,value in pairs(values) do
   assert(type(option)=="string" and option~="","invalid UCI option name")
   if type(value)=="number" then value=tostring(value) end
@@ -82,6 +85,7 @@ function M.add_node_section(cursor,package,values)
      assert(type(k)=="number" and k%1==0 and k>=1 and k<=count,
       "native UCI list must be a dense array: "..option)
     end
+    -- Four-argument native set stores a list; three-argument set above creates the section.
     assert(cursor:set(package,id,option,list),"native UCI list set failed: "..option)
    end
   else
@@ -90,7 +94,6 @@ function M.add_node_section(cursor,package,values)
  end
  return id
 end
-
 local function die() error("xvcore: staged rotation probe failed; old configuration retained",0) end
 local function read(path)
  local f=assert(io.open(path,"r"));local x=f:read("*a");f:close();return x

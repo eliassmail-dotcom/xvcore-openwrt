@@ -46,7 +46,16 @@ uci:revert(c_config)''')
     s=once(s,'uci:section(c_config, "nodes", api.gen_random_char(), values)','''local created
             if rotation_dir then
                 local rotation=require("luci.passwall2.xvcore_rotation")
-                created=rotation.add_node_section(uci,c_config,values)
+                local section_id
+                for _=1,8 do
+                    local candidate=api.gen_random_char()
+                    if candidate and candidate~="" and not uci_get(candidate) then
+                        section_id=candidate
+                        break
+                    end
+                end
+                assert(section_id,"unable to allocate unique staged node ID")
+                created=rotation.add_node_section(uci,c_config,values,section_id)
                 assert(created,"staged subscription node creation failed")
             else
                 uci:section(c_config, "nodes", api.gen_random_char(), values)

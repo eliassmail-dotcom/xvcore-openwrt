@@ -17,29 +17,28 @@ local function clone(x) if type(x)~="table" then return x end;local v={};for k,y
 local old={[".name"]="old",[".type"]="nodes",type="sing-box",protocol="vless",group="test",remarks="alias",address="example.org",tls_serverName="old.example.org",port="443",uuid="11111111-1111-4111-8111-111111111111",transport="tcp",add_mode="2"}
 local committed={old=old,pool={[".name"]="pool",[".type"]="nodes",type="sing-box",protocol="_urltest",urltest_node={"old"}}}
 local staged=clone(committed)
-local uci={next=0}
-local fresh_id="cfg00001"
+local uci={}
 function uci:revert(pkg) assert(pkg==c_config);staged=clone(committed);print("REVERT") end
-function uci:add(pkg,t)
- assert(pkg==c_config and t=="nodes");self.next=self.next+1
- local id=fresh_id
- staged[id]={[".name"]=id,[".type"]=t};return id
-end
 function uci:set(pkg,id,key,value)
- assert(pkg==c_config and staged[id] and type(key)=="string")
- staged[id][key]=clone(value);return true
+ assert(pkg==c_config and type(id)=="string" and type(key)=="string")
+ if value==nil then
+  assert(key=="nodes" and not staged[id])
+  staged[id]={[".name"]=id,[".type"]=key};return true
+ end
+ assert(staged[id]);staged[id][key]=clone(value);return true
 end
 function uci:get(pkg,id,key) assert(pkg==c_config);return staged[id] and (key and staged[id][key] or staged[id]) end
 function uci:get_all(pkg,id) assert(pkg==c_config);return id and staged[id] or staged end
 function uci:delete(pkg,id,key) assert(pkg==c_config);if key then staged[id][key]=nil else staged[id]=nil end;return true end
 function uci:foreach(pkg,t,fn) assert(pkg==c_config);for _,v in pairs(staged)do if v[".type"]==t then fn(clone(v)) end end;return true end
 function uci:commit(pkg) assert(pkg==c_config);committed=clone(staged);print("COMMIT");return true end
+assert(uci.section==nil and uci.add==nil and uci.set_list==nil)
 local function uci_foreach(t,fn) return uci:foreach(c_config,t,fn) end
 local function uci_get(id,k) return uci:get(c_config,id,k) end
 local function uci_del(id,k) return uci:delete(c_config,id,k) end
 local function uci_set(id,k,v) return uci:set(c_config,id,k,v) end
 local function uci_save() return uci:commit(c_config) end
-local api={gen_random_char=function() return "new" end}
+local api={gen_random_char=function() return fresh_id end}
 local update_lock={close=function() print("CLOSE") end}
 local luci={sys={call=function() print("RESTART");return 0 end}}
 local restart_required=false
