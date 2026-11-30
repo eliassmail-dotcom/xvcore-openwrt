@@ -85,6 +85,59 @@ uci:revert(c_config)''')
                     "xvcore: staged subscription apply failed")
             else restart_required = nodes_changed end''')
     return s
+def init_script(s):
+    s=once(s,'''restart() {
+	local action=${2:-$1}
+	[ "$action" = "restart" ] && action=
+	set_lock || {''','''restart() {
+	local action=${2:-$1}
+	local skip_subscription_lock=0
+	if [ "$action" = "xvcore-refresh" ]; then
+		action=
+		skip_subscription_lock=1
+	else
+		[ "$action" = "restart" ] && action=
+	fi
+	set_lock || {''')
+    old='''	local update_status=1
+	for i in $(seq 1 300); do
+		PASSWALL2_UPDATE_LOCK="${LOCK_PATH}/${CONFIG}_sub_rule.lock" lua -e '
+			local nixio = require "nixio"
+			local file = nixio.open(os.getenv("PASSWALL2_UPDATE_LOCK"), "a")
+			if not file then os.exit(2) end
+			os.exit(file:lock("tlock") and 0 or 1)
+		'
+		update_status=$?
+		[ "$update_status" -ne 1 ] && break
+		sleep 2
+	done
+	if [ "$update_status" -ne 0 ]; then
+		log_i18n 0 "Failed or timed out waiting for subscription/rule updates. Restart cancelled."
+		unset_lock
+		return 1
+	fi'''
+    new='''	if [ "$skip_subscription_lock" -ne 1 ]; then
+		local update_status=1
+		for i in $(seq 1 300); do
+			PASSWALL2_UPDATE_LOCK="${LOCK_PATH}/${CONFIG}_sub_rule.lock" lua -e '
+				local nixio = require "nixio"
+				local file = nixio.open(os.getenv("PASSWALL2_UPDATE_LOCK"), "a")
+				if not file then os.exit(2) end
+				os.exit(file:lock("tlock") and 0 or 1)
+			'
+			update_status=$?
+			[ "$update_status" -ne 1 ] && break
+			sleep 2
+		done
+		if [ "$update_status" -ne 0 ]; then
+			log_i18n 0 "Failed or timed out waiting for subscription/rule updates. Restart cancelled."
+			unset_lock
+			return 1
+		fi
+	fi'''
+    s=once(s,old,new)
+    return s
+
 def worker(s):
     if 'xvcore_test_pid()' not in s or 'xvcore_test_mark()' not in s:raise SystemExit("require patched R0.4.1 Curator")
     start=s.index("measure_node() {")
@@ -204,7 +257,8 @@ rotation_verify() {
   rotation-verify) rotation_verify ;;''')
     return s
 sub=base/"usr/share/passwall2/subscribe.lua"
-changes={sub:subscribe(sub.read_text())}
+init=base/"etc/init.d/passwall2"
+changes={sub:subscribe(sub.read_text()),init:init_script(init.read_text())}
 if not a.upstream:
     w=root/"usr/libexec/vless-node-curator";changes[w]=worker(w.read_text())
 for f,s in changes.items():f.write_bytes(s.encode())
