@@ -29,7 +29,7 @@ function uci:set(pkg,id,key,value)
  assert(staged[id]);staged[id][key]=clone(value);return true
 end
 function uci:get(pkg,id,key) assert(pkg==c_config);return staged[id] and (key and staged[id][key] or staged[id]) end
-function uci:get_all(pkg,id) assert(pkg==c_config);return id and staged[id] or staged end
+function uci:get_all(pkg,id) assert(pkg==c_config);if id then return staged[id] end;return staged end
 function uci:delete(pkg,id,key) assert(pkg==c_config);if key then staged[id][key]=nil else staged[id]=nil end;return true end
 function uci:foreach(pkg,t,fn) assert(pkg==c_config);for _,v in pairs(staged)do if v[".type"]==t then fn(clone(v)) end end;return true end
 function uci:commit(pkg) assert(pkg==c_config);committed=clone(staged);print("COMMIT");return true end
