@@ -1,0 +1,59 @@
+# R05 runtime inventory snapshot — operator-reported
+
+# This is an incomplete inventory snapshot, not a complete cryptographic lock.
+# Prefixes below are the first 16 hex characters of SHA-256 supplied by the
+# operator for the accepted R05 rotation state. Capture full 64-character
+# digests from both CI artifacts and the live router before automated use.
+
+schema_version=1
+inventory_completeness=partial
+snapshot_date=2026-12-01
+target_device=Xiaomi AX3000T
+openwrt_version=24.10.7
+openwrt_target=mediatek/filogic
+openwrt_arch=aarch64_cortex-a53
+accepted_rotation_source_commit=7585401740397571773bef9a16ac93dd40388a2e
+accepted_rotation_status=live-accepted-on-target
+accepted_rotation_acceptance_date=2026-12-01
+
+# Source pins recorded in passwall2/upstream.lock.
+passwall2_upstream_tag=26.11.23-1
+passwall2_upstream_commit=8900ebcb1daeffce1aabe069b6b5af96901e5ffc
+passwall2_packages_feed_commit=1ad22706a9377880628a6fd334c6a20298d1281e
+passwall2_version_recorded_in_upstream_lock=26.11.23-r1
+
+# Runtime SHA-256 prefixes: prefix16 only; not full digest pins.
+runtime_subscribe_sha256_prefix16=1537b04e0fc974c5
+runtime_passwall_init_sha256_prefix16=e2d216f18f936463
+runtime_curator_worker_sha256_prefix16=f28657c2cdff5b5e
+runtime_rotation_module_sha256_prefix16=494dbf5adb30b376
+runtime_rotation_refresh_sha256_prefix16=7f11ce057df53af6
+runtime_rotation_verify_sha256_prefix16=352ccf2781b9728d
+
+# Full runtime hashes and exact package/source provenance not included in this packet.
+runtime_xvcore_sha256=NOT_CAPTURED
+runtime_curator_reset_sha256=NOT_CAPTURED
+runtime_curator_current_node_sha256=NOT_CAPTURED
+runtime_curator_luci_controller_sha256=NOT_CAPTURED
+runtime_passwall_app_sh_sha256=NOT_CAPTURED
+
+# Delivery contract.
+rotation_ci_overlay_file_count=5
+rotation_worker_delivery=offline-patcher-not-ci
+rotation_runtime_file_count=6
+curator_base_version=2.6.2
+curator_patcher=scripts/patch-curator.py
+rotation_patcher=scripts/patch-subscription-rotation.py
+
+# Runtime paths.
+xvcore_path=/usr/bin/xvcore
+curator_state_dir=/etc/vless-node-curator
+curator_log=/tmp/vless-node-curator.log
+passwall_log=/tmp/log/passwall2.log
+reset_status=/tmp/vless-node-curator-reset.status
+rotation_evidence_glob=/tmp/xvcore-refresh.*
+
+# Resource gates (KiB).
+rotation_preflight_memavailable_min_kib=51200
+acceptance_memavailable_floor_kib=40960
+overlay_free_min_kib=10240
