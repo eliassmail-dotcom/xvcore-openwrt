@@ -3,7 +3,6 @@
 set -eu
 umask 077
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
-SELF=/usr/libexec/xvcore-refresh-rotation
 WORKER=/usr/libexec/vless-node-curator
 LIVE=/etc/config/passwall2
 PENDING=/etc/vless-node-curator/tx-pending
@@ -15,9 +14,16 @@ resources() {
   [ "$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)" -ge 51200 ] &&
   [ "$(df -k /overlay | awk 'END{print $4}')" -ge 10240 ]
 }
+no_pending() {
+  local pkg changes f
+  for pkg in passwall2 xvcore vless-node-curator; do
+    changes=$(uci -q changes "$pkg") || return 1
+    [ -z "$changes" ] || return 1
+    for f in /tmp/run/rpcd/uci-*/"$pkg"; do [ ! -s "$f" ] || return 1; done
+  done
+}
 unchanged() {
-  [ ! -e "$PENDING" ] && [ -z "$(uci -q changes passwall2)" ] &&
-  [ -z "$(uci -q changes xvcore)" ] && [ -z "$(uci -q changes vless-node-curator)" ] &&
+  [ ! -e "$PENDING" ] && no_pending &&
   cmp -s "$LIVE" "$1/before" &&
   cmp -s /etc/config/xvcore "$1/config/xvcore" &&
   cmp -s /etc/config/vless-node-curator "$1/config/vless-node-curator"
@@ -25,7 +31,7 @@ unchanged() {
 replace() {
   local src="$1" tmp="/etc/config/.passwall2.xvcore-refresh.$$"
   [ ! -e "$tmp" ] && [ ! -L "$tmp" ] || return 1
-  cp -p "$src" "$tmp" && mv -f "$tmp" "$LIVE" || { rm -f "$tmp"; return 1; }
+  cp -p "$src" "$tmp" && mv -f "$tmp" "$LIVE" && sync || { rm -f "$tmp"; return 1; }
 }
 verify() {
   local i=0
@@ -42,23 +48,30 @@ case "${1:-}" in
   exec 8>/var/run/vless-node-curator-reset.flock
   flock -n 8 || exit 75
   exec 9>/var/run/vless-node-curator.flock
-  flock -n 9 || exit 75
+  if [ "$3" = cron ]; then flock -w 120 9 || exit 75; else flock -n 9 || exit 75; fi
   [ ! -e "$PENDING" ] && resources || exit 75
   dir=$(mktemp -d /tmp/xvcore-refresh.XXXXXX)
-  trap 'rm -rf "$dir"' EXIT
+  cleanup() {
+    if [ -e "$dir/apply-started" ] && [ ! -e "$dir/apply-complete" ] && [ ! -e "$dir/restored" ]; then
+      echo "refresh recovery evidence retained: $dir" >&2
+      logger -t xvcore-refresh "manual recovery evidence retained at $dir"
+    else rm -rf "$dir"; fi
+  }
+  trap 'cleanup' EXIT
   trap 'exit 143' HUP INT TERM
   export XVCORE_REFRESH_DIR="$dir"
-  lua /usr/share/passwall2/subscribe.lua start "$2" "$3" 8>&- 9>&-
+  lua /usr/share/passwall2/subscribe.lua start "$2" "$3"
   ;;
  prepare)
   [ "$#" = 2 ] && safe_dir "$2" && resources || exit 1
   dir="$2"
   [ ! -e "$dir/prepared" ] || exit 1
+  "$WORKER" rotation-context || exit 1
   mkdir "$dir/config" "$dir/delta"
   # Copy only regular UCI files, never publish their contents.
   for f in /etc/config/*; do [ ! -f "$f" ] || cp -p "$f" "$dir/config/"; done
   cp -p "$LIVE" "$dir/before"
-  unchanged "$dir" || exit 1
+  cmp -s "$dir/config/passwall2" "$dir/before" && unchanged "$dir" || exit 1
   : >"$dir/prepared"
   ;;
  apply)
@@ -71,12 +84,14 @@ case "${1:-}" in
   # Native UCI can rewrite file modes; restore exact original permissions/ownership.
   cp -p "$dir/before" "$dir/install"
   cat "$staged" >"$dir/install"
+  : >"$dir/apply-started"
   replace "$dir/install" || exit 1
-  if [ "$action" = metadata ]; then exit 0; fi
-  if /etc/init.d/passwall2 restart && verify; then exit 0; fi
+  if [ "$action" = metadata ]; then : >"$dir/apply-complete"; exit 0; fi
+  if /etc/init.d/passwall2 restart 8>&- 9>&- && verify; then : >"$dir/apply-complete"; exit 0; fi
   # Don't overwrite a concurrent external edit. Curator and subscription locks held.
   if ! cmp -s "$LIVE" "$dir/install"; then echo "refresh rollback blocked by external edit" >&2; exit 2; fi
-  if replace "$dir/before" && /etc/init.d/passwall2 restart && verify; then
+  if replace "$dir/before" && /etc/init.d/passwall2 restart 8>&- 9>&- && verify; then
+    : >"$dir/restored"
     echo "refresh runtime validation failed; original configuration restored" >&2; exit 1
   fi
   echo "refresh rollback failed; manual recovery required" >&2; exit 2

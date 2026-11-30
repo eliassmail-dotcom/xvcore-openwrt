@@ -66,6 +66,7 @@ function M.seed(api,uci,nodes,group,settings,decode,dir)
  local start=uptime()
  local function measure(id)
   if uptime()-start>1800 then return nil end
+  if api.sys.call("/usr/libexec/vless-node-curator rotation-context >/dev/null 2>&1")~=0 then return nil end
   local ok,json=pcall(config,api,id)
   if not ok then return nil end
   write(dir.."/candidate.json",json)

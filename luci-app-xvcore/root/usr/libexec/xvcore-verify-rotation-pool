@@ -1,0 +1,32 @@
+#!/usr/bin/lua
+-- Verify exact native member IDs and live endpoint/UUID/SNI from the actual running JSON.
+-- No data printed; this is a local check only.
+local function verify()
+ local uci=require("uci").cursor()
+ local json=require("luci.jsonc")
+ local pool=assert(uci:get_all("passwall2",arg[2]))
+ assert(pool.type=="sing-box" and pool.protocol=="_urltest")
+ local ids=pool.urltest_node
+ if type(ids)=="string" then ids={ids} end
+ assert(type(ids)=="table" and #ids>0)
+ local f=assert(io.open(arg[1],"r"));local c=json.parse(f:read("*a"));f:close()
+ local bytag={}
+ for _,o in ipairs(c.outbounds or {}) do assert(not bytag[o.tag]);bytag[o.tag]=o end
+ local group=assert(bytag["urltest-"..arg[2]])
+ assert(group.type=="urltest" and type(group.outbounds)=="table" and #group.outbounds==#ids)
+ local seen={}
+ for _,tag in ipairs(group.outbounds) do
+  local id=tag:match("^ut%-([%w]+):") or tag:match("^ut%-([%w]+)$")
+  assert(id and not seen[id]);seen[id]=true
+  local n=assert(uci:get_all("passwall2",id));local o=assert(bytag[tag])
+  assert(n.type=="sing-box" and n.protocol=="vless" and o.type=="vless")
+  assert(o.server==n.address and o.server_port==tonumber(n.port) and o.uuid==n.uuid)
+  if n.tls=="1" and n.tls_serverName and n.tls_serverName~="" then
+   assert(o.tls and o.tls.server_name==n.tls_serverName)
+  end
+ end
+ for _,id in ipairs(ids) do assert(seen[id]);seen[id]=nil end
+ assert(next(seen)==nil)
+ return true
+end
+local ok,v=pcall(verify);os.exit(ok and v==true and 0 or 1)

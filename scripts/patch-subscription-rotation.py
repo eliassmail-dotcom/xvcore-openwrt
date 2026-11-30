@@ -85,7 +85,7 @@ def worker(s):
     m=s[start:end]
     m=once(m,'port=$(free_port) || { MEASURE_RESULT=\'error|0|0\'; return; }','''if [ -n "${ROTATION_CFG:-}" ]; then port="$ROTATION_PORT"; else
     port=$(free_port) || { MEASURE_RESULT='error|0|0'; return; }
-  fi'''.replace(r'${','${'))
+  fi''')
     a=m.index('  XRAY_LOCATION_ASSET=')
     b=m.index('  i=1\n',a)
     original=m[a:b]
@@ -153,7 +153,7 @@ rotation_measure() {
   [ "$#" = 3 ] && [ "$dir" = "${XVCORE_REFRESH_DIR:-}" ] && [ "$3" = 49300 ] || return 2
   case "$dir" in /tmp/xvcore-refresh.*) ;; *) return 2;; esac
   [ -f "$dir/prepared" ] && [ ! -e "$TX_PENDING" ] || return 2
-  [ "$(rotation_core_count)" = 1 ] && rotation_resources || return 75
+  rotation_context || return 75
   netstat -lnt | grep -q ":$3 " && return 75
   RUN_DIR=$(mktemp -d "$dir/probe.XXXXXX") || return 2
   trap 'cleanup_all' EXIT
@@ -161,11 +161,11 @@ rotation_measure() {
   ROTATION_CFG="$dir/candidate.json"; ROTATION_PORT="$3"
   OOKLA_CACHE="$dir/ookla-cache"; [ -f "$OOKLA_CACHE" ] || cp /etc/vless-node-curator/ookla-servers-fallback "$OOKLA_CACHE" 2>/dev/null || :
   measure_node rotation; rc=$?
-  [ "$rc" = 0 ] && rotation_resources || return 75
+  [ "$rc" = 0 ] && rotation_resources && [ "$(rotation_core_count)" = 1 ] || return 75
   printf '%s\\n' "$MEASURE_RESULT"
 }
-rotation_verify() {
-  [ -n "${XVCORE_REFRESH_DIR:-}" ] && [ "$(rotation_core_count)" = 1 ] || return 1
+rotation_context() {
+  [ -n "${XVCORE_REFRESH_DIR:-}" ] && [ "$(rotation_core_count)" = 1 ] && rotation_resources || return 1
   local p pid="" cfg=/tmp/etc/passwall2/acl/acl_default.json pool
   for p in /proc/[0-9]*/exe; do
     [ "$(readlink "$p" 2>/dev/null)" = /usr/bin/xvcore ] || continue
@@ -173,12 +173,15 @@ rotation_verify() {
   done
   [ -n "$pid" ] && tr '\\000' '\\n' <"/proc/$pid/cmdline" | grep -qxF "$cfg" || return 1
   pool=$(getcfg pool_section youtube_leastload)
-  jsonfilter -q -i "$cfg" -e '@.outbounds[*].tag' | grep -qxF "urltest-$pool" || return 1
-  rotation_resources && route_youtube_ok
+  lua /usr/libexec/xvcore-verify-rotation-pool "$cfg" "$pool" || return 1
 }
-'''.replace(r'${','${')+marker)
+rotation_verify() {
+  rotation_context && route_youtube_ok
+}
+'''+marker)
     s=once(s,'  recover) recover_transaction ;;','''  recover) recover_transaction ;;
   rotation-measure) rotation_measure "$@" ;;
+  rotation-context) rotation_context ;;
   rotation-verify) rotation_verify ;;''')
     return s
 sub=base/"usr/share/passwall2/subscribe.lua"
