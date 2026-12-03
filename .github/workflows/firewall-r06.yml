@@ -1,0 +1,58 @@
+name: R06 firewall stability and R05 regression
+on:
+  push:
+    branches: [feature/r06-firewall-stability]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch and patch pinned upstream
+        run: |
+          set -eux
+          git clone --depth 1 --branch 26.11.23-1 https://github.com/Openwrt-Passwall/openwrt-passwall2.git /tmp/pw
+          test "$(git -C /tmp/pw rev-parse HEAD)" = 8900ebcb1daeffce1aabe069b6b5af96901e5ffc
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1 lua-cjson busybox
+          python3 scripts/patch-passwall.py /tmp/pw
+          python3 scripts/patch-node-compat.py --upstream /tmp/pw
+          python3 scripts/patch-subscription-rotation.py --upstream /tmp/pw
+          bash scripts/patch-firewall-r06.sh /tmp/pw
+      - name: Regression tests
+        run: |
+          set -eux
+          sub=/tmp/pw/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
+          luac5.1 -p "$sub"
+          luac5.1 -p passwall2/xvcore_rotation.lua
+          luac5.1 -p luci-app-xvcore/root/usr/libexec/xvcore-verify-rotation-pool
+          busybox sh -n luci-app-xvcore/root/usr/libexec/xvcore-refresh-rotation
+          lua5.1 tests/transport.lua
+          lua5.1 tests/node-compat.lua
+          python3 tests/probe.py
+          python3 tests/subscribe-refresh.py "$sub"
+          python3 tests/subscribe-batch.py "$sub"
+          python3 tests/subscribe-rotation.py "$sub"
+          lua5.1 tests/rotation-seed.lua
+          lua5.1 tests/rotation-native-uci.lua
+          python3 tests/rotation-apply.py
+          python3 tests/rotation-subscribe-order.py "$sub"
+          python3 tests/rotation-restart-lock.py /tmp/pw/luci-app-passwall2/root/etc/init.d/passwall2
+          python3 tests/firewall-r06.py /tmp/pw
+          git -C /tmp/pw diff --check
+          git -C /tmp/pw diff --cached --check
+      - name: Package two-file firewall-only overlay
+        run: |
+          set -eux
+          mkdir -p dist/overlay/usr/share/passwall2
+          cp /tmp/pw/luci-app-passwall2/root/usr/share/passwall2/{nftables,iptables}.sh dist/overlay/usr/share/passwall2/
+          chmod 755 dist/overlay/usr/share/passwall2/*.sh
+          cp docs/FIREWALL-R06.md dist/
+          printf '%s\n' "$GITHUB_SHA" > dist/COMMIT
+          (cd dist && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xvcore-r06-firewall-review-only
+          path: dist/
+          if-no-files-found: error
