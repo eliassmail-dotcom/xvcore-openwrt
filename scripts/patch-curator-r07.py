@@ -32,14 +32,14 @@ def block(start,end,new):
     global s
     x=s.index(start);y=s.index(end,x)
     s=s[:x]+new+"\n"+s[y:]
-once("SLEEP_PID=''\n", "SLEEP_PID=''\n. /usr/libexec/vless-node-curator-r07-guard || exit 1\n")
+once("SLEEP_PID=''\n\n# ash defers traps", "SLEEP_PID=''\n. /usr/libexec/vless-node-curator-r07-guard || exit 1\n\n# ash defers traps")
 once("  if [ \"${TX_ACTIVE:-0}\" = 1 ] && [ -f \"$TX_PENDING\" ]; then TX_ACTIVE=0; restore_pool || log \"interrupted transaction rollback failed\"; fi",
      "  if [ \"${TX_ACTIVE:-0}\" = 1 ] && [ -f \"$TX_PENDING\" ]; then TX_ACTIVE=0; log 'R07 interrupted transaction retained; separate recovery required'; fi")
 once("  local node=$1 port flag i ok n\n", "  local node=$1 port flag i ok n\n  r07_same || return 2\n")
 once("  local node=$1 port flag i probe flows min_bytes timeout start end p n cpids result base file\n", "  local node=$1 port flag i probe flows min_bytes timeout start end p n cpids result base file\n  if [ -z \"${ROTATION_CFG:-}\" ]; then r07_same || { MEASURE_RESULT='error|0|0'; return 75; }; fi\n")
 once("  selected=$(wc -l <\"$chosen\")\n  [ \"$selected\" -gt 0 ] || return 1", "  r07_same || return 75\n  selected=$(wc -l <\"$chosen\")\n  [ \"$selected\" -gt 0 ] || return 1")
 once("  acquire_lock || { log 'emergency scan deferred: worker still active'; return 75; }\n", "  acquire_lock || return 75\n  r07_begin EMERGENCY || { release_lock; return 75; }\n")
-once("  [ $((now-fail)) -ge \"$(getcfg emergency_retry_cooldown 120)\" ] || { log 'emergency scan deferred: recent failed recovery'; release_lock; return 75; }", "  [ $((now-fail)) -ge 300 ] || { release_lock; return 75; }")
+once("  [ $((now-fail)) -ge \"$(getcfg emergency_retry_cooldown 120)\" ] || { log 'emergency scan deferred: recent failed recovery'; release_lock; return 75; }", "  [ $((now-fail)) -ge 1800 ] || { release_lock; return 75; }")
 once("  log 'emergency availability fallback: speed qualification is not guaranteed'", "  r07_same || { release_lock; return 75; }\n  log 'emergency availability fallback: speed qualification is not guaranteed'")
 once("  log 'primary emergency pool unavailable or failed route validation; trying allowed fallback nodes'", "  r07_same || { release_lock; return 75; }\n  log 'primary emergency pool unavailable or failed route validation; trying allowed fallback nodes'")
 # Stop scanning on a context drift or exhausted budget; preserve old candidate logic.
@@ -78,6 +78,11 @@ recover_transaction() {
   [ "$artifacts" = 1 ] || return 0
   acquire_lock || return 75
   if [ -f "$TX_PENDING" ]; then
+    # In-process failure is not boot recovery. Do not retry an ambiguous
+    # restart or an interrupted apply until explicit review or a new boot.
+    if [ "$mode" != manual ] && r07_same_boot_stage; then
+      release_lock; return 75
+    fi
     r07_restore_allowed || { release_lock; return 75; }
     journal=$(r07_digest "$TX_PENDING") || { release_lock; return 1; }
     # Never blindly retry an ambiguous service action. The boot path is
@@ -90,8 +95,13 @@ recover_transaction() {
   else
     case "$(r07_snapshot)" in ACTIVE\\|*) :;; *) release_lock; return 75;; esac
   fi
-  txcmd cleanup || { release_lock; return 1; }
-  if [ ! -f "$TX_PENDING" ]; then release_lock; return 0; fi
+  if [ -f "$TX_PENDING" ]; then
+    # Never run opaque cleanup over a live journal; recover must prove its result.
+    :
+  else
+    txcmd cleanup || { release_lock; return 1; }
+    release_lock; return 0
+  fi
   if restore_pool; then
     log 'recovered unfinished transaction after restart'
     rm -f "$WORKER_PID" "$PHASE"
@@ -135,9 +145,12 @@ block('  txcmd prepare "$RUN_DIR/tx-before" "$RUN_DIR/tx-config/passwall2" || re
     log 'YouTube pool updated successfully; durable transaction completed'; return 0
   fi
   log 'pool transaction failed; guarded restore of previous configuration'
-  restore_pool || log 'rollback deferred; persistent journal requires attention'
+  if restore_pool; then
+    R07_CONTEXT=$(r07_snapshot) || R07_CONTEXT=''
+  else
+    R07_CONTEXT=''; log 'rollback deferred; persistent journal requires attention'
+  fi
   TX_ACTIVE=0; echo benchmark >"$PHASE"
-  R07_CONTEXT=$(r07_snapshot) || R07_CONTEXT=''
   return 1''')
 once("  acquire_lock || { log 'another run is active'; return 75; }\n", "  acquire_lock || return 75\n  r07_begin ACTIVE || { release_lock; return 75; }\n")
 once("    resource_ok || { log 'benchmark aborted: resource guard'; return 75; }", "    r07_same || return 75\n    resource_ok || { log 'benchmark aborted: resource guard'; return 75; }")

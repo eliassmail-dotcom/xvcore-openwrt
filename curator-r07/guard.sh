@@ -31,11 +31,23 @@ r07_digest() {
   value=$(sha256sum "$1" 2>/dev/null) || return 1
   printf '%s\n' "$value" | awk 'length($1)==64 && $1~/^[0-9a-f]+$/{print $1;ok=1} END{exit !ok}'
 }
+r07_runtime_fresh() {
+  # Reject JSON regenerated after the process started (even if its path matches).
+  # CLK_TCK is target/kernel dependent; getconf is not guaranteed on OpenWrt.
+  # /proc/PID directory mtime reflects process creation on the target procfs.
+  # Fail closed if stat is unavailable; operator verifies this target assumption.
+  local pid procmtime cfgmtime
+  pid=${1%%:*}
+  procmtime=$(stat -c %Y "/proc/$pid" 2>/dev/null) || return 1
+  cfgmtime=$(stat -c %Y "$R07_JSON" 2>/dev/null) || return 1
+  [ "$cfgmtime" -le "$procmtime" ]
+}
 r07_snapshot() {
   local id a b result pool
   r07_no_deltas || return 1
   id=$(r07_core_identity) || return 1
   a=$(r07_digest /etc/config/passwall2) || return 1
+  r07_runtime_fresh "$id" || return 1
   b=$(r07_digest "$R07_JSON") || return 1
   pool=$(getcfg pool_section youtube_leastload)
   result=$(lua /usr/libexec/vless-node-curator-r07-topology "$R07_JSON" "$pool" live 2>/dev/null) || return 1
@@ -86,7 +98,7 @@ r07_gate() {
   esac
   if [ -e "$TX_PENDING" ]; then r07_transition WAIT_READY; return 75; fi
   if ! r07_breaker_load || [ "$R07_COUNT" -ge 2 ]; then r07_transition COOLDOWN; return 75; fi
-  [ "$1" = quiet ] || r07_transition "${1:-ACTIVE}"
+  [ "$1" = quiet ] || r07_transition "${1:-ACTIVE}" || return 75
   return 0
 }
 r07_begin() {
@@ -107,12 +119,12 @@ r07_pool_verified() {
 }
 r07_restart_verified() {
   local old new n=0
-  old=$(r07_core_identity) || old=''
+  old=$(r07_core_identity) || return 1
   command -v timeout >/dev/null 2>&1 || return 1
   # The R05 managed action returns 75 if the service lock is busy, unlike stock.
   # A nonzero/timeout/unchanged process is ambiguous: leave journal, do not
   # launch another restart or rollback while a service child may be running.
-  timeout 120 /etc/init.d/passwall2 restart xvcore-refresh 9>&- >/dev/null 2>&1 || return 1
+  timeout -k 5 120 /etc/init.d/passwall2 restart xvcore-refresh 9>&- >/dev/null 2>&1 || return 1
   while [ "$n" -lt 20 ]; do
     new=$(r07_core_identity) && [ "$new" != "$old" ] && return 0
     sleep 1; n=$((n+1))
@@ -122,8 +134,19 @@ r07_restart_verified() {
 r07_stage() {
   local tmp="$R07_STAGE.tmp.$$" journal
   journal=$(r07_digest "$TX_PENDING" 2>/dev/null) || journal=none
-  printf '%s %s %s %s\n' "$(date +%s)" "$1" "$journal" "$(r07_core_identity 2>/dev/null || echo none)" >"$tmp" &&
+  local boot
+  boot=$(cat /proc/sys/kernel/random/boot_id) || return 1
+  printf '%s %s %s %s %s\n' "$(date +%s)" "$1" "$journal" "$(r07_core_identity 2>/dev/null || echo none)" "$boot" >"$tmp" &&
     chmod 600 "$tmp" && mv -f "$tmp" "$R07_STAGE" && sync
+}
+r07_same_boot_stage() {
+  local boot
+  boot=$(cat /proc/sys/kernel/random/boot_id) || return 0
+  [ -f "$R07_STAGE" ] || return 1
+  # Malformed evidence fails closed for automatic recovery.
+  local saved
+  saved=$(awk 'NR==1 && NF==5{print $5;ok=1} END{exit !(NR==1&&ok)}' "$R07_STAGE") || return 0
+  [ "$boot" = "$saved" ]
 }
 r07_journal_hash() {
   # Read only hash metadata, never print the snapshots. The tx library still

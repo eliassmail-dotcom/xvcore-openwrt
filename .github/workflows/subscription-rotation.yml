@@ -1,7 +1,7 @@
 name: R05 subscription rotation
 on:
   push:
-    branches: [feature/r05-subscription-rotation]
+    branches: [feature/r05-subscription-rotation, feature/r07-curator-resilience]
 permissions:
   contents: read
 jobs:
