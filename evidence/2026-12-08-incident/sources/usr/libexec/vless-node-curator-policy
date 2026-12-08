@@ -1,0 +1,21 @@
+#!/usr/bin/lua
+local policy = require "vless_curator_policy"
+local uci = require("uci").cursor()
+local cmd = arg[1]
+if cmd == "list" then
+  for _, row in ipairs(policy.candidates(uci, arg[2] or "all")) do
+    io.write(row.id, "|", row.remark, "\n")
+  end
+elseif cmd == "excluded" then
+  os.exit(policy.excluded(arg[2], policy.exclusions(uci)) and 0 or 1)
+elseif cmd == "valid" then
+  local node = uci:get_all("passwall2", arg[2] or "")
+  local group = uci:get("vless-node-curator", "main", "node_group") or "GruVPN"
+  local match = uci:get("vless-node-curator", "main", "name_match") or "YouTube"
+  os.exit(node and node.protocol == "vless" and node.group == group and policy.backend_ok(uci, node)
+    and not policy.excluded(node.remarks, policy.exclusions(uci))
+    and (arg[3] ~= "youtube" or policy.primary(node.remarks, match)) and 0 or 1)
+else
+  io.stderr:write("usage: policy list [all|primary|fallback] | excluded NAME | valid ID [youtube]\n")
+  os.exit(2)
+end

@@ -1,0 +1,43 @@
+#!/bin/sh
+# v2.6.0: pure selection functions for shell/awk testability.
+# Usage:
+#   ... pool-fast STATE "id id" NOW THRESHOLD MAX_AGE
+#   ... eligible STATE ALLOWED_IDS CONFIRM NOW THRESHOLD MAX_AGE
+#   ... prioritize STATE CANDIDATES NOW MAX_AGE
+set -eu
+mode=${1:-}; shift || :
+case "$mode" in
+  emergency-fast)
+    # STATE ALLOWED_IDS NOW THRESHOLD MAX_AGE. Reachability is freshly
+    # checked by the caller; speed must be from a full successful result.
+    [ "$#" -eq 5 ] || exit 64
+    awk -F '\t' -v n="$3" -v t="$4" -v age="$5" '
+      NR==FNR {allowed[$1]=1;next}
+      NF>=9 && allowed[$1] && !seen[$1]++ && $2=="ok" && $3+0>=t+0 && $6==1 && $8+0>0 && n-$8>=0 && n-$8<=age {print $3"|"$1}
+    ' "$2" "$1" | LC_ALL=C sort -t '|' -k1,1 -n -r ;;
+  pool-fast)
+    [ "$#" -eq 5 ] || exit 64
+    awk -F '\t' -v ids=" $2 " -v n="$3" -v t="$4" -v age="$5" '
+      BEGIN { split(ids, a, " "); for (i in a) if (a[i] != "") allowed[a[i]]=1 }
+      NF>=9 && allowed[$1] && !seen[$1]++ && $2=="ok" && $3+0>=t+0 && $6==1 && $8+0>0 && n-$8>=0 && n-$8<=age {c++}
+      END { print c+0 }
+    ' "$1" ;;
+  eligible)
+    [ "$#" -eq 6 ] || exit 64
+    awk -F '\t' -v c="$3" -v n="$4" -v t="$5" -v age="$6" '
+      NR==FNR {allowed[$1]=1;next}
+      NF>=9 && allowed[$1] && !seen[$1]++ && $2=="ok" && $3+0>=t+0 && $4+0>=c+0 && $6==1 && $7+0>=c+0 && $8+0>0 && n-$8>=0 && n-$8<=age {print $3"|"$1}
+    ' "$2" "$1" | LC_ALL=C sort -t '|' -k1,1 -n -r ;;
+  prioritize)
+    [ "$#" -eq 4 ] || exit 64
+    awk -F '\t' -v n="$3" -v age="$4" '
+      NR==FNR {
+        if (NF>=9 && $2=="ok" && $8>0 && n-$8>=0 && n-$8<=age) score[$1]=$3+0
+        next
+      }
+      {
+        split($0, a, "|"); printf "%.3f|%s\n",(a[1] in score ? score[a[1]] : 0), $0
+      }
+    ' "$1" "$2" | LC_ALL=C sort -t '|' -k1,1 -n -r | cut -d '|' -f2- ;;
+  *) echo "unknown mode" >&2; exit 64 ;;
+esac

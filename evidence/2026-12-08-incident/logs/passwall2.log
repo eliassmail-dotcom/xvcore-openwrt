@@ -1,0 +1,268 @@
+
+2026-12-08 20:03:17: Log file is too long, clear it!
+2026-12-08 20:03:19: Delete nftables rules is complete.
+2026-12-08 20:03:25: Clearing and closing related programs and cache complete.
+2026-12-08 20:03:26: Starting to load nftables firewall rules...
+2026-12-08 20:03:26:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:03:27:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:03:27:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:03:27:   - Access Control:
+2026-12-08 20:03:28:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:03:28:     - Dnsmasq[2004]:(127.0.0.1:2002)
+2026-12-08 20:03:28:     - [Local],DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:03:29:     - [Local],Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:03:29:     - [Local],Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:03:29:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:03:29:     - [Default],Source iface [All],All device,Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:03:29:     - [Default],Source iface [All],All device,Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:03:29: nftables firewall rules load complete!
+2026-12-08 20:03:30: Running complete!
+
+
+2026-12-08 20:03:47: Delete nftables rules is complete.
+2026-12-08 20:03:53: Clearing and closing related programs and cache complete.
+2026-12-08 20:03:54: Starting to load nftables firewall rules...
+2026-12-08 20:03:54:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:03:54:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:03:55:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:03:55:   - Access Control:
+2026-12-08 20:03:56:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:03:56:     - Dnsmasq[2004]:(127.0.0.1:2002)
+2026-12-08 20:03:56:     - [Local],DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:03:56:     - [Local],Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:03:56:     - [Local],Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:03:57:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:03:57:     - [Default],Source iface [All],All device,Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:03:57:     - [Default],Source iface [All],All device,Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:03:57: nftables firewall rules load complete!
+2026-12-08 20:03:58: Running complete!
+
+
+2026-12-08 20:04:15: Delete nftables rules is complete.
+2026-12-08 20:04:20: Clearing and closing related programs and cache complete.
+2026-12-08 20:04:21: Starting to load nftables firewall rules...
+2026-12-08 20:04:22:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:04:22:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:04:22:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:04:22:   - Access Control:
+2026-12-08 20:04:23:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:04:24:     - Dnsmasq[2004]:(127.0.0.1:2002)
+2026-12-08 20:04:24:     - [Local],DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:04:24:     - [Local],Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:04:24:     - [Local],Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:04:25:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:04:25:     - [Default],Source iface [All],All device,Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:04:25:     - [Default],Source iface [All],All device,Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:04:25: nftables firewall rules load complete!
+2026-12-08 20:04:26: Running complete!
+
+
+2026-12-08 20:04:43: Delete nftables rules is complete.
+2026-12-08 20:04:48: Clearing and closing related programs and cache complete.
+2026-12-08 20:04:49: Starting to load nftables firewall rules...
+2026-12-08 20:04:50:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:04:50:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:04:50:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:04:50:   - Access Control:
+2026-12-08 20:04:51:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:04:51:     - Dnsmasq[2004]:(127.0.0.1:2002)
+2026-12-08 20:04:52:     - [Local],DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:04:52:     - [Local],Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:04:52:     - [Local],Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:04:52:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:04:52:     - [Default],Source iface [All],All device,Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:04:53:     - [Default],Source iface [All],All device,Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:04:53: nftables firewall rules load complete!
+2026-12-08 20:04:53: Running complete!
+
+
+2026-12-08 20:11:04: Delete nftables rules is complete.
+2026-12-08 20:11:09: Clearing and closing related programs and cache complete.
+2026-12-08 20:11:10: Starting to load nftables firewall rules...
+2026-12-08 20:11:11:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:11:11:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:11:11:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:11:11:   - Access Control:
+2026-12-08 20:11:12:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:11:12:     - Dnsmasq[2004]:(127.0.0.1:2002)
+2026-12-08 20:11:13:     - [Local],DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:11:13:     - [Local],Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:11:13:     - [Local],Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:11:13:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:11:13:     - [Default],Source iface [All],All device,Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:11:14:     - [Default],Source iface [All],All device,Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:11:14: nftables firewall rules load complete!
+2026-12-08 20:11:15: Running complete!
+
+
+2026-12-08 20:11:32: Delete nftables rules is complete.
+2026-12-08 20:11:37: Clearing and closing related programs and cache complete.
+2026-12-08 20:11:38: Starting to load nftables firewall rules...
+2026-12-08 20:11:39:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:11:39:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:11:39:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:11:39:   - Access Control:
+2026-12-08 20:11:40:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:11:40:     - Dnsmasq[2004]:(127.0.0.1:2002)
+2026-12-08 20:11:41:     - [Local],DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:11:41:     - [Local],Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:11:41:     - [Local],Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:11:41:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:11:42:     - [Default],Source iface [All],All device,Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:11:42:     - [Default],Source iface [All],All device,Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:11:42: nftables firewall rules load complete!
+2026-12-08 20:11:42: Running complete!
+
+
+2026-12-08 20:11:58: Delete nftables rules is complete.
+2026-12-08 20:12:04: Clearing and closing related programs and cache complete.
+2026-12-08 20:12:05: Starting to load nftables firewall rules...
+2026-12-08 20:12:05:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:12:06:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:12:06:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:12:06:   - Access Control:
+2026-12-08 20:12:07:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:12:07:     - Dnsmasq[2004]:(127.0.0.1:2002)
+2026-12-08 20:12:07:     - [Local],DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:12:08:     - [Local],Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:12:08:     - [Local],Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:12:08:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:12:08:     - [Default],Source iface [All],All device,Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:12:08:     - [Default],Source iface [All],All device,Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:12:09: nftables firewall rules load complete!
+2026-12-08 20:12:09: Running complete!
+
+
+2026-12-08 20:12:26: Delete nftables rules is complete.
+2026-12-08 20:12:31: Clearing and closing related programs and cache complete.
+2026-12-08 20:12:32: Starting to load nftables firewall rules...
+2026-12-08 20:12:33:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:12:33:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:12:33:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:12:33:   - Access Control:
+2026-12-08 20:12:34:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:12:34:     - Dnsmasq[2004]:(127.0.0.1:2002)
+2026-12-08 20:12:35:     - [Local],DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:12:35:     - [Local],Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:12:35:     - [Local],Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:12:35:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2004].
+2026-12-08 20:12:36:     - [Default],Source iface [All],All device,Use the TCP node [Remarks](REDIRECT:2001)
+2026-12-08 20:12:36:     - [Default],Source iface [All],All device,Use the UDP node [Remarks](TPROXY:2001)
+2026-12-08 20:12:36: nftables firewall rules load complete!
+2026-12-08 20:12:37: Running complete!
+
+
+2026-12-08 20:18:27: Delete nftables rules is complete.
+2026-12-08 20:18:33: Clearing and closing related programs and cache complete.
+2026-12-08 20:18:34: Starting to load nftables firewall rules...
+2026-12-08 20:18:34:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:18:35:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:18:35:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:18:35:   - Access Control:
+2026-12-08 20:18:36:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:18:36:     - Dnsmasq[2003]:(127.0.0.1:2002)
+2026-12-08 20:18:36:     - [Local],DNS will redirected to the dedicated DNS server [2003].
+2026-12-08 20:18:37:     - [Local],Use the TCP node [🇸🇪 Швеция (YouTube без рекламы)](REDIRECT:2001)
+2026-12-08 20:18:37:     - [Local],Use the UDP node [🇸🇪 Швеция (YouTube без рекламы)](TPROXY:2001)
+2026-12-08 20:18:37:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2003].
+2026-12-08 20:18:37:     - [Default],Source iface [All],All device,Use the TCP node [🇸🇪 Швеция (YouTube без рекламы)](REDIRECT:2001)
+2026-12-08 20:18:37:     - [Default],Source iface [All],All device,Use the UDP node [🇸🇪 Швеция (YouTube без рекламы)](TPROXY:2001)
+2026-12-08 20:18:38: nftables firewall rules load complete!
+2026-12-08 20:18:38: Running complete!
+
+
+2026-12-08 20:18:49: Delete nftables rules is complete.
+2026-12-08 20:18:55: Clearing and closing related programs and cache complete.
+2026-12-08 20:18:56: Starting to load nftables firewall rules...
+2026-12-08 20:18:57:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:18:57:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:18:57:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:18:57:   - Access Control:
+2026-12-08 20:18:58:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:18:58:     - Dnsmasq[2003]:(127.0.0.1:2002)
+2026-12-08 20:18:58:     - [Local],DNS will redirected to the dedicated DNS server [2003].
+2026-12-08 20:18:58:     - [Local],Use the TCP node [🇸🇪 Швеция (YouTube без рекламы)](REDIRECT:2001)
+2026-12-08 20:18:59:     - [Local],Use the UDP node [🇸🇪 Швеция (YouTube без рекламы)](TPROXY:2001)
+2026-12-08 20:18:59:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2003].
+2026-12-08 20:18:59:     - [Default],Source iface [All],All device,Use the TCP node [🇸🇪 Швеция (YouTube без рекламы)](REDIRECT:2001)
+2026-12-08 20:18:59:     - [Default],Source iface [All],All device,Use the UDP node [🇸🇪 Швеция (YouTube без рекламы)](TPROXY:2001)
+2026-12-08 20:18:59: nftables firewall rules load complete!
+2026-12-08 20:19:00: Running complete!
+
+
+2026-12-08 20:19:03: Delete nftables rules is complete.
+2026-12-08 20:19:08: Clearing and closing related programs and cache complete.
+2026-12-08 20:19:09: Starting to load nftables firewall rules...
+2026-12-08 20:19:09:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:19:10:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:19:10:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:19:10:   - Access Control:
+2026-12-08 20:19:11:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:19:11:     - Dnsmasq[2003]:(127.0.0.1:2002)
+2026-12-08 20:19:11:     - [Local],DNS will redirected to the dedicated DNS server [2003].
+2026-12-08 20:19:11:     - [Local],Use the TCP node [🇸🇪 Швеция (YouTube без рекламы)](REDIRECT:2001)
+2026-12-08 20:19:11:     - [Local],Use the UDP node [🇸🇪 Швеция (YouTube без рекламы)](TPROXY:2001)
+2026-12-08 20:19:12:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2003].
+2026-12-08 20:19:12:     - [Default],Source iface [All],All device,Use the TCP node [🇸🇪 Швеция (YouTube без рекламы)](REDIRECT:2001)
+2026-12-08 20:19:12:     - [Default],Source iface [All],All device,Use the UDP node [🇸🇪 Швеция (YouTube без рекламы)](TPROXY:2001)
+2026-12-08 20:19:12: nftables firewall rules load complete!
+2026-12-08 20:19:13: Running complete!
+
+
+2026-12-08 20:19:18: Delete nftables rules is complete.
+2026-12-08 20:19:23: Clearing and closing related programs and cache complete.
+2026-12-08 20:19:24: Starting to load nftables firewall rules...
+2026-12-08 20:19:25:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:19:25:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:19:25:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:19:25:   - Access Control:
+2026-12-08 20:19:26:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:19:26:     - Dnsmasq[2003]:(127.0.0.1:2002)
+2026-12-08 20:19:27:     - [Local],DNS will redirected to the dedicated DNS server [2003].
+2026-12-08 20:19:27:     - [Local],Use the TCP node [🇸🇪 Швеция (YouTube без рекламы)](REDIRECT:2001)
+2026-12-08 20:19:27:     - [Local],Use the UDP node [🇸🇪 Швеция (YouTube без рекламы)](TPROXY:2001)
+2026-12-08 20:19:27:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2003].
+2026-12-08 20:19:27:     - [Default],Source iface [All],All device,Use the TCP node [🇸🇪 Швеция (YouTube без рекламы)](REDIRECT:2001)
+2026-12-08 20:19:28:     - [Default],Source iface [All],All device,Use the UDP node [🇸🇪 Швеция (YouTube без рекламы)](TPROXY:2001)
+2026-12-08 20:19:28: nftables firewall rules load complete!
+2026-12-08 20:19:28: Running complete!
+
+
+2026-12-08 20:19:44: Delete nftables rules is complete.
+2026-12-08 20:19:49: Clearing and closing related programs and cache complete.
+2026-12-08 20:19:50: Starting to load nftables firewall rules...
+2026-12-08 20:19:51:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:19:51:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:19:52:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:19:52:   - Access Control:
+2026-12-08 20:19:52:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:19:52:     - Dnsmasq[2003]:(127.0.0.1:2002)
+2026-12-08 20:19:53:     - [Local],DNS will redirected to the dedicated DNS server [2003].
+2026-12-08 20:19:53:     - [Local],Use the TCP node [🇸🇪 Швеция (YouTube без рекламы)](REDIRECT:2001)
+2026-12-08 20:19:53:     - [Local],Use the UDP node [🇸🇪 Швеция (YouTube без рекламы)](TPROXY:2001)
+2026-12-08 20:19:53:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2003].
+2026-12-08 20:19:54:     - [Default],Source iface [All],All device,Use the TCP node [🇸🇪 Швеция (YouTube без рекламы)](REDIRECT:2001)
+2026-12-08 20:19:54:     - [Default],Source iface [All],All device,Use the UDP node [🇸🇪 Швеция (YouTube без рекламы)](TPROXY:2001)
+2026-12-08 20:19:54: nftables firewall rules load complete!
+2026-12-08 20:19:54: Running complete!
+
+
+2026-12-08 20:20:12: Delete nftables rules is complete.
+2026-12-08 20:20:17: Clearing and closing related programs and cache complete.
+2026-12-08 20:20:18: Starting to load nftables firewall rules...
+2026-12-08 20:20:19:   - Add ISP IPv4 DNS to the whitelist: 192.168.0.1
+2026-12-08 20:20:19:   - Add all IPv4 nodes to nftset[psw2_vps] direct connection complete.
+2026-12-08 20:20:19:   - Add direct DNS to nftables: 192.168.0.1:53
+2026-12-08 20:20:19:   - Access Control:
+2026-12-08 20:20:20:     - Sing-Box[2001] DNS[2002]:(Direct DNS: udp://192.168.0.1:53 Remote DNS: tcp://8.8.8.8:53)
+2026-12-08 20:20:20:     - Dnsmasq[2003]:(127.0.0.1:2002)
+2026-12-08 20:20:21:     - [Local],DNS will redirected to the dedicated DNS server [2003].
+2026-12-08 20:20:21:     - [Local],Use the TCP node [🇸🇪 Швеция (YouTube без рекламы)](REDIRECT:2001)
+2026-12-08 20:20:21:     - [Local],Use the UDP node [🇸🇪 Швеция (YouTube без рекламы)](TPROXY:2001)
+2026-12-08 20:20:21:     - [Default],Source iface [All],All device,DNS will redirected to the dedicated DNS server [2003].
+2026-12-08 20:20:21:     - [Default],Source iface [All],All device,Use the TCP node [🇸🇪 Швеция (YouTube без рекламы)](REDIRECT:2001)
+2026-12-08 20:20:22:     - [Default],Source iface [All],All device,Use the UDP node [🇸🇪 Швеция (YouTube без рекламы)](TPROXY:2001)
+2026-12-08 20:20:22: nftables firewall rules load complete!
+2026-12-08 20:20:22: Running complete!
+
+

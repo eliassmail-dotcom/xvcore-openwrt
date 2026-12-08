@@ -1,0 +1,1395 @@
+1796717923	2026-12-08T11:18:43+0300	YouTube route check failed; confirming outage
+1796717972	2026-12-08T11:19:32+0300	YouTube unavailable because upstream/wwan is not healthy; emergency node scan skipped
+1796719024	2026-12-08T11:37:04+0300	YouTube route check failed; confirming outage
+1796719054	2026-12-08T11:37:34+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796719087	2026-12-08T11:38:07+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796719117	2026-12-08T11:38:37+0300	validation: end-to-end YouTube requests failed
+1796719117	2026-12-08T11:38:37+0300	pool transaction failed; restoring previous configuration
+1796719130	2026-12-08T11:38:50+0300	previous PassWall configuration restored
+1796719159	2026-12-08T11:39:19+0300	validation: end-to-end YouTube requests failed
+1796719159	2026-12-08T11:39:19+0300	pool transaction failed; restoring previous configuration
+1796719171	2026-12-08T11:39:31+0300	previous PassWall configuration restored
+1796719171	2026-12-08T11:39:31+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796719171	2026-12-08T11:39:31+0300	emergency availability fallback: speed qualification is not guaranteed
+1796719174	2026-12-08T11:39:34+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796719177	2026-12-08T11:39:37+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796719180	2026-12-08T11:39:40+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796719211	2026-12-08T11:40:11+0300	validation: end-to-end YouTube requests failed
+1796719211	2026-12-08T11:40:11+0300	pool transaction failed; restoring previous configuration
+1796719223	2026-12-08T11:40:23+0300	previous PassWall configuration restored
+1796719223	2026-12-08T11:40:23+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796719226	2026-12-08T11:40:26+0300	emergency fallback probe: 🇵🇱 Польша available
+1796719230	2026-12-08T11:40:30+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796719233	2026-12-08T11:40:33+0300	emergency fallback probe: 🇱🇹 Литва available
+1796719264	2026-12-08T11:41:04+0300	validation: end-to-end YouTube requests failed
+1796719264	2026-12-08T11:41:04+0300	pool transaction failed; restoring previous configuration
+1796719276	2026-12-08T11:41:16+0300	previous PassWall configuration restored
+1796719276	2026-12-08T11:41:16+0300	emergency recovery failed; previous pool preserved
+1796719577	2026-12-08T11:46:17+0300	YouTube route check failed; confirming outage
+1796719607	2026-12-08T11:46:47+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796719638	2026-12-08T11:47:18+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796719668	2026-12-08T11:47:48+0300	validation: end-to-end YouTube requests failed
+1796719668	2026-12-08T11:47:48+0300	pool transaction failed; restoring previous configuration
+1796719680	2026-12-08T11:48:00+0300	previous PassWall configuration restored
+1796719709	2026-12-08T11:48:29+0300	validation: end-to-end YouTube requests failed
+1796719709	2026-12-08T11:48:29+0300	pool transaction failed; restoring previous configuration
+1796719722	2026-12-08T11:48:42+0300	previous PassWall configuration restored
+1796719722	2026-12-08T11:48:42+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796719722	2026-12-08T11:48:42+0300	emergency availability fallback: speed qualification is not guaranteed
+1796719725	2026-12-08T11:48:45+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796719728	2026-12-08T11:48:48+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796719731	2026-12-08T11:48:51+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796719762	2026-12-08T11:49:22+0300	validation: end-to-end YouTube requests failed
+1796719762	2026-12-08T11:49:22+0300	pool transaction failed; restoring previous configuration
+1796719775	2026-12-08T11:49:35+0300	previous PassWall configuration restored
+1796719775	2026-12-08T11:49:35+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796719779	2026-12-08T11:49:39+0300	emergency fallback probe: 🇵🇱 Польша available
+1796719782	2026-12-08T11:49:42+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796719785	2026-12-08T11:49:45+0300	emergency fallback probe: 🇱🇹 Литва available
+1796719816	2026-12-08T11:50:16+0300	validation: end-to-end YouTube requests failed
+1796719816	2026-12-08T11:50:16+0300	pool transaction failed; restoring previous configuration
+1796719829	2026-12-08T11:50:29+0300	previous PassWall configuration restored
+1796719829	2026-12-08T11:50:29+0300	emergency recovery failed; previous pool preserved
+1796720129	2026-12-08T11:55:29+0300	YouTube route check failed; confirming outage
+1796720159	2026-12-08T11:55:59+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796720191	2026-12-08T11:56:31+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796720221	2026-12-08T11:57:01+0300	validation: end-to-end YouTube requests failed
+1796720221	2026-12-08T11:57:01+0300	pool transaction failed; restoring previous configuration
+1796720233	2026-12-08T11:57:13+0300	previous PassWall configuration restored
+1796720262	2026-12-08T11:57:42+0300	validation: end-to-end YouTube requests failed
+1796720262	2026-12-08T11:57:42+0300	pool transaction failed; restoring previous configuration
+1796720275	2026-12-08T11:57:55+0300	previous PassWall configuration restored
+1796720275	2026-12-08T11:57:55+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796720275	2026-12-08T11:57:55+0300	emergency availability fallback: speed qualification is not guaranteed
+1796720279	2026-12-08T11:57:59+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796720282	2026-12-08T11:58:02+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796720285	2026-12-08T11:58:05+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796720317	2026-12-08T11:58:37+0300	validation: end-to-end YouTube requests failed
+1796720317	2026-12-08T11:58:37+0300	pool transaction failed; restoring previous configuration
+1796720329	2026-12-08T11:58:49+0300	previous PassWall configuration restored
+1796720329	2026-12-08T11:58:49+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796720333	2026-12-08T11:58:53+0300	emergency fallback probe: 🇵🇱 Польша available
+1796720336	2026-12-08T11:58:56+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796720339	2026-12-08T11:58:59+0300	emergency fallback probe: 🇱🇹 Литва available
+1796720370	2026-12-08T11:59:30+0300	validation: end-to-end YouTube requests failed
+1796720370	2026-12-08T11:59:30+0300	pool transaction failed; restoring previous configuration
+1796720383	2026-12-08T11:59:43+0300	previous PassWall configuration restored
+1796720383	2026-12-08T11:59:43+0300	emergency recovery failed; previous pool preserved
+1796720683	2026-12-08T12:04:43+0300	YouTube route check failed; confirming outage
+1796720713	2026-12-08T12:05:13+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796720745	2026-12-08T12:05:45+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796720774	2026-12-08T12:06:14+0300	validation: end-to-end YouTube requests failed
+1796720774	2026-12-08T12:06:14+0300	pool transaction failed; restoring previous configuration
+1796720787	2026-12-08T12:06:27+0300	previous PassWall configuration restored
+1796720816	2026-12-08T12:06:56+0300	validation: end-to-end YouTube requests failed
+1796720816	2026-12-08T12:06:56+0300	pool transaction failed; restoring previous configuration
+1796720829	2026-12-08T12:07:09+0300	previous PassWall configuration restored
+1796720829	2026-12-08T12:07:09+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796720829	2026-12-08T12:07:09+0300	emergency availability fallback: speed qualification is not guaranteed
+1796720833	2026-12-08T12:07:13+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796720836	2026-12-08T12:07:16+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796720840	2026-12-08T12:07:20+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796720870	2026-12-08T12:07:50+0300	validation: end-to-end YouTube requests failed
+1796720870	2026-12-08T12:07:50+0300	pool transaction failed; restoring previous configuration
+1796720883	2026-12-08T12:08:03+0300	previous PassWall configuration restored
+1796720883	2026-12-08T12:08:03+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796720886	2026-12-08T12:08:06+0300	emergency fallback probe: 🇵🇱 Польша available
+1796720890	2026-12-08T12:08:10+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796720893	2026-12-08T12:08:13+0300	emergency fallback probe: 🇱🇹 Литва available
+1796720923	2026-12-08T12:08:43+0300	validation: end-to-end YouTube requests failed
+1796720923	2026-12-08T12:08:43+0300	pool transaction failed; restoring previous configuration
+1796720936	2026-12-08T12:08:56+0300	previous PassWall configuration restored
+1796720936	2026-12-08T12:08:56+0300	emergency recovery failed; previous pool preserved
+1796721236	2026-12-08T12:13:56+0300	YouTube route check failed; confirming outage
+1796721266	2026-12-08T12:14:26+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796721298	2026-12-08T12:14:58+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796721328	2026-12-08T12:15:28+0300	validation: end-to-end YouTube requests failed
+1796721328	2026-12-08T12:15:28+0300	pool transaction failed; restoring previous configuration
+1796721341	2026-12-08T12:15:41+0300	previous PassWall configuration restored
+1796721370	2026-12-08T12:16:10+0300	validation: end-to-end YouTube requests failed
+1796721370	2026-12-08T12:16:10+0300	pool transaction failed; restoring previous configuration
+1796721382	2026-12-08T12:16:22+0300	previous PassWall configuration restored
+1796721382	2026-12-08T12:16:22+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796721382	2026-12-08T12:16:22+0300	emergency availability fallback: speed qualification is not guaranteed
+1796721387	2026-12-08T12:16:27+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796721389	2026-12-08T12:16:29+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796721393	2026-12-08T12:16:33+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796721423	2026-12-08T12:17:03+0300	validation: end-to-end YouTube requests failed
+1796721423	2026-12-08T12:17:03+0300	pool transaction failed; restoring previous configuration
+1796721436	2026-12-08T12:17:16+0300	previous PassWall configuration restored
+1796721436	2026-12-08T12:17:16+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796721440	2026-12-08T12:17:20+0300	emergency fallback probe: 🇵🇱 Польша available
+1796721443	2026-12-08T12:17:23+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796721446	2026-12-08T12:17:26+0300	emergency fallback probe: 🇱🇹 Литва available
+1796721477	2026-12-08T12:17:57+0300	validation: end-to-end YouTube requests failed
+1796721477	2026-12-08T12:17:57+0300	pool transaction failed; restoring previous configuration
+1796721489	2026-12-08T12:18:09+0300	previous PassWall configuration restored
+1796721489	2026-12-08T12:18:09+0300	emergency recovery failed; previous pool preserved
+1796721789	2026-12-08T12:23:09+0300	YouTube route check failed; confirming outage
+1796721820	2026-12-08T12:23:40+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796721851	2026-12-08T12:24:11+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796721881	2026-12-08T12:24:41+0300	validation: end-to-end YouTube requests failed
+1796721881	2026-12-08T12:24:41+0300	pool transaction failed; restoring previous configuration
+1796721894	2026-12-08T12:24:54+0300	previous PassWall configuration restored
+1796721923	2026-12-08T12:25:23+0300	validation: end-to-end YouTube requests failed
+1796721923	2026-12-08T12:25:23+0300	pool transaction failed; restoring previous configuration
+1796721936	2026-12-08T12:25:36+0300	previous PassWall configuration restored
+1796721936	2026-12-08T12:25:36+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796721936	2026-12-08T12:25:36+0300	emergency availability fallback: speed qualification is not guaranteed
+1796721939	2026-12-08T12:25:39+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796721942	2026-12-08T12:25:42+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796721945	2026-12-08T12:25:45+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796721976	2026-12-08T12:26:16+0300	validation: end-to-end YouTube requests failed
+1796721976	2026-12-08T12:26:16+0300	pool transaction failed; restoring previous configuration
+1796721989	2026-12-08T12:26:29+0300	previous PassWall configuration restored
+1796721989	2026-12-08T12:26:29+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796721992	2026-12-08T12:26:32+0300	emergency fallback probe: 🇵🇱 Польша available
+1796721995	2026-12-08T12:26:35+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796721999	2026-12-08T12:26:39+0300	emergency fallback probe: 🇱🇹 Литва available
+1796722029	2026-12-08T12:27:09+0300	validation: end-to-end YouTube requests failed
+1796722029	2026-12-08T12:27:09+0300	pool transaction failed; restoring previous configuration
+1796722042	2026-12-08T12:27:22+0300	previous PassWall configuration restored
+1796722042	2026-12-08T12:27:22+0300	emergency recovery failed; previous pool preserved
+1796722342	2026-12-08T12:32:22+0300	YouTube route check failed; confirming outage
+1796722372	2026-12-08T12:32:52+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796722404	2026-12-08T12:33:24+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796722433	2026-12-08T12:33:53+0300	validation: end-to-end YouTube requests failed
+1796722433	2026-12-08T12:33:53+0300	pool transaction failed; restoring previous configuration
+1796722445	2026-12-08T12:34:05+0300	previous PassWall configuration restored
+1796722474	2026-12-08T12:34:34+0300	validation: end-to-end YouTube requests failed
+1796722474	2026-12-08T12:34:34+0300	pool transaction failed; restoring previous configuration
+1796722487	2026-12-08T12:34:47+0300	previous PassWall configuration restored
+1796722487	2026-12-08T12:34:47+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796722487	2026-12-08T12:34:47+0300	emergency availability fallback: speed qualification is not guaranteed
+1796722490	2026-12-08T12:34:50+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796722493	2026-12-08T12:34:53+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796722497	2026-12-08T12:34:57+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796722527	2026-12-08T12:35:27+0300	validation: end-to-end YouTube requests failed
+1796722527	2026-12-08T12:35:27+0300	pool transaction failed; restoring previous configuration
+1796722540	2026-12-08T12:35:40+0300	previous PassWall configuration restored
+1796722540	2026-12-08T12:35:40+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796722544	2026-12-08T12:35:44+0300	emergency fallback probe: 🇵🇱 Польша available
+1796722547	2026-12-08T12:35:47+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796722550	2026-12-08T12:35:50+0300	emergency fallback probe: 🇱🇹 Литва available
+1796722581	2026-12-08T12:36:21+0300	validation: end-to-end YouTube requests failed
+1796722581	2026-12-08T12:36:21+0300	pool transaction failed; restoring previous configuration
+1796722593	2026-12-08T12:36:33+0300	previous PassWall configuration restored
+1796722593	2026-12-08T12:36:33+0300	emergency recovery failed; previous pool preserved
+1796722893	2026-12-08T12:41:33+0300	YouTube route check failed; confirming outage
+1796722924	2026-12-08T12:42:04+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796722955	2026-12-08T12:42:35+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796722986	2026-12-08T12:43:06+0300	validation: end-to-end YouTube requests failed
+1796722986	2026-12-08T12:43:06+0300	pool transaction failed; restoring previous configuration
+1796722998	2026-12-08T12:43:18+0300	previous PassWall configuration restored
+1796723027	2026-12-08T12:43:47+0300	validation: end-to-end YouTube requests failed
+1796723027	2026-12-08T12:43:47+0300	pool transaction failed; restoring previous configuration
+1796723039	2026-12-08T12:43:59+0300	previous PassWall configuration restored
+1796723039	2026-12-08T12:43:59+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796723039	2026-12-08T12:43:59+0300	emergency availability fallback: speed qualification is not guaranteed
+1796723043	2026-12-08T12:44:03+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796723046	2026-12-08T12:44:06+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796723049	2026-12-08T12:44:09+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796723080	2026-12-08T12:44:40+0300	validation: end-to-end YouTube requests failed
+1796723080	2026-12-08T12:44:40+0300	pool transaction failed; restoring previous configuration
+1796723093	2026-12-08T12:44:53+0300	previous PassWall configuration restored
+1796723093	2026-12-08T12:44:53+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796723096	2026-12-08T12:44:56+0300	emergency fallback probe: 🇵🇱 Польша available
+1796723099	2026-12-08T12:44:59+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796723103	2026-12-08T12:45:03+0300	emergency fallback probe: 🇱🇹 Литва available
+1796723133	2026-12-08T12:45:33+0300	validation: end-to-end YouTube requests failed
+1796723133	2026-12-08T12:45:33+0300	pool transaction failed; restoring previous configuration
+1796723146	2026-12-08T12:45:46+0300	previous PassWall configuration restored
+1796723146	2026-12-08T12:45:46+0300	emergency recovery failed; previous pool preserved
+1796723446	2026-12-08T12:50:46+0300	YouTube route check failed; confirming outage
+1796723476	2026-12-08T12:51:16+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796723508	2026-12-08T12:51:48+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796723538	2026-12-08T12:52:18+0300	validation: end-to-end YouTube requests failed
+1796723538	2026-12-08T12:52:18+0300	pool transaction failed; restoring previous configuration
+1796723550	2026-12-08T12:52:30+0300	previous PassWall configuration restored
+1796723579	2026-12-08T12:52:59+0300	validation: end-to-end YouTube requests failed
+1796723579	2026-12-08T12:52:59+0300	pool transaction failed; restoring previous configuration
+1796723592	2026-12-08T12:53:12+0300	previous PassWall configuration restored
+1796723592	2026-12-08T12:53:12+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796723592	2026-12-08T12:53:12+0300	emergency availability fallback: speed qualification is not guaranteed
+1796723595	2026-12-08T12:53:15+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796723598	2026-12-08T12:53:18+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796723602	2026-12-08T12:53:22+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796723632	2026-12-08T12:53:52+0300	validation: end-to-end YouTube requests failed
+1796723632	2026-12-08T12:53:52+0300	pool transaction failed; restoring previous configuration
+1796723645	2026-12-08T12:54:05+0300	previous PassWall configuration restored
+1796723645	2026-12-08T12:54:05+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796723649	2026-12-08T12:54:09+0300	emergency fallback probe: 🇵🇱 Польша available
+1796723652	2026-12-08T12:54:12+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796723655	2026-12-08T12:54:15+0300	emergency fallback probe: 🇱🇹 Литва available
+1796723686	2026-12-08T12:54:46+0300	validation: end-to-end YouTube requests failed
+1796723686	2026-12-08T12:54:46+0300	pool transaction failed; restoring previous configuration
+1796723699	2026-12-08T12:54:59+0300	previous PassWall configuration restored
+1796723699	2026-12-08T12:54:59+0300	emergency recovery failed; previous pool preserved
+1796723999	2026-12-08T12:59:59+0300	YouTube route check failed; confirming outage
+1796724029	2026-12-08T13:00:29+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796724061	2026-12-08T13:01:01+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796724091	2026-12-08T13:01:31+0300	validation: end-to-end YouTube requests failed
+1796724091	2026-12-08T13:01:31+0300	pool transaction failed; restoring previous configuration
+1796724104	2026-12-08T13:01:44+0300	previous PassWall configuration restored
+1796724133	2026-12-08T13:02:13+0300	validation: end-to-end YouTube requests failed
+1796724133	2026-12-08T13:02:13+0300	pool transaction failed; restoring previous configuration
+1796724145	2026-12-08T13:02:25+0300	previous PassWall configuration restored
+1796724145	2026-12-08T13:02:25+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796724145	2026-12-08T13:02:25+0300	emergency availability fallback: speed qualification is not guaranteed
+1796724148	2026-12-08T13:02:28+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796724151	2026-12-08T13:02:31+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796724155	2026-12-08T13:02:35+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796724185	2026-12-08T13:03:05+0300	validation: end-to-end YouTube requests failed
+1796724185	2026-12-08T13:03:05+0300	pool transaction failed; restoring previous configuration
+1796724198	2026-12-08T13:03:18+0300	previous PassWall configuration restored
+1796724198	2026-12-08T13:03:18+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796724201	2026-12-08T13:03:21+0300	emergency fallback probe: 🇵🇱 Польша available
+1796724205	2026-12-08T13:03:25+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796724208	2026-12-08T13:03:28+0300	emergency fallback probe: 🇱🇹 Литва available
+1796724239	2026-12-08T13:03:59+0300	validation: end-to-end YouTube requests failed
+1796724239	2026-12-08T13:03:59+0300	pool transaction failed; restoring previous configuration
+1796724251	2026-12-08T13:04:11+0300	previous PassWall configuration restored
+1796724251	2026-12-08T13:04:11+0300	emergency recovery failed; previous pool preserved
+1796724551	2026-12-08T13:09:11+0300	YouTube route check failed; confirming outage
+1796724582	2026-12-08T13:09:42+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796724613	2026-12-08T13:10:13+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796724643	2026-12-08T13:10:43+0300	validation: end-to-end YouTube requests failed
+1796724643	2026-12-08T13:10:43+0300	pool transaction failed; restoring previous configuration
+1796724656	2026-12-08T13:10:56+0300	previous PassWall configuration restored
+1796724684	2026-12-08T13:11:24+0300	validation: end-to-end YouTube requests failed
+1796724684	2026-12-08T13:11:24+0300	pool transaction failed; restoring previous configuration
+1796724697	2026-12-08T13:11:37+0300	previous PassWall configuration restored
+1796724697	2026-12-08T13:11:37+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796724697	2026-12-08T13:11:37+0300	emergency availability fallback: speed qualification is not guaranteed
+1796724701	2026-12-08T13:11:41+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796724703	2026-12-08T13:11:43+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796724707	2026-12-08T13:11:47+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796724737	2026-12-08T13:12:17+0300	validation: end-to-end YouTube requests failed
+1796724737	2026-12-08T13:12:17+0300	pool transaction failed; restoring previous configuration
+1796724750	2026-12-08T13:12:30+0300	previous PassWall configuration restored
+1796724750	2026-12-08T13:12:30+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796724754	2026-12-08T13:12:34+0300	emergency fallback probe: 🇵🇱 Польша available
+1796724757	2026-12-08T13:12:37+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796724760	2026-12-08T13:12:40+0300	emergency fallback probe: 🇱🇹 Литва available
+1796724791	2026-12-08T13:13:11+0300	validation: end-to-end YouTube requests failed
+1796724791	2026-12-08T13:13:11+0300	pool transaction failed; restoring previous configuration
+1796724803	2026-12-08T13:13:23+0300	previous PassWall configuration restored
+1796724803	2026-12-08T13:13:23+0300	emergency recovery failed; previous pool preserved
+1796724874	2026-12-08T13:14:34+0300	🇦🇱 Албания (YouTube без рекламы) [youtube]: ok 12.43 Mbps, speed streak 0/2, YouTube streak 36/2
+1796724874	2026-12-08T13:14:34+0300	scheduler: deferred (rc=75); retry at 1796725774
+1796725103	2026-12-08T13:18:23+0300	YouTube route check failed; confirming outage
+1796725134	2026-12-08T13:18:54+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796725165	2026-12-08T13:19:25+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796725195	2026-12-08T13:19:55+0300	validation: end-to-end YouTube requests failed
+1796725195	2026-12-08T13:19:55+0300	pool transaction failed; restoring previous configuration
+1796725208	2026-12-08T13:20:08+0300	previous PassWall configuration restored
+1796725236	2026-12-08T13:20:36+0300	validation: end-to-end YouTube requests failed
+1796725236	2026-12-08T13:20:37+0300	pool transaction failed; restoring previous configuration
+1796725249	2026-12-08T13:20:49+0300	previous PassWall configuration restored
+1796725249	2026-12-08T13:20:49+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796725249	2026-12-08T13:20:49+0300	emergency availability fallback: speed qualification is not guaranteed
+1796725252	2026-12-08T13:20:52+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796725255	2026-12-08T13:20:55+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796725258	2026-12-08T13:20:58+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796725289	2026-12-08T13:21:29+0300	validation: end-to-end YouTube requests failed
+1796725289	2026-12-08T13:21:29+0300	pool transaction failed; restoring previous configuration
+1796725302	2026-12-08T13:21:42+0300	previous PassWall configuration restored
+1796725302	2026-12-08T13:21:42+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796725306	2026-12-08T13:21:46+0300	emergency fallback probe: 🇵🇱 Польша available
+1796725309	2026-12-08T13:21:49+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796725312	2026-12-08T13:21:52+0300	emergency fallback probe: 🇱🇹 Литва available
+1796725342	2026-12-08T13:22:23+0300	validation: end-to-end YouTube requests failed
+1796725343	2026-12-08T13:22:23+0300	pool transaction failed; restoring previous configuration
+1796725355	2026-12-08T13:22:35+0300	previous PassWall configuration restored
+1796725355	2026-12-08T13:22:35+0300	emergency recovery failed; previous pool preserved
+1796725655	2026-12-08T13:27:35+0300	YouTube route check failed; confirming outage
+1796725686	2026-12-08T13:28:06+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796725717	2026-12-08T13:28:37+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796725747	2026-12-08T13:29:07+0300	validation: end-to-end YouTube requests failed
+1796725747	2026-12-08T13:29:07+0300	pool transaction failed; restoring previous configuration
+1796725760	2026-12-08T13:29:20+0300	previous PassWall configuration restored
+1796725789	2026-12-08T13:29:49+0300	validation: end-to-end YouTube requests failed
+1796725789	2026-12-08T13:29:49+0300	pool transaction failed; restoring previous configuration
+1796725801	2026-12-08T13:30:01+0300	previous PassWall configuration restored
+1796725801	2026-12-08T13:30:01+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796725801	2026-12-08T13:30:01+0300	emergency availability fallback: speed qualification is not guaranteed
+1796725805	2026-12-08T13:30:05+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796725805	2026-12-08T13:30:05+0300	another run is active
+1796725805	2026-12-08T13:30:05+0300	scheduler: deferred (rc=75); retry at 1796726705
+1796725808	2026-12-08T13:30:08+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796725811	2026-12-08T13:30:11+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796725842	2026-12-08T13:30:42+0300	validation: end-to-end YouTube requests failed
+1796725842	2026-12-08T13:30:42+0300	pool transaction failed; restoring previous configuration
+1796725855	2026-12-08T13:30:55+0300	previous PassWall configuration restored
+1796725855	2026-12-08T13:30:55+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796725859	2026-12-08T13:30:59+0300	emergency fallback probe: 🇵🇱 Польша available
+1796725862	2026-12-08T13:31:02+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796725865	2026-12-08T13:31:05+0300	emergency fallback probe: 🇱🇹 Литва available
+1796725896	2026-12-08T13:31:36+0300	validation: end-to-end YouTube requests failed
+1796725896	2026-12-08T13:31:36+0300	pool transaction failed; restoring previous configuration
+1796725909	2026-12-08T13:31:49+0300	previous PassWall configuration restored
+1796725909	2026-12-08T13:31:49+0300	emergency recovery failed; previous pool preserved
+1796726209	2026-12-08T13:36:49+0300	YouTube route check failed; confirming outage
+1796726239	2026-12-08T13:37:19+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796726271	2026-12-08T13:37:51+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796726300	2026-12-08T13:38:20+0300	validation: end-to-end YouTube requests failed
+1796726300	2026-12-08T13:38:20+0300	pool transaction failed; restoring previous configuration
+1796726313	2026-12-08T13:38:33+0300	previous PassWall configuration restored
+1796726342	2026-12-08T13:39:02+0300	validation: end-to-end YouTube requests failed
+1796726342	2026-12-08T13:39:02+0300	pool transaction failed; restoring previous configuration
+1796726355	2026-12-08T13:39:15+0300	previous PassWall configuration restored
+1796726355	2026-12-08T13:39:15+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796726355	2026-12-08T13:39:15+0300	emergency availability fallback: speed qualification is not guaranteed
+1796726359	2026-12-08T13:39:19+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796726362	2026-12-08T13:39:22+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796726365	2026-12-08T13:39:25+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796726395	2026-12-08T13:39:55+0300	validation: end-to-end YouTube requests failed
+1796726395	2026-12-08T13:39:55+0300	pool transaction failed; restoring previous configuration
+1796726408	2026-12-08T13:40:08+0300	previous PassWall configuration restored
+1796726408	2026-12-08T13:40:08+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796726412	2026-12-08T13:40:12+0300	emergency fallback probe: 🇵🇱 Польша available
+1796726415	2026-12-08T13:40:15+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796726418	2026-12-08T13:40:18+0300	emergency fallback probe: 🇱🇹 Литва available
+1796726449	2026-12-08T13:40:49+0300	validation: end-to-end YouTube requests failed
+1796726449	2026-12-08T13:40:49+0300	pool transaction failed; restoring previous configuration
+1796726461	2026-12-08T13:41:01+0300	previous PassWall configuration restored
+1796726461	2026-12-08T13:41:01+0300	emergency recovery failed; previous pool preserved
+1796726749	2026-12-08T13:45:49+0300	🇦🇱 Албания (YouTube без рекламы) [youtube]: ok 10.73 Mbps, speed streak 0/2, YouTube streak 36/2
+1796726754	2026-12-08T13:45:54+0300	🇸🇪 Швеция (YouTube без рекламы) [youtube]: ok 75.25 Mbps, speed streak 127/2, YouTube streak 36/2
+1796726758	2026-12-08T13:45:58+0300	🇱🇹 Литва (YouTube без рекламы) [youtube]: ok 148.94 Mbps, speed streak 34/2, YouTube streak 36/2
+1796726762	2026-12-08T13:46:02+0300	YouTube route check failed; confirming outage
+1796726792	2026-12-08T13:46:32+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796726792	2026-12-08T13:46:32+0300	emergency scan deferred: worker still active
+1796726795	2026-12-08T13:46:35+0300	validation: end-to-end YouTube requests failed
+1796726795	2026-12-08T13:46:35+0300	pool transaction failed; restoring previous configuration
+1796726808	2026-12-08T13:46:48+0300	previous PassWall configuration restored
+1796726808	2026-12-08T13:46:48+0300	pool update rolled back
+1796727092	2026-12-08T13:51:32+0300	YouTube route check failed; confirming outage
+1796727122	2026-12-08T13:52:02+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796727154	2026-12-08T13:52:34+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796727184	2026-12-08T13:53:04+0300	validation: end-to-end YouTube requests failed
+1796727184	2026-12-08T13:53:04+0300	pool transaction failed; restoring previous configuration
+1796727196	2026-12-08T13:53:16+0300	previous PassWall configuration restored
+1796727225	2026-12-08T13:53:45+0300	validation: end-to-end YouTube requests failed
+1796727225	2026-12-08T13:53:45+0300	pool transaction failed; restoring previous configuration
+1796727238	2026-12-08T13:53:58+0300	previous PassWall configuration restored
+1796727238	2026-12-08T13:53:58+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796727238	2026-12-08T13:53:58+0300	emergency availability fallback: speed qualification is not guaranteed
+1796727241	2026-12-08T13:54:01+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796727244	2026-12-08T13:54:04+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796727247	2026-12-08T13:54:07+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796727278	2026-12-08T13:54:38+0300	validation: end-to-end YouTube requests failed
+1796727278	2026-12-08T13:54:38+0300	pool transaction failed; restoring previous configuration
+1796727291	2026-12-08T13:54:51+0300	previous PassWall configuration restored
+1796727291	2026-12-08T13:54:51+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796727294	2026-12-08T13:54:54+0300	emergency fallback probe: 🇵🇱 Польша available
+1796727298	2026-12-08T13:54:58+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796727301	2026-12-08T13:55:01+0300	emergency fallback probe: 🇱🇹 Литва available
+1796727332	2026-12-08T13:55:32+0300	validation: end-to-end YouTube requests failed
+1796727332	2026-12-08T13:55:32+0300	pool transaction failed; restoring previous configuration
+1796727344	2026-12-08T13:55:44+0300	previous PassWall configuration restored
+1796727344	2026-12-08T13:55:44+0300	emergency recovery failed; previous pool preserved
+1796727644	2026-12-08T14:00:44+0300	YouTube route check failed; confirming outage
+1796727674	2026-12-08T14:01:14+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796727674	2026-12-08T14:01:14+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796727674	2026-12-08T14:01:14+0300	scheduler: worker failed (rc=143); retry at 1796728574
+1796727707	2026-12-08T14:01:47+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796727736	2026-12-08T14:02:16+0300	validation: end-to-end YouTube requests failed
+1796727736	2026-12-08T14:02:16+0300	pool transaction failed; restoring previous configuration
+1796727749	2026-12-08T14:02:29+0300	previous PassWall configuration restored
+1796727778	2026-12-08T14:02:58+0300	validation: end-to-end YouTube requests failed
+1796727778	2026-12-08T14:02:58+0300	pool transaction failed; restoring previous configuration
+1796727791	2026-12-08T14:03:11+0300	previous PassWall configuration restored
+1796727791	2026-12-08T14:03:11+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796727791	2026-12-08T14:03:11+0300	emergency availability fallback: speed qualification is not guaranteed
+1796727795	2026-12-08T14:03:15+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796727798	2026-12-08T14:03:18+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796727801	2026-12-08T14:03:21+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796727832	2026-12-08T14:03:52+0300	validation: end-to-end YouTube requests failed
+1796727832	2026-12-08T14:03:52+0300	pool transaction failed; restoring previous configuration
+1796727845	2026-12-08T14:04:05+0300	previous PassWall configuration restored
+1796727845	2026-12-08T14:04:05+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796727848	2026-12-08T14:04:08+0300	emergency fallback probe: 🇵🇱 Польша available
+1796727851	2026-12-08T14:04:11+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796727855	2026-12-08T14:04:15+0300	emergency fallback probe: 🇱🇹 Литва available
+1796727885	2026-12-08T14:04:45+0300	validation: end-to-end YouTube requests failed
+1796727886	2026-12-08T14:04:46+0300	pool transaction failed; restoring previous configuration
+1796727897	2026-12-08T14:04:57+0300	previous PassWall configuration restored
+1796727897	2026-12-08T14:04:57+0300	emergency recovery failed; previous pool preserved
+1796728198	2026-12-08T14:09:58+0300	YouTube route check failed; confirming outage
+1796728228	2026-12-08T14:10:28+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796728260	2026-12-08T14:11:00+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796728289	2026-12-08T14:11:29+0300	validation: end-to-end YouTube requests failed
+1796728289	2026-12-08T14:11:29+0300	pool transaction failed; restoring previous configuration
+1796728302	2026-12-08T14:11:42+0300	previous PassWall configuration restored
+1796728331	2026-12-08T14:12:11+0300	validation: end-to-end YouTube requests failed
+1796728331	2026-12-08T14:12:11+0300	pool transaction failed; restoring previous configuration
+1796728343	2026-12-08T14:12:23+0300	previous PassWall configuration restored
+1796728343	2026-12-08T14:12:23+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796728343	2026-12-08T14:12:23+0300	emergency availability fallback: speed qualification is not guaranteed
+1796728347	2026-12-08T14:12:27+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796728350	2026-12-08T14:12:30+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796728353	2026-12-08T14:12:33+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796728384	2026-12-08T14:13:04+0300	validation: end-to-end YouTube requests failed
+1796728384	2026-12-08T14:13:04+0300	pool transaction failed; restoring previous configuration
+1796728395	2026-12-08T14:13:15+0300	previous PassWall configuration restored
+1796728395	2026-12-08T14:13:15+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796728399	2026-12-08T14:13:19+0300	emergency fallback probe: 🇵🇱 Польша available
+1796728402	2026-12-08T14:13:22+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796728405	2026-12-08T14:13:25+0300	emergency fallback probe: 🇱🇹 Литва available
+1796728436	2026-12-08T14:13:56+0300	validation: end-to-end YouTube requests failed
+1796728436	2026-12-08T14:13:56+0300	pool transaction failed; restoring previous configuration
+1796728449	2026-12-08T14:14:09+0300	previous PassWall configuration restored
+1796728449	2026-12-08T14:14:09+0300	emergency recovery failed; previous pool preserved
+1796728600	2026-12-08T14:16:40+0300	VLESS counter unknown/reset; using conservative Wi-Fi guard
+1796728600	2026-12-08T14:16:40+0300	VLESS counter unknown/reset; using conservative Wi-Fi guard
+1796728612	2026-12-08T14:16:52+0300	🇦🇱 Албания (YouTube без рекламы) [youtube]: ok 18.10 Mbps, speed streak 0/2, YouTube streak 37/2
+1796728612	2026-12-08T14:16:52+0300	scheduler: deferred (rc=75); retry at 1796729512
+1796728749	2026-12-08T14:19:09+0300	YouTube route check failed; confirming outage
+1796728779	2026-12-08T14:19:39+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796728811	2026-12-08T14:20:11+0300	emergency speed search: 2 fast candidate(s) passed fresh probe; applying validated pool
+1796728841	2026-12-08T14:20:41+0300	validation: end-to-end YouTube requests failed
+1796728841	2026-12-08T14:20:41+0300	pool transaction failed; restoring previous configuration
+1796728853	2026-12-08T14:20:53+0300	previous PassWall configuration restored
+1796728896	2026-12-08T14:21:36+0300	validation: end-to-end YouTube requests failed
+1796728896	2026-12-08T14:21:36+0300	pool transaction failed; restoring previous configuration
+1796728908	2026-12-08T14:21:48+0300	previous PassWall configuration restored
+1796728923	2026-12-08T14:22:03+0300	emergency speed-qualified candidates failed route validation; trying availability fallback
+1796728924	2026-12-08T14:22:04+0300	emergency availability fallback: speed qualification is not guaranteed
+1796728926	2026-12-08T14:22:06+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) unavailable
+1796728929	2026-12-08T14:22:09+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) unavailable
+1796728931	2026-12-08T14:22:11+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) unavailable
+1796728931	2026-12-08T14:22:11+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796728934	2026-12-08T14:22:14+0300	emergency fallback probe: 🇵🇱 Польша unavailable
+1796728937	2026-12-08T14:22:17+0300	emergency fallback probe: 🇧🇾 Беларусь unavailable
+1796728939	2026-12-08T14:22:19+0300	emergency fallback probe: 🇱🇹 Литва unavailable
+1796728942	2026-12-08T14:22:22+0300	emergency fallback probe: 🇪🇬 Египет unavailable
+1796728945	2026-12-08T14:22:25+0300	emergency fallback probe: 🇯🇵 Япония unavailable
+1796728947	2026-12-08T14:22:27+0300	emergency fallback probe: 🇦🇶 Антарктида unavailable
+1796728950	2026-12-08T14:22:30+0300	emergency fallback probe: 🇨🇭 Швейцария (Gemini) unavailable
+1796728952	2026-12-08T14:22:32+0300	emergency fallback probe: 🇮🇸 Исландия unavailable
+1796728955	2026-12-08T14:22:35+0300	emergency fallback probe: 🇺🇸 США unavailable
+1796728958	2026-12-08T14:22:38+0300	emergency fallback probe: 🇹🇷 Турция unavailable
+1796728964	2026-12-08T14:22:44+0300	emergency fallback probe: 🇪🇪 Эстония  unavailable
+1796728967	2026-12-08T14:22:47+0300	emergency fallback probe: 🇩🇪 Германия unavailable
+1796728969	2026-12-08T14:22:49+0300	emergency fallback probe: 🇳🇱 Нидерланды  unavailable
+1796728972	2026-12-08T14:22:52+0300	emergency fallback probe: 🇻🇳 Вьетнам unavailable
+1796728974	2026-12-08T14:22:54+0300	emergency fallback probe: 🇹🇯 Таджикистан unavailable
+1796728977	2026-12-08T14:22:57+0300	emergency fallback probe: 🇬🇧 Великобритания  unavailable
+1796728980	2026-12-08T14:23:00+0300	emergency fallback probe: 🇫🇷 Франция (Gemini, Торренты) unavailable
+1796728982	2026-12-08T14:23:02+0300	emergency fallback probe: 🇦🇲 Армения unavailable
+1796728989	2026-12-08T14:23:09+0300	emergency fallback probe: 🇷🇴 Румыния N1 (Торренты) unavailable
+1796728991	2026-12-08T14:23:11+0300	emergency fallback probe: 🇻🇬 Виргинские острова unavailable
+1796728994	2026-12-08T14:23:14+0300	emergency fallback probe: 🇦🇹 Австрия (Gemini) unavailable
+1796728997	2026-12-08T14:23:17+0300	emergency fallback probe: 🇨🇾 Кипр unavailable
+1796728999	2026-12-08T14:23:19+0300	emergency fallback probe: 🇰🇿 Казахстан  unavailable
+1796729004	2026-12-08T14:23:24+0300	emergency fallback probe: 🇺🇸 США 2 unavailable
+1796729006	2026-12-08T14:23:26+0300	emergency fallback probe: 🇨🇿 Чехия unavailable
+1796729011	2026-12-08T14:23:31+0300	emergency fallback probe: 🇮🇹 Италия unavailable
+1796729014	2026-12-08T14:23:34+0300	emergency fallback probe: 🇦🇪 ОАЭ available
+1796729018	2026-12-08T14:23:38+0300	emergency fallback probe: 🇵🇹 Португалия available
+1796729021	2026-12-08T14:23:41+0300	emergency fallback probe: 🇨🇳 Китай available
+1796729052	2026-12-08T14:24:12+0300	validation: end-to-end YouTube requests failed
+1796729052	2026-12-08T14:24:12+0300	pool transaction failed; restoring previous configuration
+1796729065	2026-12-08T14:24:25+0300	previous PassWall configuration restored
+1796729065	2026-12-08T14:24:25+0300	emergency recovery failed; previous pool preserved
+1796729365	2026-12-08T14:29:25+0300	YouTube route check failed; confirming outage
+1796729395	2026-12-08T14:29:55+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796729420	2026-12-08T14:30:20+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796729420	2026-12-08T14:30:20+0300	emergency availability fallback: speed qualification is not guaranteed
+1796729424	2026-12-08T14:30:24+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796729427	2026-12-08T14:30:27+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796729430	2026-12-08T14:30:30+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796729462	2026-12-08T14:31:02+0300	validation: end-to-end YouTube requests failed
+1796729462	2026-12-08T14:31:02+0300	pool transaction failed; restoring previous configuration
+1796729474	2026-12-08T14:31:14+0300	previous PassWall configuration restored
+1796729474	2026-12-08T14:31:14+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796729478	2026-12-08T14:31:18+0300	emergency fallback probe: 🇵🇱 Польша available
+1796729481	2026-12-08T14:31:21+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796729484	2026-12-08T14:31:24+0300	emergency fallback probe: 🇱🇹 Литва available
+1796729515	2026-12-08T14:31:55+0300	validation: end-to-end YouTube requests failed
+1796729515	2026-12-08T14:31:55+0300	pool transaction failed; restoring previous configuration
+1796729527	2026-12-08T14:32:07+0300	previous PassWall configuration restored
+1796729528	2026-12-08T14:32:08+0300	emergency recovery failed; previous pool preserved
+1796729579	2026-12-08T14:32:59+0300	🇦🇱 Албания (YouTube без рекламы) [youtube]: ok 19.89 Mbps, speed streak 0/2, YouTube streak 1/2
+1796729584	2026-12-08T14:33:04+0300	🇸🇪 Швеция (YouTube без рекламы) [youtube]: ok 131.18 Mbps, speed streak 128/2, YouTube streak 1/2
+1796729589	2026-12-08T14:33:09+0300	🇱🇹 Литва (YouTube без рекламы) [youtube]: ok 144.43 Mbps, speed streak 35/2, YouTube streak 1/2
+1796729589	2026-12-08T14:33:09+0300	no confirmed YouTube node >= 40 Mbps; full fallback competition among 29 allowed VLESS nodes
+1796729594	2026-12-08T14:33:14+0300	🇵🇱 Польша [fallback]: ok 147.41 Mbps, speed streak 3/2, YouTube streak 1/2
+1796729611	2026-12-08T14:33:31+0300	🇧🇾 Беларусь [fallback]: ok 12.90 Mbps, speed streak 0/2, YouTube streak 1/2
+1796729618	2026-12-08T14:33:38+0300	🇱🇹 Литва [fallback]: ok 49.48 Mbps, speed streak 3/2, YouTube streak 1/2
+1796729628	2026-12-08T14:33:48+0300	🇪🇬 Египет [fallback]: ok 33.96 Mbps, speed streak 0/2, YouTube streak 1/2
+1796729643	2026-12-08T14:34:03+0300	🇯🇵 Япония [fallback]: ok 32.20 Mbps, speed streak 0/2, YouTube streak 1/2
+1796729716	2026-12-08T14:35:16+0300	🇦🇶 Антарктида [fallback]: partial 0.42 Mbps (fallback servers), speed streak 0/2, YouTube streak 1/2
+1796729737	2026-12-08T14:35:37+0300	🇨🇭 Швейцария (Gemini) [fallback]: ok 8.85 Mbps, speed streak 0/2, YouTube streak 1/2
+1796729810	2026-12-08T14:36:50+0300	🇮🇸 Исландия [fallback]: partial 0.97 Mbps, speed streak 0/2, YouTube streak 1/2
+1796729817	2026-12-08T14:36:57+0300	🇺🇸 США [fallback]: ok 64.70 Mbps, speed streak 3/2, YouTube streak 1/2
+1796729823	2026-12-08T14:37:03+0300	🇹🇷 Турция [fallback]: ok 119.15 Mbps, speed streak 3/2, YouTube streak 1/2
+1796729828	2026-12-08T14:37:08+0300	🇪🇪 Эстония  [fallback]: ok 103.61 Mbps, speed streak 1/2, YouTube streak 1/2
+1796729828	2026-12-08T14:37:08+0300	YouTube route check failed; confirming outage
+1796729833	2026-12-08T14:37:13+0300	🇩🇪 Германия [fallback]: ok 118.17 Mbps, speed streak 3/2, YouTube streak 1/2
+1796729838	2026-12-08T14:37:18+0300	🇳🇱 Нидерланды  [fallback]: ok 112.59 Mbps, speed streak 3/2, YouTube streak 1/2
+1796729858	2026-12-08T14:37:38+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796729858	2026-12-08T14:37:38+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796729859	2026-12-08T14:37:39+0300	scheduler: worker failed (rc=143); retry at 1796730759
+1796729886	2026-12-08T14:38:06+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796729886	2026-12-08T14:38:06+0300	emergency availability fallback: speed qualification is not guaranteed
+1796729889	2026-12-08T14:38:09+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796729892	2026-12-08T14:38:12+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796729895	2026-12-08T14:38:15+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796729926	2026-12-08T14:38:46+0300	validation: end-to-end YouTube requests failed
+1796729926	2026-12-08T14:38:46+0300	pool transaction failed; restoring previous configuration
+1796729938	2026-12-08T14:38:58+0300	previous PassWall configuration restored
+1796729938	2026-12-08T14:38:58+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796729942	2026-12-08T14:39:02+0300	emergency fallback probe: 🇵🇱 Польша available
+1796729949	2026-12-08T14:39:09+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796729952	2026-12-08T14:39:12+0300	emergency fallback probe: 🇱🇹 Литва available
+1796729982	2026-12-08T14:39:42+0300	validation: end-to-end YouTube requests failed
+1796729982	2026-12-08T14:39:42+0300	pool transaction failed; restoring previous configuration
+1796729995	2026-12-08T14:39:55+0300	previous PassWall configuration restored
+1796729995	2026-12-08T14:39:55+0300	emergency recovery failed; previous pool preserved
+1796730295	2026-12-08T14:44:55+0300	YouTube route check failed; confirming outage
+1796730325	2026-12-08T14:45:25+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796730351	2026-12-08T14:45:51+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796730351	2026-12-08T14:45:51+0300	emergency availability fallback: speed qualification is not guaranteed
+1796730354	2026-12-08T14:45:54+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796730357	2026-12-08T14:45:57+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796730360	2026-12-08T14:46:00+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796730391	2026-12-08T14:46:31+0300	validation: end-to-end YouTube requests failed
+1796730391	2026-12-08T14:46:31+0300	pool transaction failed; restoring previous configuration
+1796730404	2026-12-08T14:46:44+0300	previous PassWall configuration restored
+1796730404	2026-12-08T14:46:44+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796730407	2026-12-08T14:46:47+0300	emergency fallback probe: 🇵🇱 Польша available
+1796730411	2026-12-08T14:46:51+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796730415	2026-12-08T14:46:55+0300	emergency fallback probe: 🇱🇹 Литва available
+1796730445	2026-12-08T14:47:25+0300	validation: end-to-end YouTube requests failed
+1796730445	2026-12-08T14:47:25+0300	pool transaction failed; restoring previous configuration
+1796730458	2026-12-08T14:47:38+0300	previous PassWall configuration restored
+1796730458	2026-12-08T14:47:38+0300	emergency recovery failed; previous pool preserved
+1796730758	2026-12-08T14:52:38+0300	YouTube route check failed; confirming outage
+1796730788	2026-12-08T14:53:08+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796730788	2026-12-08T14:53:08+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796730789	2026-12-08T14:53:09+0300	scheduler: worker failed (rc=143); retry at 1796731689
+1796730816	2026-12-08T14:53:36+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796730816	2026-12-08T14:53:36+0300	emergency availability fallback: speed qualification is not guaranteed
+1796730820	2026-12-08T14:53:40+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796730822	2026-12-08T14:53:42+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796730826	2026-12-08T14:53:46+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796730856	2026-12-08T14:54:16+0300	validation: end-to-end YouTube requests failed
+1796730856	2026-12-08T14:54:16+0300	pool transaction failed; restoring previous configuration
+1796730869	2026-12-08T14:54:29+0300	previous PassWall configuration restored
+1796730869	2026-12-08T14:54:29+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796730873	2026-12-08T14:54:33+0300	emergency fallback probe: 🇵🇱 Польша available
+1796730876	2026-12-08T14:54:36+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796730880	2026-12-08T14:54:40+0300	emergency fallback probe: 🇱🇹 Литва available
+1796730910	2026-12-08T14:55:10+0300	validation: end-to-end YouTube requests failed
+1796730910	2026-12-08T14:55:10+0300	pool transaction failed; restoring previous configuration
+1796730923	2026-12-08T14:55:23+0300	previous PassWall configuration restored
+1796730923	2026-12-08T14:55:23+0300	emergency recovery failed; previous pool preserved
+1796731223	2026-12-08T15:00:23+0300	YouTube route check failed; confirming outage
+1796731253	2026-12-08T15:00:53+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796731279	2026-12-08T15:01:19+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796731279	2026-12-08T15:01:19+0300	emergency availability fallback: speed qualification is not guaranteed
+1796731282	2026-12-08T15:01:22+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796731285	2026-12-08T15:01:25+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796731288	2026-12-08T15:01:28+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796731319	2026-12-08T15:01:59+0300	validation: end-to-end YouTube requests failed
+1796731319	2026-12-08T15:01:59+0300	pool transaction failed; restoring previous configuration
+1796731331	2026-12-08T15:02:11+0300	previous PassWall configuration restored
+1796731331	2026-12-08T15:02:11+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796731335	2026-12-08T15:02:15+0300	emergency fallback probe: 🇵🇱 Польша available
+1796731338	2026-12-08T15:02:18+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796731341	2026-12-08T15:02:21+0300	emergency fallback probe: 🇱🇹 Литва available
+1796731372	2026-12-08T15:02:52+0300	validation: end-to-end YouTube requests failed
+1796731372	2026-12-08T15:02:52+0300	pool transaction failed; restoring previous configuration
+1796731385	2026-12-08T15:03:05+0300	previous PassWall configuration restored
+1796731385	2026-12-08T15:03:05+0300	emergency recovery failed; previous pool preserved
+1796731685	2026-12-08T15:08:05+0300	YouTube route check failed; confirming outage
+1796731715	2026-12-08T15:08:35+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796731715	2026-12-08T15:08:35+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796731715	2026-12-08T15:08:35+0300	scheduler: worker failed (rc=143); retry at 1796732615
+1796731742	2026-12-08T15:09:02+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796731742	2026-12-08T15:09:02+0300	emergency availability fallback: speed qualification is not guaranteed
+1796731745	2026-12-08T15:09:05+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796731748	2026-12-08T15:09:08+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796731751	2026-12-08T15:09:11+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796731782	2026-12-08T15:09:42+0300	validation: end-to-end YouTube requests failed
+1796731782	2026-12-08T15:09:42+0300	pool transaction failed; restoring previous configuration
+1796731795	2026-12-08T15:09:55+0300	previous PassWall configuration restored
+1796731795	2026-12-08T15:09:55+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796731798	2026-12-08T15:09:58+0300	emergency fallback probe: 🇵🇱 Польша available
+1796731801	2026-12-08T15:10:01+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796731805	2026-12-08T15:10:05+0300	emergency fallback probe: 🇱🇹 Литва available
+1796731836	2026-12-08T15:10:36+0300	validation: end-to-end YouTube requests failed
+1796731836	2026-12-08T15:10:36+0300	pool transaction failed; restoring previous configuration
+1796731848	2026-12-08T15:10:48+0300	previous PassWall configuration restored
+1796731848	2026-12-08T15:10:48+0300	emergency recovery failed; previous pool preserved
+1796732148	2026-12-08T15:15:48+0300	YouTube route check failed; confirming outage
+1796732179	2026-12-08T15:16:19+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796732204	2026-12-08T15:16:44+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796732204	2026-12-08T15:16:44+0300	emergency availability fallback: speed qualification is not guaranteed
+1796732208	2026-12-08T15:16:48+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796732211	2026-12-08T15:16:51+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796732214	2026-12-08T15:16:54+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796732245	2026-12-08T15:17:25+0300	validation: end-to-end YouTube requests failed
+1796732245	2026-12-08T15:17:25+0300	pool transaction failed; restoring previous configuration
+1796732258	2026-12-08T15:17:38+0300	previous PassWall configuration restored
+1796732258	2026-12-08T15:17:38+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796732262	2026-12-08T15:17:42+0300	emergency fallback probe: 🇵🇱 Польша available
+1796732266	2026-12-08T15:17:46+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796732269	2026-12-08T15:17:49+0300	emergency fallback probe: 🇱🇹 Литва available
+1796732300	2026-12-08T15:18:20+0300	validation: end-to-end YouTube requests failed
+1796732300	2026-12-08T15:18:20+0300	pool transaction failed; restoring previous configuration
+1796732312	2026-12-08T15:18:32+0300	previous PassWall configuration restored
+1796732312	2026-12-08T15:18:32+0300	emergency recovery failed; previous pool preserved
+1796732613	2026-12-08T15:23:33+0300	YouTube route check failed; confirming outage
+1796732643	2026-12-08T15:24:03+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796732643	2026-12-08T15:24:03+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796732643	2026-12-08T15:24:03+0300	scheduler: worker failed (rc=143); retry at 1796733543
+1796732669	2026-12-08T15:24:29+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796732669	2026-12-08T15:24:29+0300	emergency availability fallback: speed qualification is not guaranteed
+1796732673	2026-12-08T15:24:33+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796732676	2026-12-08T15:24:36+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796732679	2026-12-08T15:24:39+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796732710	2026-12-08T15:25:10+0300	validation: end-to-end YouTube requests failed
+1796732710	2026-12-08T15:25:10+0300	pool transaction failed; restoring previous configuration
+1796732723	2026-12-08T15:25:23+0300	previous PassWall configuration restored
+1796732723	2026-12-08T15:25:23+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796732726	2026-12-08T15:25:26+0300	emergency fallback probe: 🇵🇱 Польша available
+1796732729	2026-12-08T15:25:29+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796732733	2026-12-08T15:25:33+0300	emergency fallback probe: 🇱🇹 Литва available
+1796732764	2026-12-08T15:26:04+0300	validation: end-to-end YouTube requests failed
+1796732764	2026-12-08T15:26:04+0300	pool transaction failed; restoring previous configuration
+1796732776	2026-12-08T15:26:16+0300	previous PassWall configuration restored
+1796732776	2026-12-08T15:26:16+0300	emergency recovery failed; previous pool preserved
+1796733076	2026-12-08T15:31:16+0300	YouTube route check failed; confirming outage
+1796733106	2026-12-08T15:31:46+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796733132	2026-12-08T15:32:12+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796733132	2026-12-08T15:32:12+0300	emergency availability fallback: speed qualification is not guaranteed
+1796733135	2026-12-08T15:32:15+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796733138	2026-12-08T15:32:18+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796733142	2026-12-08T15:32:22+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796733172	2026-12-08T15:32:52+0300	validation: end-to-end YouTube requests failed
+1796733172	2026-12-08T15:32:52+0300	pool transaction failed; restoring previous configuration
+1796733185	2026-12-08T15:33:05+0300	previous PassWall configuration restored
+1796733185	2026-12-08T15:33:05+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796733189	2026-12-08T15:33:09+0300	emergency fallback probe: 🇵🇱 Польша available
+1796733193	2026-12-08T15:33:13+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796733196	2026-12-08T15:33:16+0300	emergency fallback probe: 🇱🇹 Литва available
+1796733227	2026-12-08T15:33:47+0300	validation: end-to-end YouTube requests failed
+1796733227	2026-12-08T15:33:47+0300	pool transaction failed; restoring previous configuration
+1796733240	2026-12-08T15:34:00+0300	previous PassWall configuration restored
+1796733240	2026-12-08T15:34:00+0300	emergency recovery failed; previous pool preserved
+1796733540	2026-12-08T15:39:00+0300	YouTube route check failed; confirming outage
+1796733570	2026-12-08T15:39:30+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796733570	2026-12-08T15:39:30+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796733570	2026-12-08T15:39:30+0300	scheduler: worker failed (rc=143); retry at 1796734470
+1796733597	2026-12-08T15:39:57+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796733597	2026-12-08T15:39:57+0300	emergency availability fallback: speed qualification is not guaranteed
+1796733601	2026-12-08T15:40:01+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796733603	2026-12-08T15:40:03+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796733607	2026-12-08T15:40:07+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796733638	2026-12-08T15:40:38+0300	validation: end-to-end YouTube requests failed
+1796733638	2026-12-08T15:40:38+0300	pool transaction failed; restoring previous configuration
+1796733650	2026-12-08T15:40:50+0300	previous PassWall configuration restored
+1796733650	2026-12-08T15:40:50+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796733654	2026-12-08T15:40:54+0300	emergency fallback probe: 🇵🇱 Польша available
+1796733658	2026-12-08T15:40:58+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796733661	2026-12-08T15:41:01+0300	emergency fallback probe: 🇱🇹 Литва available
+1796733692	2026-12-08T15:41:32+0300	validation: end-to-end YouTube requests failed
+1796733692	2026-12-08T15:41:32+0300	pool transaction failed; restoring previous configuration
+1796733705	2026-12-08T15:41:45+0300	previous PassWall configuration restored
+1796733705	2026-12-08T15:41:45+0300	emergency recovery failed; previous pool preserved
+1796734005	2026-12-08T15:46:45+0300	YouTube route check failed; confirming outage
+1796734035	2026-12-08T15:47:15+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796734061	2026-12-08T15:47:41+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796734061	2026-12-08T15:47:41+0300	emergency availability fallback: speed qualification is not guaranteed
+1796734064	2026-12-08T15:47:44+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796734067	2026-12-08T15:47:47+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796734071	2026-12-08T15:47:51+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796734101	2026-12-08T15:48:21+0300	validation: end-to-end YouTube requests failed
+1796734101	2026-12-08T15:48:21+0300	pool transaction failed; restoring previous configuration
+1796734114	2026-12-08T15:48:34+0300	previous PassWall configuration restored
+1796734114	2026-12-08T15:48:34+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796734118	2026-12-08T15:48:38+0300	emergency fallback probe: 🇵🇱 Польша available
+1796734123	2026-12-08T15:48:43+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796734127	2026-12-08T15:48:47+0300	emergency fallback probe: 🇱🇹 Литва available
+1796734157	2026-12-08T15:49:17+0300	validation: end-to-end YouTube requests failed
+1796734157	2026-12-08T15:49:17+0300	pool transaction failed; restoring previous configuration
+1796734170	2026-12-08T15:49:30+0300	previous PassWall configuration restored
+1796734170	2026-12-08T15:49:30+0300	emergency recovery failed; previous pool preserved
+1796734470	2026-12-08T15:54:30+0300	YouTube route check failed; confirming outage
+1796734500	2026-12-08T15:55:00+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796734500	2026-12-08T15:55:00+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796734501	2026-12-08T15:55:01+0300	scheduler: worker failed (rc=143); retry at 1796735401
+1796734528	2026-12-08T15:55:28+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796734528	2026-12-08T15:55:28+0300	emergency availability fallback: speed qualification is not guaranteed
+1796734531	2026-12-08T15:55:31+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796734534	2026-12-08T15:55:34+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796734538	2026-12-08T15:55:38+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796734568	2026-12-08T15:56:08+0300	validation: end-to-end YouTube requests failed
+1796734568	2026-12-08T15:56:08+0300	pool transaction failed; restoring previous configuration
+1796734581	2026-12-08T15:56:21+0300	previous PassWall configuration restored
+1796734581	2026-12-08T15:56:21+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796734585	2026-12-08T15:56:25+0300	emergency fallback probe: 🇵🇱 Польша available
+1796734588	2026-12-08T15:56:28+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796734592	2026-12-08T15:56:32+0300	emergency fallback probe: 🇱🇹 Литва available
+1796734622	2026-12-08T15:57:02+0300	validation: end-to-end YouTube requests failed
+1796734622	2026-12-08T15:57:02+0300	pool transaction failed; restoring previous configuration
+1796734635	2026-12-08T15:57:15+0300	previous PassWall configuration restored
+1796734635	2026-12-08T15:57:15+0300	emergency recovery failed; previous pool preserved
+1796734935	2026-12-08T16:02:15+0300	YouTube route check failed; confirming outage
+1796734965	2026-12-08T16:02:45+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796734991	2026-12-08T16:03:11+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796734991	2026-12-08T16:03:11+0300	emergency availability fallback: speed qualification is not guaranteed
+1796734994	2026-12-08T16:03:14+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796734997	2026-12-08T16:03:17+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796735001	2026-12-08T16:03:21+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796735031	2026-12-08T16:03:51+0300	validation: end-to-end YouTube requests failed
+1796735031	2026-12-08T16:03:51+0300	pool transaction failed; restoring previous configuration
+1796735044	2026-12-08T16:04:04+0300	previous PassWall configuration restored
+1796735044	2026-12-08T16:04:04+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796735048	2026-12-08T16:04:08+0300	emergency fallback probe: 🇵🇱 Польша available
+1796735052	2026-12-08T16:04:12+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796735056	2026-12-08T16:04:16+0300	emergency fallback probe: 🇱🇹 Литва available
+1796735086	2026-12-08T16:04:46+0300	validation: end-to-end YouTube requests failed
+1796735086	2026-12-08T16:04:46+0300	pool transaction failed; restoring previous configuration
+1796735099	2026-12-08T16:04:59+0300	previous PassWall configuration restored
+1796735099	2026-12-08T16:04:59+0300	emergency recovery failed; previous pool preserved
+1796735399	2026-12-08T16:09:59+0300	YouTube route check failed; confirming outage
+1796735429	2026-12-08T16:10:30+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796735430	2026-12-08T16:10:30+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796735430	2026-12-08T16:10:30+0300	scheduler: worker failed (rc=143); retry at 1796736330
+1796735456	2026-12-08T16:10:56+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796735456	2026-12-08T16:10:56+0300	emergency availability fallback: speed qualification is not guaranteed
+1796735460	2026-12-08T16:11:00+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796735463	2026-12-08T16:11:03+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796735466	2026-12-08T16:11:06+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796735497	2026-12-08T16:11:37+0300	validation: end-to-end YouTube requests failed
+1796735497	2026-12-08T16:11:37+0300	pool transaction failed; restoring previous configuration
+1796735509	2026-12-08T16:11:49+0300	previous PassWall configuration restored
+1796735509	2026-12-08T16:11:49+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796735512	2026-12-08T16:11:52+0300	emergency fallback probe: 🇵🇱 Польша available
+1796735515	2026-12-08T16:11:55+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796735519	2026-12-08T16:11:59+0300	emergency fallback probe: 🇱🇹 Литва available
+1796735549	2026-12-08T16:12:29+0300	validation: end-to-end YouTube requests failed
+1796735549	2026-12-08T16:12:29+0300	pool transaction failed; restoring previous configuration
+1796735562	2026-12-08T16:12:42+0300	previous PassWall configuration restored
+1796735562	2026-12-08T16:12:42+0300	emergency recovery failed; previous pool preserved
+1796735862	2026-12-08T16:17:42+0300	YouTube route check failed; confirming outage
+1796735892	2026-12-08T16:18:12+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796735918	2026-12-08T16:18:38+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796735918	2026-12-08T16:18:38+0300	emergency availability fallback: speed qualification is not guaranteed
+1796735921	2026-12-08T16:18:41+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796735924	2026-12-08T16:18:44+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796735928	2026-12-08T16:18:48+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796735958	2026-12-08T16:19:18+0300	validation: end-to-end YouTube requests failed
+1796735958	2026-12-08T16:19:18+0300	pool transaction failed; restoring previous configuration
+1796735971	2026-12-08T16:19:31+0300	previous PassWall configuration restored
+1796735971	2026-12-08T16:19:31+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796735974	2026-12-08T16:19:34+0300	emergency fallback probe: 🇵🇱 Польша available
+1796735977	2026-12-08T16:19:37+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796735981	2026-12-08T16:19:41+0300	emergency fallback probe: 🇱🇹 Литва available
+1796736011	2026-12-08T16:20:11+0300	validation: end-to-end YouTube requests failed
+1796736011	2026-12-08T16:20:11+0300	pool transaction failed; restoring previous configuration
+1796736024	2026-12-08T16:20:24+0300	previous PassWall configuration restored
+1796736024	2026-12-08T16:20:24+0300	emergency recovery failed; previous pool preserved
+1796736324	2026-12-08T16:25:24+0300	YouTube route check failed; confirming outage
+1796736354	2026-12-08T16:25:54+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796736354	2026-12-08T16:25:54+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796736354	2026-12-08T16:25:54+0300	scheduler: worker failed (rc=143); retry at 1796737254
+1796736381	2026-12-08T16:26:21+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796736381	2026-12-08T16:26:21+0300	emergency availability fallback: speed qualification is not guaranteed
+1796736384	2026-12-08T16:26:24+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796736387	2026-12-08T16:26:27+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796736391	2026-12-08T16:26:31+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796736421	2026-12-08T16:27:01+0300	validation: end-to-end YouTube requests failed
+1796736421	2026-12-08T16:27:01+0300	pool transaction failed; restoring previous configuration
+1796736434	2026-12-08T16:27:14+0300	previous PassWall configuration restored
+1796736434	2026-12-08T16:27:14+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796736437	2026-12-08T16:27:17+0300	emergency fallback probe: 🇵🇱 Польша available
+1796736440	2026-12-08T16:27:20+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796736444	2026-12-08T16:27:24+0300	emergency fallback probe: 🇱🇹 Литва available
+1796736474	2026-12-08T16:27:54+0300	validation: end-to-end YouTube requests failed
+1796736474	2026-12-08T16:27:54+0300	pool transaction failed; restoring previous configuration
+1796736487	2026-12-08T16:28:07+0300	previous PassWall configuration restored
+1796736487	2026-12-08T16:28:07+0300	emergency recovery failed; previous pool preserved
+1796736787	2026-12-08T16:33:07+0300	YouTube route check failed; confirming outage
+1796736818	2026-12-08T16:33:38+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796736843	2026-12-08T16:34:03+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796736843	2026-12-08T16:34:03+0300	emergency availability fallback: speed qualification is not guaranteed
+1796736847	2026-12-08T16:34:07+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796736850	2026-12-08T16:34:10+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796736853	2026-12-08T16:34:13+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796736884	2026-12-08T16:34:44+0300	validation: end-to-end YouTube requests failed
+1796736884	2026-12-08T16:34:44+0300	pool transaction failed; restoring previous configuration
+1796736897	2026-12-08T16:34:57+0300	previous PassWall configuration restored
+1796736897	2026-12-08T16:34:57+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796736900	2026-12-08T16:35:00+0300	emergency fallback probe: 🇵🇱 Польша available
+1796736903	2026-12-08T16:35:03+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796736907	2026-12-08T16:35:07+0300	emergency fallback probe: 🇱🇹 Литва available
+1796736937	2026-12-08T16:35:37+0300	validation: end-to-end YouTube requests failed
+1796736937	2026-12-08T16:35:37+0300	pool transaction failed; restoring previous configuration
+1796736949	2026-12-08T16:35:49+0300	previous PassWall configuration restored
+1796736949	2026-12-08T16:35:49+0300	emergency recovery failed; previous pool preserved
+1796737250	2026-12-08T16:40:50+0300	YouTube route check failed; confirming outage
+1796737280	2026-12-08T16:41:20+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796737280	2026-12-08T16:41:20+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796737280	2026-12-08T16:41:20+0300	scheduler: worker failed (rc=143); retry at 1796738180
+1796737306	2026-12-08T16:41:46+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796737306	2026-12-08T16:41:46+0300	emergency availability fallback: speed qualification is not guaranteed
+1796737310	2026-12-08T16:41:50+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796737313	2026-12-08T16:41:53+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796737316	2026-12-08T16:41:56+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796737347	2026-12-08T16:42:27+0300	validation: end-to-end YouTube requests failed
+1796737347	2026-12-08T16:42:27+0300	pool transaction failed; restoring previous configuration
+1796737360	2026-12-08T16:42:40+0300	previous PassWall configuration restored
+1796737360	2026-12-08T16:42:40+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796737363	2026-12-08T16:42:43+0300	emergency fallback probe: 🇵🇱 Польша available
+1796737366	2026-12-08T16:42:46+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796737369	2026-12-08T16:42:49+0300	emergency fallback probe: 🇱🇹 Литва available
+1796737400	2026-12-08T16:43:20+0300	validation: end-to-end YouTube requests failed
+1796737400	2026-12-08T16:43:20+0300	pool transaction failed; restoring previous configuration
+1796737413	2026-12-08T16:43:33+0300	previous PassWall configuration restored
+1796737413	2026-12-08T16:43:33+0300	emergency recovery failed; previous pool preserved
+1796737713	2026-12-08T16:48:33+0300	YouTube route check failed; confirming outage
+1796737743	2026-12-08T16:49:03+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796737769	2026-12-08T16:49:29+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796737769	2026-12-08T16:49:29+0300	emergency availability fallback: speed qualification is not guaranteed
+1796737773	2026-12-08T16:49:33+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796737776	2026-12-08T16:49:36+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796737779	2026-12-08T16:49:39+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796737810	2026-12-08T16:50:10+0300	validation: end-to-end YouTube requests failed
+1796737810	2026-12-08T16:50:10+0300	pool transaction failed; restoring previous configuration
+1796737823	2026-12-08T16:50:23+0300	previous PassWall configuration restored
+1796737823	2026-12-08T16:50:23+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796737826	2026-12-08T16:50:26+0300	emergency fallback probe: 🇵🇱 Польша available
+1796737829	2026-12-08T16:50:29+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796737833	2026-12-08T16:50:33+0300	emergency fallback probe: 🇱🇹 Литва available
+1796737863	2026-12-08T16:51:03+0300	validation: end-to-end YouTube requests failed
+1796737863	2026-12-08T16:51:03+0300	pool transaction failed; restoring previous configuration
+1796737876	2026-12-08T16:51:16+0300	previous PassWall configuration restored
+1796737876	2026-12-08T16:51:16+0300	emergency recovery failed; previous pool preserved
+1796738176	2026-12-08T16:56:16+0300	YouTube route check failed; confirming outage
+1796738206	2026-12-08T16:56:46+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796738206	2026-12-08T16:56:46+0300	VLESS counter unknown/reset; using conservative Wi-Fi guard
+1796738206	2026-12-08T16:56:46+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796738206	2026-12-08T16:56:46+0300	scheduler: worker failed (rc=143); retry at 1796739106
+1796738233	2026-12-08T16:57:13+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796738233	2026-12-08T16:57:13+0300	emergency availability fallback: speed qualification is not guaranteed
+1796738237	2026-12-08T16:57:17+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796738239	2026-12-08T16:57:19+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796738243	2026-12-08T16:57:23+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796738273	2026-12-08T16:57:53+0300	validation: end-to-end YouTube requests failed
+1796738273	2026-12-08T16:57:53+0300	pool transaction failed; restoring previous configuration
+1796738286	2026-12-08T16:58:06+0300	previous PassWall configuration restored
+1796738286	2026-12-08T16:58:06+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796738289	2026-12-08T16:58:09+0300	emergency fallback probe: 🇵🇱 Польша available
+1796738293	2026-12-08T16:58:13+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796738296	2026-12-08T16:58:16+0300	emergency fallback probe: 🇱🇹 Литва available
+1796738327	2026-12-08T16:58:47+0300	validation: end-to-end YouTube requests failed
+1796738327	2026-12-08T16:58:47+0300	pool transaction failed; restoring previous configuration
+1796738340	2026-12-08T16:59:00+0300	previous PassWall configuration restored
+1796738340	2026-12-08T16:59:00+0300	emergency recovery failed; previous pool preserved
+1796738640	2026-12-08T17:04:00+0300	YouTube route check failed; confirming outage
+1796738670	2026-12-08T17:04:30+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796738696	2026-12-08T17:04:56+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796738696	2026-12-08T17:04:56+0300	emergency availability fallback: speed qualification is not guaranteed
+1796738699	2026-12-08T17:04:59+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796738702	2026-12-08T17:05:02+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796738705	2026-12-08T17:05:05+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796738736	2026-12-08T17:05:36+0300	validation: end-to-end YouTube requests failed
+1796738736	2026-12-08T17:05:36+0300	pool transaction failed; restoring previous configuration
+1796738749	2026-12-08T17:05:49+0300	previous PassWall configuration restored
+1796738749	2026-12-08T17:05:49+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796738752	2026-12-08T17:05:52+0300	emergency fallback probe: 🇵🇱 Польша available
+1796738759	2026-12-08T17:05:59+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796738762	2026-12-08T17:06:02+0300	emergency fallback probe: 🇱🇹 Литва available
+1796738793	2026-12-08T17:06:33+0300	validation: end-to-end YouTube requests failed
+1796738793	2026-12-08T17:06:33+0300	pool transaction failed; restoring previous configuration
+1796738806	2026-12-08T17:06:46+0300	previous PassWall configuration restored
+1796738806	2026-12-08T17:06:46+0300	emergency recovery failed; previous pool preserved
+1796739106	2026-12-08T17:11:46+0300	YouTube route check failed; confirming outage
+1796739137	2026-12-08T17:12:17+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796739137	2026-12-08T17:12:17+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796739137	2026-12-08T17:12:17+0300	scheduler: worker failed (rc=143); retry at 1796740037
+1796739163	2026-12-08T17:12:43+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796739163	2026-12-08T17:12:43+0300	emergency availability fallback: speed qualification is not guaranteed
+1796739167	2026-12-08T17:12:47+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796739170	2026-12-08T17:12:50+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796739173	2026-12-08T17:12:53+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796739204	2026-12-08T17:13:24+0300	validation: end-to-end YouTube requests failed
+1796739204	2026-12-08T17:13:24+0300	pool transaction failed; restoring previous configuration
+1796739216	2026-12-08T17:13:36+0300	previous PassWall configuration restored
+1796739216	2026-12-08T17:13:36+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796739220	2026-12-08T17:13:40+0300	emergency fallback probe: 🇵🇱 Польша available
+1796739224	2026-12-08T17:13:44+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796739228	2026-12-08T17:13:48+0300	emergency fallback probe: 🇱🇹 Литва available
+1796739258	2026-12-08T17:14:18+0300	validation: end-to-end YouTube requests failed
+1796739258	2026-12-08T17:14:18+0300	pool transaction failed; restoring previous configuration
+1796739271	2026-12-08T17:14:31+0300	previous PassWall configuration restored
+1796739271	2026-12-08T17:14:31+0300	emergency recovery failed; previous pool preserved
+1796739571	2026-12-08T17:19:31+0300	YouTube route check failed; confirming outage
+1796739601	2026-12-08T17:20:01+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796739627	2026-12-08T17:20:27+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796739627	2026-12-08T17:20:27+0300	emergency availability fallback: speed qualification is not guaranteed
+1796739630	2026-12-08T17:20:30+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796739633	2026-12-08T17:20:33+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796739637	2026-12-08T17:20:37+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796739667	2026-12-08T17:21:07+0300	validation: end-to-end YouTube requests failed
+1796739667	2026-12-08T17:21:07+0300	pool transaction failed; restoring previous configuration
+1796739680	2026-12-08T17:21:20+0300	previous PassWall configuration restored
+1796739680	2026-12-08T17:21:20+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796739684	2026-12-08T17:21:24+0300	emergency fallback probe: 🇵🇱 Польша available
+1796739687	2026-12-08T17:21:27+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796739690	2026-12-08T17:21:30+0300	emergency fallback probe: 🇱🇹 Литва available
+1796739721	2026-12-08T17:22:01+0300	validation: end-to-end YouTube requests failed
+1796739721	2026-12-08T17:22:01+0300	pool transaction failed; restoring previous configuration
+1796739733	2026-12-08T17:22:13+0300	previous PassWall configuration restored
+1796739733	2026-12-08T17:22:13+0300	emergency recovery failed; previous pool preserved
+1796740034	2026-12-08T17:27:14+0300	YouTube route check failed; confirming outage
+1796740063	2026-12-08T17:27:43+0300	speed-degraded: proxy activity present; using cached measurements and light probes only
+1796740063	2026-12-08T17:27:43+0300	SPEED_DEGRADED: reason=no-fast-member fast_current=0; immediate one-confirm recovery; target=3
+1796740064	2026-12-08T17:27:44+0300	SPEED_DEGRADED: no recent confirmed fast candidate; existing pool preserved
+1796740064	2026-12-08T17:27:44+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796740089	2026-12-08T17:28:09+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796740089	2026-12-08T17:28:09+0300	emergency availability fallback: speed qualification is not guaranteed
+1796740093	2026-12-08T17:28:13+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796740094	2026-12-08T17:28:14+0300	another run is active
+1796740094	2026-12-08T17:28:14+0300	scheduler: deferred (rc=75); retry at 1796740994
+1796740096	2026-12-08T17:28:16+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796740099	2026-12-08T17:28:19+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796740130	2026-12-08T17:28:50+0300	validation: end-to-end YouTube requests failed
+1796740130	2026-12-08T17:28:50+0300	pool transaction failed; restoring previous configuration
+1796740142	2026-12-08T17:29:02+0300	previous PassWall configuration restored
+1796740142	2026-12-08T17:29:02+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796740146	2026-12-08T17:29:06+0300	emergency fallback probe: 🇵🇱 Польша available
+1796740152	2026-12-08T17:29:12+0300	emergency fallback probe: 🇧🇾 Беларусь unavailable
+1796740155	2026-12-08T17:29:15+0300	emergency fallback probe: 🇱🇹 Литва available
+1796740159	2026-12-08T17:29:19+0300	emergency fallback probe: 🇪🇬 Египет available
+1796740189	2026-12-08T17:29:49+0300	validation: end-to-end YouTube requests failed
+1796740189	2026-12-08T17:29:49+0300	pool transaction failed; restoring previous configuration
+1796740202	2026-12-08T17:30:02+0300	previous PassWall configuration restored
+1796740202	2026-12-08T17:30:02+0300	emergency recovery failed; previous pool preserved
+1796740502	2026-12-08T17:35:02+0300	YouTube route check failed; confirming outage
+1796740532	2026-12-08T17:35:32+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796740558	2026-12-08T17:35:58+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796740558	2026-12-08T17:35:58+0300	emergency availability fallback: speed qualification is not guaranteed
+1796740561	2026-12-08T17:36:01+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796740564	2026-12-08T17:36:04+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796740568	2026-12-08T17:36:08+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796740598	2026-12-08T17:36:38+0300	validation: end-to-end YouTube requests failed
+1796740598	2026-12-08T17:36:38+0300	pool transaction failed; restoring previous configuration
+1796740611	2026-12-08T17:36:51+0300	previous PassWall configuration restored
+1796740611	2026-12-08T17:36:51+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796740615	2026-12-08T17:36:55+0300	emergency fallback probe: 🇵🇱 Польша available
+1796740619	2026-12-08T17:36:59+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796740622	2026-12-08T17:37:02+0300	emergency fallback probe: 🇱🇹 Литва available
+1796740653	2026-12-08T17:37:33+0300	validation: end-to-end YouTube requests failed
+1796740653	2026-12-08T17:37:33+0300	pool transaction failed; restoring previous configuration
+1796740665	2026-12-08T17:37:45+0300	previous PassWall configuration restored
+1796740665	2026-12-08T17:37:45+0300	emergency recovery failed; previous pool preserved
+1796740966	2026-12-08T17:42:46+0300	YouTube route check failed; confirming outage
+1796740996	2026-12-08T17:43:16+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796740996	2026-12-08T17:43:16+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796740996	2026-12-08T17:43:16+0300	scheduler: worker failed (rc=143); retry at 1796741896
+1796741022	2026-12-08T17:43:42+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796741022	2026-12-08T17:43:42+0300	emergency availability fallback: speed qualification is not guaranteed
+1796741026	2026-12-08T17:43:46+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796741029	2026-12-08T17:43:49+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796741032	2026-12-08T17:43:52+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796741063	2026-12-08T17:44:23+0300	validation: end-to-end YouTube requests failed
+1796741063	2026-12-08T17:44:23+0300	pool transaction failed; restoring previous configuration
+1796741075	2026-12-08T17:44:35+0300	previous PassWall configuration restored
+1796741075	2026-12-08T17:44:35+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796741079	2026-12-08T17:44:39+0300	emergency fallback probe: 🇵🇱 Польша available
+1796741084	2026-12-08T17:44:44+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796741087	2026-12-08T17:44:47+0300	emergency fallback probe: 🇱🇹 Литва available
+1796741118	2026-12-08T17:45:18+0300	validation: end-to-end YouTube requests failed
+1796741118	2026-12-08T17:45:18+0300	pool transaction failed; restoring previous configuration
+1796741131	2026-12-08T17:45:31+0300	previous PassWall configuration restored
+1796741131	2026-12-08T17:45:31+0300	emergency recovery failed; previous pool preserved
+1796741431	2026-12-08T17:50:31+0300	YouTube route check failed; confirming outage
+1796741461	2026-12-08T17:51:01+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796741487	2026-12-08T17:51:27+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796741487	2026-12-08T17:51:27+0300	emergency availability fallback: speed qualification is not guaranteed
+1796741490	2026-12-08T17:51:30+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796741493	2026-12-08T17:51:33+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796741496	2026-12-08T17:51:36+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796741527	2026-12-08T17:52:07+0300	validation: end-to-end YouTube requests failed
+1796741527	2026-12-08T17:52:07+0300	pool transaction failed; restoring previous configuration
+1796741540	2026-12-08T17:52:20+0300	previous PassWall configuration restored
+1796741540	2026-12-08T17:52:20+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796741543	2026-12-08T17:52:23+0300	emergency fallback probe: 🇵🇱 Польша available
+1796741546	2026-12-08T17:52:26+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796741550	2026-12-08T17:52:30+0300	emergency fallback probe: 🇱🇹 Литва available
+1796741580	2026-12-08T17:53:00+0300	validation: end-to-end YouTube requests failed
+1796741580	2026-12-08T17:53:00+0300	pool transaction failed; restoring previous configuration
+1796741593	2026-12-08T17:53:13+0300	previous PassWall configuration restored
+1796741593	2026-12-08T17:53:13+0300	emergency recovery failed; previous pool preserved
+1796741893	2026-12-08T17:58:13+0300	YouTube route check failed; confirming outage
+1796741923	2026-12-08T17:58:43+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796741923	2026-12-08T17:58:43+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796741923	2026-12-08T17:58:43+0300	scheduler: worker failed (rc=143); retry at 1796742823
+1796741950	2026-12-08T17:59:10+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796741950	2026-12-08T17:59:10+0300	emergency availability fallback: speed qualification is not guaranteed
+1796741953	2026-12-08T17:59:13+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796741956	2026-12-08T17:59:16+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796741960	2026-12-08T17:59:20+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796741990	2026-12-08T17:59:50+0300	validation: end-to-end YouTube requests failed
+1796741990	2026-12-08T17:59:50+0300	pool transaction failed; restoring previous configuration
+1796742003	2026-12-08T18:00:03+0300	previous PassWall configuration restored
+1796742003	2026-12-08T18:00:03+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796742006	2026-12-08T18:00:06+0300	emergency fallback probe: 🇵🇱 Польша available
+1796742009	2026-12-08T18:00:09+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796742013	2026-12-08T18:00:13+0300	emergency fallback probe: 🇱🇹 Литва available
+1796742044	2026-12-08T18:00:44+0300	validation: end-to-end YouTube requests failed
+1796742044	2026-12-08T18:00:44+0300	pool transaction failed; restoring previous configuration
+1796742056	2026-12-08T18:00:56+0300	previous PassWall configuration restored
+1796742056	2026-12-08T18:00:56+0300	emergency recovery failed; previous pool preserved
+1796742356	2026-12-08T18:05:56+0300	YouTube route check failed; confirming outage
+1796742387	2026-12-08T18:06:27+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796742412	2026-12-08T18:06:52+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796742412	2026-12-08T18:06:52+0300	emergency availability fallback: speed qualification is not guaranteed
+1796742416	2026-12-08T18:06:56+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796742419	2026-12-08T18:06:59+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796742422	2026-12-08T18:07:02+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796742453	2026-12-08T18:07:33+0300	validation: end-to-end YouTube requests failed
+1796742453	2026-12-08T18:07:33+0300	pool transaction failed; restoring previous configuration
+1796742465	2026-12-08T18:07:45+0300	previous PassWall configuration restored
+1796742465	2026-12-08T18:07:45+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796742469	2026-12-08T18:07:49+0300	emergency fallback probe: 🇵🇱 Польша available
+1796742473	2026-12-08T18:07:53+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796742476	2026-12-08T18:07:56+0300	emergency fallback probe: 🇱🇹 Литва available
+1796742507	2026-12-08T18:08:27+0300	validation: end-to-end YouTube requests failed
+1796742507	2026-12-08T18:08:27+0300	pool transaction failed; restoring previous configuration
+1796742519	2026-12-08T18:08:39+0300	previous PassWall configuration restored
+1796742519	2026-12-08T18:08:39+0300	emergency recovery failed; previous pool preserved
+1796742820	2026-12-08T18:13:40+0300	YouTube route check failed; confirming outage
+1796742850	2026-12-08T18:14:10+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796742850	2026-12-08T18:14:10+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796742850	2026-12-08T18:14:10+0300	scheduler: worker failed (rc=143); retry at 1796743750
+1796742876	2026-12-08T18:14:36+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796742876	2026-12-08T18:14:36+0300	emergency availability fallback: speed qualification is not guaranteed
+1796742880	2026-12-08T18:14:40+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796742883	2026-12-08T18:14:43+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796742886	2026-12-08T18:14:46+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796742917	2026-12-08T18:15:17+0300	validation: end-to-end YouTube requests failed
+1796742917	2026-12-08T18:15:17+0300	pool transaction failed; restoring previous configuration
+1796742929	2026-12-08T18:15:29+0300	previous PassWall configuration restored
+1796742929	2026-12-08T18:15:29+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796742933	2026-12-08T18:15:33+0300	emergency fallback probe: 🇵🇱 Польша available
+1796742938	2026-12-08T18:15:38+0300	emergency fallback probe: 🇧🇾 Беларусь unavailable
+1796742941	2026-12-08T18:15:41+0300	emergency fallback probe: 🇱🇹 Литва available
+1796742945	2026-12-08T18:15:45+0300	emergency fallback probe: 🇪🇬 Египет available
+1796742976	2026-12-08T18:16:16+0300	validation: end-to-end YouTube requests failed
+1796742976	2026-12-08T18:16:16+0300	pool transaction failed; restoring previous configuration
+1796742989	2026-12-08T18:16:29+0300	previous PassWall configuration restored
+1796742989	2026-12-08T18:16:29+0300	emergency recovery failed; previous pool preserved
+1796743289	2026-12-08T18:21:29+0300	YouTube route check failed; confirming outage
+1796743320	2026-12-08T18:22:00+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796743345	2026-12-08T18:22:25+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796743345	2026-12-08T18:22:25+0300	emergency availability fallback: speed qualification is not guaranteed
+1796743349	2026-12-08T18:22:29+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796743352	2026-12-08T18:22:32+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796743355	2026-12-08T18:22:35+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796743386	2026-12-08T18:23:06+0300	validation: end-to-end YouTube requests failed
+1796743386	2026-12-08T18:23:06+0300	pool transaction failed; restoring previous configuration
+1796743398	2026-12-08T18:23:18+0300	previous PassWall configuration restored
+1796743398	2026-12-08T18:23:18+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796743402	2026-12-08T18:23:22+0300	emergency fallback probe: 🇵🇱 Польша available
+1796743406	2026-12-08T18:23:26+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796743409	2026-12-08T18:23:29+0300	emergency fallback probe: 🇱🇹 Литва available
+1796743440	2026-12-08T18:24:00+0300	validation: end-to-end YouTube requests failed
+1796743440	2026-12-08T18:24:00+0300	pool transaction failed; restoring previous configuration
+1796743453	2026-12-08T18:24:13+0300	previous PassWall configuration restored
+1796743453	2026-12-08T18:24:13+0300	emergency recovery failed; previous pool preserved
+1796743753	2026-12-08T18:29:13+0300	YouTube route check failed; confirming outage
+1796743782	2026-12-08T18:29:42+0300	🇦🇱 Албания (YouTube без рекламы) [youtube]: ok 122.21 Mbps, speed streak 1/2, YouTube streak 1/2
+1796743782	2026-12-08T18:29:42+0300	scheduler: deferred (rc=75); retry at 1796744682
+1796743783	2026-12-08T18:29:43+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796743809	2026-12-08T18:30:09+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796743809	2026-12-08T18:30:09+0300	emergency availability fallback: speed qualification is not guaranteed
+1796743812	2026-12-08T18:30:12+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796743815	2026-12-08T18:30:15+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796743818	2026-12-08T18:30:18+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796743849	2026-12-08T18:30:49+0300	validation: end-to-end YouTube requests failed
+1796743849	2026-12-08T18:30:49+0300	pool transaction failed; restoring previous configuration
+1796743862	2026-12-08T18:31:02+0300	previous PassWall configuration restored
+1796743862	2026-12-08T18:31:02+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796743865	2026-12-08T18:31:05+0300	emergency fallback probe: 🇵🇱 Польша available
+1796743870	2026-12-08T18:31:10+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796743874	2026-12-08T18:31:14+0300	emergency fallback probe: 🇱🇹 Литва available
+1796743904	2026-12-08T18:31:44+0300	validation: end-to-end YouTube requests failed
+1796743904	2026-12-08T18:31:44+0300	pool transaction failed; restoring previous configuration
+1796743917	2026-12-08T18:31:57+0300	previous PassWall configuration restored
+1796743917	2026-12-08T18:31:57+0300	emergency recovery failed; previous pool preserved
+1796744217	2026-12-08T18:36:57+0300	YouTube route check failed; confirming outage
+1796744247	2026-12-08T18:37:27+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796744273	2026-12-08T18:37:53+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796744273	2026-12-08T18:37:53+0300	emergency availability fallback: speed qualification is not guaranteed
+1796744276	2026-12-08T18:37:56+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796744279	2026-12-08T18:37:59+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796744283	2026-12-08T18:38:03+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796744313	2026-12-08T18:38:33+0300	validation: end-to-end YouTube requests failed
+1796744313	2026-12-08T18:38:33+0300	pool transaction failed; restoring previous configuration
+1796744326	2026-12-08T18:38:46+0300	previous PassWall configuration restored
+1796744326	2026-12-08T18:38:46+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796744329	2026-12-08T18:38:49+0300	emergency fallback probe: 🇵🇱 Польша available
+1796744336	2026-12-08T18:38:56+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796744339	2026-12-08T18:38:59+0300	emergency fallback probe: 🇱🇹 Литва available
+1796744370	2026-12-08T18:39:30+0300	validation: end-to-end YouTube requests failed
+1796744370	2026-12-08T18:39:30+0300	pool transaction failed; restoring previous configuration
+1796744383	2026-12-08T18:39:43+0300	previous PassWall configuration restored
+1796744383	2026-12-08T18:39:43+0300	emergency recovery failed; previous pool preserved
+1796744683	2026-12-08T18:44:43+0300	YouTube route check failed; confirming outage
+1796744713	2026-12-08T18:45:13+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796744713	2026-12-08T18:45:13+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796744713	2026-12-08T18:45:13+0300	scheduler: worker failed (rc=143); retry at 1796745613
+1796744740	2026-12-08T18:45:40+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796744740	2026-12-08T18:45:40+0300	emergency availability fallback: speed qualification is not guaranteed
+1796744743	2026-12-08T18:45:43+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796744746	2026-12-08T18:45:46+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796744749	2026-12-08T18:45:49+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796744780	2026-12-08T18:46:20+0300	validation: end-to-end YouTube requests failed
+1796744780	2026-12-08T18:46:20+0300	pool transaction failed; restoring previous configuration
+1796744793	2026-12-08T18:46:33+0300	previous PassWall configuration restored
+1796744793	2026-12-08T18:46:33+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796744796	2026-12-08T18:46:36+0300	emergency fallback probe: 🇵🇱 Польша available
+1796744800	2026-12-08T18:46:40+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796744803	2026-12-08T18:46:43+0300	emergency fallback probe: 🇱🇹 Литва available
+1796744834	2026-12-08T18:47:14+0300	validation: end-to-end YouTube requests failed
+1796744834	2026-12-08T18:47:14+0300	pool transaction failed; restoring previous configuration
+1796744846	2026-12-08T18:47:26+0300	previous PassWall configuration restored
+1796744846	2026-12-08T18:47:26+0300	emergency recovery failed; previous pool preserved
+1796745147	2026-12-08T18:52:27+0300	YouTube route check failed; confirming outage
+1796745177	2026-12-08T18:52:57+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796745202	2026-12-08T18:53:22+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796745202	2026-12-08T18:53:22+0300	emergency availability fallback: speed qualification is not guaranteed
+1796745206	2026-12-08T18:53:26+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796745209	2026-12-08T18:53:29+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796745212	2026-12-08T18:53:32+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796745242	2026-12-08T18:54:02+0300	validation: end-to-end YouTube requests failed
+1796745242	2026-12-08T18:54:02+0300	pool transaction failed; restoring previous configuration
+1796745255	2026-12-08T18:54:15+0300	previous PassWall configuration restored
+1796745255	2026-12-08T18:54:15+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796745258	2026-12-08T18:54:18+0300	emergency fallback probe: 🇵🇱 Польша available
+1796745262	2026-12-08T18:54:22+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796745265	2026-12-08T18:54:25+0300	emergency fallback probe: 🇱🇹 Литва available
+1796745296	2026-12-08T18:54:56+0300	validation: end-to-end YouTube requests failed
+1796745296	2026-12-08T18:54:56+0300	pool transaction failed; restoring previous configuration
+1796745308	2026-12-08T18:55:08+0300	previous PassWall configuration restored
+1796745308	2026-12-08T18:55:08+0300	emergency recovery failed; previous pool preserved
+1796745609	2026-12-08T19:00:09+0300	YouTube route check failed; confirming outage
+1796745639	2026-12-08T19:00:39+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796745639	2026-12-08T19:00:39+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796745639	2026-12-08T19:00:39+0300	scheduler: worker failed (rc=143); retry at 1796746539
+1796745665	2026-12-08T19:01:05+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796745665	2026-12-08T19:01:05+0300	emergency availability fallback: speed qualification is not guaranteed
+1796745669	2026-12-08T19:01:09+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796745672	2026-12-08T19:01:12+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796745675	2026-12-08T19:01:15+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796745706	2026-12-08T19:01:46+0300	validation: end-to-end YouTube requests failed
+1796745706	2026-12-08T19:01:46+0300	pool transaction failed; restoring previous configuration
+1796745718	2026-12-08T19:01:58+0300	previous PassWall configuration restored
+1796745718	2026-12-08T19:01:58+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796745722	2026-12-08T19:02:02+0300	emergency fallback probe: 🇵🇱 Польша available
+1796745726	2026-12-08T19:02:06+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796745729	2026-12-08T19:02:09+0300	emergency fallback probe: 🇱🇹 Литва available
+1796745760	2026-12-08T19:02:40+0300	validation: end-to-end YouTube requests failed
+1796745760	2026-12-08T19:02:40+0300	pool transaction failed; restoring previous configuration
+1796745772	2026-12-08T19:02:52+0300	previous PassWall configuration restored
+1796745772	2026-12-08T19:02:52+0300	emergency recovery failed; previous pool preserved
+1796746072	2026-12-08T19:07:52+0300	YouTube route check failed; confirming outage
+1796746103	2026-12-08T19:08:23+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796746128	2026-12-08T19:08:48+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796746128	2026-12-08T19:08:48+0300	emergency availability fallback: speed qualification is not guaranteed
+1796746132	2026-12-08T19:08:52+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796746135	2026-12-08T19:08:55+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796746138	2026-12-08T19:08:58+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796746169	2026-12-08T19:09:29+0300	validation: end-to-end YouTube requests failed
+1796746169	2026-12-08T19:09:29+0300	pool transaction failed; restoring previous configuration
+1796746181	2026-12-08T19:09:41+0300	previous PassWall configuration restored
+1796746181	2026-12-08T19:09:41+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796746185	2026-12-08T19:09:45+0300	emergency fallback probe: 🇵🇱 Польша available
+1796746189	2026-12-08T19:09:49+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796746193	2026-12-08T19:09:53+0300	emergency fallback probe: 🇱🇹 Литва available
+1796746223	2026-12-08T19:10:23+0300	validation: end-to-end YouTube requests failed
+1796746223	2026-12-08T19:10:23+0300	pool transaction failed; restoring previous configuration
+1796746236	2026-12-08T19:10:36+0300	previous PassWall configuration restored
+1796746236	2026-12-08T19:10:36+0300	emergency recovery failed; previous pool preserved
+1796746536	2026-12-08T19:15:36+0300	YouTube route check failed; confirming outage
+1796746566	2026-12-08T19:16:06+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796746566	2026-12-08T19:16:06+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796746566	2026-12-08T19:16:06+0300	scheduler: worker failed (rc=143); retry at 1796747466
+1796746593	2026-12-08T19:16:33+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796746593	2026-12-08T19:16:33+0300	emergency availability fallback: speed qualification is not guaranteed
+1796746596	2026-12-08T19:16:36+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796746600	2026-12-08T19:16:40+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796746603	2026-12-08T19:16:43+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796746634	2026-12-08T19:17:14+0300	validation: end-to-end YouTube requests failed
+1796746634	2026-12-08T19:17:14+0300	pool transaction failed; restoring previous configuration
+1796746646	2026-12-08T19:17:26+0300	previous PassWall configuration restored
+1796746646	2026-12-08T19:17:26+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796746650	2026-12-08T19:17:30+0300	emergency fallback probe: 🇵🇱 Польша available
+1796746657	2026-12-08T19:17:37+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796746661	2026-12-08T19:17:41+0300	emergency fallback probe: 🇱🇹 Литва available
+1796746691	2026-12-08T19:18:11+0300	validation: end-to-end YouTube requests failed
+1796746691	2026-12-08T19:18:11+0300	pool transaction failed; restoring previous configuration
+1796746704	2026-12-08T19:18:24+0300	previous PassWall configuration restored
+1796746704	2026-12-08T19:18:24+0300	emergency recovery failed; previous pool preserved
+1796747004	2026-12-08T19:23:24+0300	YouTube route check failed; confirming outage
+1796747034	2026-12-08T19:23:54+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796747060	2026-12-08T19:24:20+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796747060	2026-12-08T19:24:20+0300	emergency availability fallback: speed qualification is not guaranteed
+1796747063	2026-12-08T19:24:23+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796747066	2026-12-08T19:24:26+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796747070	2026-12-08T19:24:30+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796747100	2026-12-08T19:25:00+0300	validation: end-to-end YouTube requests failed
+1796747100	2026-12-08T19:25:00+0300	pool transaction failed; restoring previous configuration
+1796747113	2026-12-08T19:25:13+0300	previous PassWall configuration restored
+1796747113	2026-12-08T19:25:13+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796747117	2026-12-08T19:25:17+0300	emergency fallback probe: 🇵🇱 Польша available
+1796747121	2026-12-08T19:25:21+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796747124	2026-12-08T19:25:24+0300	emergency fallback probe: 🇱🇹 Литва available
+1796747155	2026-12-08T19:25:55+0300	validation: end-to-end YouTube requests failed
+1796747155	2026-12-08T19:25:55+0300	pool transaction failed; restoring previous configuration
+1796747168	2026-12-08T19:26:08+0300	previous PassWall configuration restored
+1796747168	2026-12-08T19:26:08+0300	emergency recovery failed; previous pool preserved
+1796747468	2026-12-08T19:31:08+0300	YouTube route check failed; confirming outage
+1796747498	2026-12-08T19:31:38+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796747498	2026-12-08T19:31:38+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796747498	2026-12-08T19:31:38+0300	scheduler: worker failed (rc=143); retry at 1796748398
+1796747525	2026-12-08T19:32:05+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796747525	2026-12-08T19:32:05+0300	emergency availability fallback: speed qualification is not guaranteed
+1796747528	2026-12-08T19:32:08+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796747531	2026-12-08T19:32:11+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796747534	2026-12-08T19:32:14+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796747565	2026-12-08T19:32:45+0300	validation: end-to-end YouTube requests failed
+1796747565	2026-12-08T19:32:45+0300	pool transaction failed; restoring previous configuration
+1796747578	2026-12-08T19:32:58+0300	previous PassWall configuration restored
+1796747578	2026-12-08T19:32:58+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796747582	2026-12-08T19:33:02+0300	emergency fallback probe: 🇵🇱 Польша available
+1796747588	2026-12-08T19:33:08+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796747592	2026-12-08T19:33:12+0300	emergency fallback probe: 🇱🇹 Литва available
+1796747622	2026-12-08T19:33:42+0300	validation: end-to-end YouTube requests failed
+1796747622	2026-12-08T19:33:42+0300	pool transaction failed; restoring previous configuration
+1796747635	2026-12-08T19:33:55+0300	previous PassWall configuration restored
+1796747635	2026-12-08T19:33:55+0300	emergency recovery failed; previous pool preserved
+1796747935	2026-12-08T19:38:55+0300	YouTube route check failed; confirming outage
+1796747965	2026-12-08T19:39:25+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796747991	2026-12-08T19:39:51+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796747991	2026-12-08T19:39:51+0300	emergency availability fallback: speed qualification is not guaranteed
+1796747994	2026-12-08T19:39:54+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796747997	2026-12-08T19:39:57+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796748000	2026-12-08T19:40:00+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796748031	2026-12-08T19:40:31+0300	validation: end-to-end YouTube requests failed
+1796748031	2026-12-08T19:40:31+0300	pool transaction failed; restoring previous configuration
+1796748044	2026-12-08T19:40:44+0300	previous PassWall configuration restored
+1796748044	2026-12-08T19:40:44+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796748048	2026-12-08T19:40:48+0300	emergency fallback probe: 🇵🇱 Польша available
+1796748054	2026-12-08T19:40:54+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796748057	2026-12-08T19:40:57+0300	emergency fallback probe: 🇱🇹 Литва available
+1796748087	2026-12-08T19:41:27+0300	validation: end-to-end YouTube requests failed
+1796748087	2026-12-08T19:41:27+0300	pool transaction failed; restoring previous configuration
+1796748100	2026-12-08T19:41:40+0300	previous PassWall configuration restored
+1796748100	2026-12-08T19:41:40+0300	emergency recovery failed; previous pool preserved
+1796748400	2026-12-08T19:46:40+0300	YouTube route check failed; confirming outage
+1796748425	2026-12-08T19:47:05+0300	VLESS counter unknown/reset; using conservative Wi-Fi guard
+1796748425	2026-12-08T19:47:05+0300	VLESS counter unknown/reset; using conservative Wi-Fi guard
+1796748430	2026-12-08T19:47:10+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796748430	2026-12-08T19:47:10+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796748431	2026-12-08T19:47:11+0300	scheduler: worker failed (rc=143); retry at 1796749331
+1796748458	2026-12-08T19:47:38+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796748458	2026-12-08T19:47:38+0300	emergency availability fallback: speed qualification is not guaranteed
+1796748461	2026-12-08T19:47:41+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796748464	2026-12-08T19:47:44+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796748468	2026-12-08T19:47:48+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796748498	2026-12-08T19:48:18+0300	validation: end-to-end YouTube requests failed
+1796748498	2026-12-08T19:48:18+0300	pool transaction failed; restoring previous configuration
+1796748511	2026-12-08T19:48:31+0300	previous PassWall configuration restored
+1796748511	2026-12-08T19:48:31+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796748516	2026-12-08T19:48:36+0300	emergency fallback probe: 🇵🇱 Польша available
+1796748519	2026-12-08T19:48:39+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796748522	2026-12-08T19:48:42+0300	emergency fallback probe: 🇱🇹 Литва available
+1796748552	2026-12-08T19:49:12+0300	validation: end-to-end YouTube requests failed
+1796748552	2026-12-08T19:49:12+0300	pool transaction failed; restoring previous configuration
+1796748564	2026-12-08T19:49:24+0300	previous PassWall configuration restored
+1796748564	2026-12-08T19:49:24+0300	emergency recovery failed; previous pool preserved
+1796748865	2026-12-08T19:54:25+0300	YouTube route check failed; confirming outage
+1796748895	2026-12-08T19:54:55+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796748920	2026-12-08T19:55:20+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796748920	2026-12-08T19:55:20+0300	emergency availability fallback: speed qualification is not guaranteed
+1796748924	2026-12-08T19:55:24+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796748927	2026-12-08T19:55:27+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796748930	2026-12-08T19:55:30+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796748961	2026-12-08T19:56:01+0300	validation: end-to-end YouTube requests failed
+1796748961	2026-12-08T19:56:01+0300	pool transaction failed; restoring previous configuration
+1796748973	2026-12-08T19:56:13+0300	previous PassWall configuration restored
+1796748973	2026-12-08T19:56:13+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796748977	2026-12-08T19:56:17+0300	emergency fallback probe: 🇵🇱 Польша available
+1796748981	2026-12-08T19:56:21+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796748984	2026-12-08T19:56:24+0300	emergency fallback probe: 🇱🇹 Литва available
+1796749015	2026-12-08T19:56:55+0300	validation: end-to-end YouTube requests failed
+1796749015	2026-12-08T19:56:55+0300	pool transaction failed; restoring previous configuration
+1796749027	2026-12-08T19:57:07+0300	previous PassWall configuration restored
+1796749027	2026-12-08T19:57:07+0300	emergency recovery failed; previous pool preserved
+1796749328	2026-12-08T20:02:08+0300	YouTube route check failed; confirming outage
+1796749358	2026-12-08T20:02:38+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796749358	2026-12-08T20:02:38+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796749358	2026-12-08T20:02:38+0300	scheduler: worker failed (rc=143); retry at 1796750258
+1796749384	2026-12-08T20:03:04+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796749384	2026-12-08T20:03:04+0300	emergency availability fallback: speed qualification is not guaranteed
+1796749388	2026-12-08T20:03:08+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796749391	2026-12-08T20:03:11+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796749394	2026-12-08T20:03:14+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796749425	2026-12-08T20:03:45+0300	validation: end-to-end YouTube requests failed
+1796749425	2026-12-08T20:03:45+0300	pool transaction failed; restoring previous configuration
+1796749438	2026-12-08T20:03:58+0300	previous PassWall configuration restored
+1796749438	2026-12-08T20:03:58+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796749442	2026-12-08T20:04:02+0300	emergency fallback probe: 🇵🇱 Польша available
+1796749447	2026-12-08T20:04:07+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796749450	2026-12-08T20:04:10+0300	emergency fallback probe: 🇱🇹 Литва available
+1796749481	2026-12-08T20:04:41+0300	validation: end-to-end YouTube requests failed
+1796749481	2026-12-08T20:04:41+0300	pool transaction failed; restoring previous configuration
+1796749493	2026-12-08T20:04:53+0300	previous PassWall configuration restored
+1796749493	2026-12-08T20:04:53+0300	emergency recovery failed; previous pool preserved
+1796749794	2026-12-08T20:09:54+0300	YouTube route check failed; confirming outage
+1796749824	2026-12-08T20:10:24+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796749849	2026-12-08T20:10:49+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796749849	2026-12-08T20:10:49+0300	emergency availability fallback: speed qualification is not guaranteed
+1796749853	2026-12-08T20:10:53+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796749856	2026-12-08T20:10:56+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796749859	2026-12-08T20:10:59+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796749890	2026-12-08T20:11:30+0300	validation: end-to-end YouTube requests failed
+1796749890	2026-12-08T20:11:30+0300	pool transaction failed; restoring previous configuration
+1796749903	2026-12-08T20:11:43+0300	previous PassWall configuration restored
+1796749903	2026-12-08T20:11:43+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796749906	2026-12-08T20:11:46+0300	emergency fallback probe: 🇵🇱 Польша available
+1796749910	2026-12-08T20:11:50+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796749914	2026-12-08T20:11:54+0300	emergency fallback probe: 🇱🇹 Литва available
+1796749944	2026-12-08T20:12:24+0300	validation: end-to-end YouTube requests failed
+1796749944	2026-12-08T20:12:24+0300	pool transaction failed; restoring previous configuration
+1796749957	2026-12-08T20:12:37+0300	previous PassWall configuration restored
+1796749957	2026-12-08T20:12:37+0300	emergency recovery failed; previous pool preserved
+1796750257	2026-12-08T20:17:37+0300	YouTube route check failed; confirming outage
+1796750284	2026-12-08T20:18:04+0300	VLESS counter unknown/reset; using conservative Wi-Fi guard
+1796750287	2026-12-08T20:18:07+0300	YouTube route outage confirmed; starting emergency reachability scan
+1796750287	2026-12-08T20:18:07+0300	confirmed outage: interrupting speed benchmark for emergency recovery
+1796750287	2026-12-08T20:18:07+0300	scheduler: worker failed (rc=143); retry at 1796751187
+1796750314	2026-12-08T20:18:34+0300	emergency speed search found no verified fast candidate; trying availability fallback
+1796750314	2026-12-08T20:18:34+0300	emergency availability fallback: speed qualification is not guaranteed
+1796750318	2026-12-08T20:18:38+0300	emergency probe: 🇦🇱 Албания (YouTube без рекламы) available
+1796750321	2026-12-08T20:18:41+0300	emergency probe: 🇸🇪 Швеция (YouTube без рекламы) available
+1796750324	2026-12-08T20:18:44+0300	emergency probe: 🇱🇹 Литва (YouTube без рекламы) available
+1796750355	2026-12-08T20:19:15+0300	validation: configured balancer missing
+1796750356	2026-12-08T20:19:16+0300	pool transaction failed; restoring previous configuration
+1796750368	2026-12-08T20:19:28+0300	previous PassWall configuration restored
+1796750368	2026-12-08T20:19:28+0300	primary emergency pool unavailable or failed route validation; trying allowed fallback nodes
+1796750372	2026-12-08T20:19:32+0300	emergency fallback probe: 🇵🇱 Польша available
+1796750376	2026-12-08T20:19:36+0300	emergency fallback probe: 🇧🇾 Беларусь available
+1796750379	2026-12-08T20:19:39+0300	emergency fallback probe: 🇱🇹 Литва available
+1796750409	2026-12-08T20:20:09+0300	validation: configured balancer missing
+1796750410	2026-12-08T20:20:10+0300	pool transaction failed; restoring previous configuration
+1796750422	2026-12-08T20:20:22+0300	previous PassWall configuration restored
+1796750422	2026-12-08T20:20:22+0300	emergency recovery failed; previous pool preserved

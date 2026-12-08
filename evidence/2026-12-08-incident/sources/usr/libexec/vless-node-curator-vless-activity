@@ -1,0 +1,157 @@
+#!/bin/sh
+# VLESS Node Curator v2.6.1 — read-only PassWall2 nftables activity guard.
+# Heuristic for an installation used exclusively for TV YouTube over VLESS.
+# It does not measure exact throughput and does not create/modify nftables rules.
+set -u
+umask 077
+PATH=${VNC_PATH:-/usr/sbin:/usr/bin:/sbin:/bin}
+CACHE=${VNC_TRAFFIC_CACHE:-/tmp/vless-node-curator-vless-activity}
+LOCK=${VNC_TRAFFIC_LOCK:-/var/run/vless-node-curator-vless-activity.flock}
+CFG=vless-node-curator
+SLEEP_PID=''
+
+cfg() { local x; x=$(uci -q get "$CFG.main.$1" 2>/dev/null); printf '%s\n' "${x:-$2}"; }
+num() { local x=$1 lo=$2 hi=$3 fallback=$4; case "$x" in ''|*[!0-9]*) x=$fallback;; esac; [ "$x" -ge "$lo" ] && [ "$x" -le "$hi" ] || x=$fallback; printf '%s\n' "$x"; }
+interval() { num "$(cfg traffic_sample_seconds 5)" 2 30 5; }
+threshold() { num "$(cfg traffic_activity_kbps 1)" 1 1000 1; }
+hold() { num "$(cfg traffic_release_hold 30)" 10 180 30; }
+clock() { case "${VNC_TEST_CLOCK:-}" in ''|*[!0-9]*) cut -d. -f1 /proc/uptime;; *) printf '%s\n' "$VNC_TEST_CLOCK";; esac; }
+
+# Output: integer bytes|hash of selected rule handles. If no reliable selector
+# exists, return nonzero (UNKNOWN, never IDLE). At least a TCP transparent socket
+# counter must exist. UDP counters are additive where present; their precise
+# coverage MUST be validated on the target device with YouTube playback/QUIC.
+snapshot() {
+  command -v nft >/dev/null 2>&1 || return 2
+  local dir table tcp udp chain data raw sig total
+  dir=$(mktemp -d /tmp/vnc-nft.XXXXXX) || return 2
+  table='inet passwall2'
+  if nft -a list chain $table PSW2_DIVERT >"$dir/tcp" 2>/dev/null; then
+    chain=PSW2_DIVERT
+  elif nft -a list chain $table mangle_prerouting >"$dir/tcp" 2>/dev/null; then
+    chain=mangle_prerouting
+  else
+    rm -rf "$dir"; return 2
+  fi
+  # Syntax matches existing PassWall2 rules, not new/custom counters. The
+  # socket transparency rule is an activity indicator, NOT total VLESS bytes.
+  LC_ALL=C awk -v c="$chain" '
+    /socket transparent 1/ && /counter packets/ && /bytes [0-9]+/ && /# handle [0-9]+/ {
+      for(i=1;i<=NF;i++){
+        if($i=="bytes" && $(i+1)~/^[0-9]+$/) n=$(i+1);
+        if($i=="handle" && $(i+1)~/^[0-9]+$/) h=$(i+1);
+      }
+      if(n!="" && h!="") print c ":" h " " n;
+    }
+  ' "$dir/tcp" >"$dir/selected"
+  # Reject ambiguous/missing TCP source (false-idle risk).
+  [ "$(wc -l < "$dir/selected")" -eq 1 ] || { rm -rf "$dir"; return 2; }
+  if nft -a list chain $table PSW2_MANGLE >"$dir/udp" 2>/dev/null; then
+    # Prefer the final UDP TPROXY rule, not a mere new-flow / SYN marker.
+    LC_ALL=C awk '
+      /counter packets/ && /bytes [0-9]+/ && /# handle [0-9]+/ && /tproxy/ && (/ip protocol udp/ || /meta l4proto udp/) {
+        n=""; h="";
+        for(i=1;i<=NF;i++){
+          if($i=="bytes" && $(i+1)~/^[0-9]+$/) n=$(i+1);
+          if($i=="handle" && $(i+1)~/^[0-9]+$/) h=$(i+1);
+        }
+        if(n!="" && h!="") print "udp:" h " " n;
+      }
+    ' "$dir/udp" >>"$dir/selected"
+  fi
+  # Avoid adding command output with shell arithmetic (32-bit OpenWrt).
+  total=$(LC_ALL=C awk '{if($2!~/^[0-9]+$/ || $2+0>9007199254740991)bad=1; sum+=$2} END{if(bad||NR<1||sum>9007199254740991)exit 2; printf "%.0f",sum}' "$dir/selected") || { rm -rf "$dir"; return 2; }
+  sig=$(LC_ALL=C awk '{print $1}' "$dir/selected" | LC_ALL=C sort | sha256sum | cut -d ' ' -f1)
+  rm -rf "$dir"
+  [ -n "$sig" ] || return 2
+  printf '%s|%s\n' "$total" "$sig"
+}
+
+# Cache: monotonic_time | total_bytes | selector_hash | kbps | state | last_busy | quiet_since
+# State: unknown | warmup | active | hold | idle
+valid_cache() {
+  local now ttl
+  now=$(clock); ttl=$(( $(interval)*3+5 ))
+  [ -f "$CACHE" ] || return 1
+  LC_ALL=C awk -F '\t' -v now="$now" -v ttl="$ttl" '
+    NR==1 {
+      if(NF!=7 || $1!~/^[0-9]+$/ || $2!~/^[0-9]+$/ || $3!~/^[0-9a-f]{64}$/ ||
+         $4!~/^[0-9]+$/ || $6!~/^[0-9]+$/ || $7!~/^[0-9]+$/ ||
+         ($5!="unknown" && $5!="warmup" && $5!="active" && $5!="hold" && $5!="idle") ||
+         $1>now || now-$1>ttl) bad=1
+      line=$0
+    }
+    END{if(NR!=1||bad)exit 1;print line}
+  ' "$CACHE"
+}
+write_cache() {
+  local tmp="$CACHE.$$.tmp"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" >"$tmp" && mv -f "$tmp" "$CACHE"
+}
+run_sample() {
+  local now sample cur sig prev ts old prevsig last idle dt delta rate state
+  now=$(clock)
+  sample=$(snapshot) || { write_cache "$now" 0 "0000000000000000000000000000000000000000000000000000000000000000" 0 unknown "$now" "$now"; return 2; }
+  cur=${sample%%|*}; sig=${sample#*|}
+  prev=$(valid_cache) || prev=''
+  if [ -z "$prev" ]; then
+    write_cache "$now" "$cur" "$sig" 0 warmup "$now" "$now"; return 2
+  fi
+  IFS="$(printf '\t')" read -r ts old prevsig rate state last idle <<EOF
+$prev
+EOF
+  case "$cur:$old:$now:$ts" in *[!0-9:]* ) write_cache "$now" "$cur" "$sig" 0 warmup "$now" "$now"; return 2;; esac
+  dt=$((now-ts))
+  if [ "$sig" != "$prevsig" ] || [ "$dt" -le 0 ] || [ "$cur" -lt "$old" ]; then
+    write_cache "$now" "$cur" "$sig" 0 warmup "$now" "$now"; return 2
+  fi
+  rate=$(LC_ALL=C awk -v a="$old" -v b="$cur" -v t="$dt" 'BEGIN {
+    if (a!~/^[0-9]+$/ || b!~/^[0-9]+$/ || t<=0 || b+0<a+0) exit 2
+    printf "%.0f\n",(b-a)*8/t/1000
+  }') || { write_cache "$now" "$cur" "$sig" 0 unknown "$now" "$now"; return 2; }
+  if [ "$rate" -ge "$(threshold)" ]; then
+    last=$now; idle=0; state=active
+  else
+    [ "$idle" -ne 0 ] || idle=$now
+    if [ $((now-idle)) -ge "$(hold)" ]; then state=idle
+    else state=hold; fi
+  fi
+  write_cache "$now" "$cur" "$sig" "$rate" "$state" "$last" "$idle"
+}
+sample() ( flock -n 8 || exit 2; run_sample ) 8>"$LOCK"
+active() {
+  local record status
+  # Fresh is used just before an actual PassWall2 restart. If the probe cannot
+  # acquire the sampler lock or fails, never trust an earlier cached IDLE.
+  if [ "${1:-}" = fresh ]; then sample >/dev/null 2>&1 || return 2; fi
+  record=$(valid_cache) || return 2
+  status=$(printf '%s\n' "$record" | cut -f5)
+  case "$status" in idle) return 1;; active|hold) return 0;; *) return 2;; esac
+}
+status() {
+  local record
+  record=$(valid_cache) || { echo 'VLESS: телеметрия недоступна'; return 2; }
+  printf '%s\n' "$record" | LC_ALL=C awk -F '\t' '{print "VLESS: " $5 ", индикатор=" $4 " кбит/с, последний замер=" $1 " (uptime)"}'
+}
+stop_sleep() { [ -z "$SLEEP_PID" ] || { kill "$SLEEP_PID" 2>/dev/null || :; wait "$SLEEP_PID" 2>/dev/null || :; }; }
+daemon() {
+  local before diff rest
+  trap 'stop_sleep; exit 0' HUP INT TERM
+  while :; do
+    before=$(clock)
+    sample >/dev/null 2>&1 || :
+    diff=$(( $(clock)-before )); rest=$(( $(interval)-diff ))
+    [ "$rest" -gt 0 ] || rest=1
+    sleep "$rest" & SLEEP_PID=$!
+    wait "$SLEEP_PID" || :
+    SLEEP_PID=''
+  done
+}
+case "${1:-}" in
+  sample) sample;;
+  active) active "${2:-}";;
+  status) status;;
+  snapshot) snapshot;;
+  daemon) daemon;;
+  *) echo 'usage: vless-node-curator-vless-activity {sample|active [fresh]|status|snapshot|daemon}' >&2; exit 64;;
+esac

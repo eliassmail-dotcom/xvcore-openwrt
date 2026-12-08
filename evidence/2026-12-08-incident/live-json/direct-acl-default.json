@@ -1,0 +1,218 @@
+{
+  "outbounds": [
+    {
+      "flow": "xtls-rprx-vision",
+      "type": "vless",
+      "packet_encoding": "xudp",
+      "tcp_concurrent": true,
+      "server_port": 443,
+      "routing_mark": 255,
+      "connect_timeout": "2s",
+      "tls": {
+        "enabled": true,
+        "reality": {
+          "enabled": true,
+          "public_key": "REDACTED-REALITY-PUBKEY-01",
+          "short_id": "REDACTED-REALITY-SHORTID-01",
+          "key_share": "hybrid"
+        },
+        "server_name": "sni-11.sanitized.invalid",
+        "insecure": true,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "finalmask_fragment": {
+          "packets": "tlshello",
+          "length": "10-20",
+          "delay": "0"
+        },
+        "disable_sni": false
+      },
+      "uuid": "00000000-0000-0000-0000-000000000001",
+      "server": "node-11.sanitized.invalid",
+      "domain_resolver": {
+        "server": "local"
+      },
+      "tag": "default:🇸🇪 Швеция (YouTube без рекламы)"
+    },
+    {
+      "type": "direct",
+      "routing_mark": 255,
+      "tag": "direct"
+    }
+  ],
+  "log": {
+    "timestamp": true,
+    "level": "error",
+    "disabled": true,
+    "output": "/dev/null"
+  },
+  "dns": {
+    "disable_cache": false,
+    "rules": [
+      {
+        "server": "hosts",
+        "domain": [
+          "cloudflare-dns.com",
+          "dns.google.com"
+        ],
+        "query_type": [
+          "A",
+          "AAAA"
+        ]
+      },
+      {
+        "disable_cache": false,
+        "action": "route",
+        "domain": [
+          "node-14.sanitized.invalid",
+          "node-24.sanitized.invalid",
+          "node-25.sanitized.invalid",
+          "node-06.sanitized.invalid",
+          "node-31.sanitized.invalid",
+          "node-28.sanitized.invalid",
+          "node-19.sanitized.invalid",
+          "node-07.sanitized.invalid",
+          "node-09.sanitized.invalid",
+          "node-18.sanitized.invalid",
+          "node-01.sanitized.invalid",
+          "node-08.sanitized.invalid",
+          "node-26.sanitized.invalid",
+          "node-22.sanitized.invalid",
+          "node-17.sanitized.invalid",
+          "node-12.sanitized.invalid",
+          "node-03.sanitized.invalid",
+          "node-04.sanitized.invalid",
+          "node-02.sanitized.invalid",
+          "node-05.sanitized.invalid",
+          "node-10.sanitized.invalid",
+          "node-11.sanitized.invalid",
+          "node-33.sanitized.invalid",
+          "node-23.sanitized.invalid",
+          "node-32.sanitized.invalid",
+          "node-30.sanitized.invalid",
+          "node-20.sanitized.invalid",
+          "node-29.sanitized.invalid",
+          "node-27.sanitized.invalid"
+        ],
+        "server": "direct"
+      },
+      {
+        "rcode": "NOERROR",
+        "action": "predefined",
+        "query_type": [
+          "AAAA"
+        ]
+      },
+      {
+        "disable_cache": true,
+        "rewrite_ttl": 30,
+        "server": "remote"
+      }
+    ],
+    "independent_cache": false,
+    "strategy": "prefer_ipv6",
+    "servers": [
+      {
+        "tag": "local",
+        "type": "local"
+      },
+      {
+        "type": "udp",
+        "detour": "direct",
+        "server": "192.168.0.1",
+        "server_port": 53,
+        "tag": "direct"
+      },
+      {
+        "type": "hosts",
+        "predefined": {
+          "dns.google.com": "8.8.8.8",
+          "cloudflare-dns.com": "1.1.1.1"
+        },
+        "tag": "hosts"
+      },
+      {
+        "domain_resolver": "direct",
+        "server_port": 53,
+        "server": "8.8.8.8",
+        "type": "tcp",
+        "detour": "default:🇸🇪 Швеция (YouTube без рекламы)",
+        "tag": "remote"
+      }
+    ],
+    "reverse_mapping": true,
+    "disable_expire": false,
+    "final": "remote"
+  },
+  "lx": {
+    "sniff_guard": {
+      "nodes": {
+        "sni_mismatch": true,
+        "outbound_type": [
+          "vless"
+        ]
+      },
+      "override": false,
+      "tls": {
+        "method": "record_fragment"
+      }
+    }
+  },
+  "route": {
+    "rules": [
+      {
+        "action": "hijack-dns",
+        "inbound": "dns-in"
+      },
+      {
+        "action": "sniff",
+        "inbound": "dns-in"
+      },
+      {
+        "action": "sniff",
+        "inbound": "socks-in"
+      },
+      {
+        "action": "sniff",
+        "inbound": "redirect_tcp"
+      },
+      {
+        "action": "sniff",
+        "inbound": "tproxy_udp"
+      }
+    ],
+    "default_domain_resolver": {
+      "server": "local"
+    },
+    "final": "default:🇸🇪 Швеция (YouTube без рекламы)"
+  },
+  "inbounds": [
+    {
+      "listen": "127.0.0.1",
+      "type": "socks",
+      "listen_port": 1070,
+      "tag": "socks-in"
+    },
+    {
+      "listen": "::",
+      "type": "redirect",
+      "listen_port": 2001,
+      "tag": "redirect_tcp"
+    },
+    {
+      "type": "tproxy",
+      "network": "udp",
+      "listen": "::",
+      "listen_port": 2001,
+      "tag": "tproxy_udp"
+    },
+    {
+      "listen": "127.0.0.1",
+      "type": "direct",
+      "listen_port": 2002,
+      "tag": "dns-in"
+    }
+  ]
+}
