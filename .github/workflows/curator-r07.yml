@@ -8,6 +8,7 @@ on:
       - "curator-r07/**"
       - "scripts/patch-curator-r07.py"
       - "tests/curator-r07.py"
+      - "tests/r07-host/**"
       - ".github/workflows/curator-r07.yml"
 permissions:
   contents: read

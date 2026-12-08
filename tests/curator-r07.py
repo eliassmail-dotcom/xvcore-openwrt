@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the actual patched, sanitized worker; mock only OS/tx-library boundaries."""
+"""Exercise the actual patched, sanitized worker; exercise the real transaction module through host OS adapters."""
 import json, os, pathlib, shutil, subprocess, sys, tempfile, hashlib
 P=pathlib.Path
 root=P(sys.argv[1]).resolve()
@@ -15,6 +15,8 @@ def run(*args, expected=0, **kw):
 for path in (worker,guard,root/"etc/init.d/vless-node-curator"):
     run("busybox","ash","-n",path)
 run("luac5.1","-p",topology)
+run("luac5.1","-p",root/"usr/lib/lua/vless_curator_tx.lua")
+run("luac5.1","-p",root/"usr/libexec/vless-node-curator-tx")
 pool="youtube_leastload"
 shunt=live/"shunt-acl-default.json"
 direct=live/"direct-acl-default.json"
@@ -42,7 +44,13 @@ print("PASS: actual A/B live JSON fixtures, dangling group, mismatched and malfo
 with tempfile.TemporaryDirectory(prefix="r07-test-") as tmp:
     t=P(tmp)
     (t/"state").mkdir(); (t/"run").mkdir(); (t/"lua/luci").mkdir(parents=True)
-    (t/"lua/luci/jsonc.lua").write_text('return {parse=require("cjson").decode}\n')
+    (t/"lua/nixio").mkdir()
+    (t/"bin").mkdir()
+    adapters=P(__file__).resolve().parent/"r07-host"
+    shutil.copyfile(adapters/"nixio.lua",t/"lua/nixio.lua")
+    shutil.copyfile(adapters/"fs.lua",t/"lua/nixio/fs.lua")
+    shutil.copyfile(root/"usr/lib/lua/vless_curator_tx.lua",t/"lua/vless_curator_tx.lua")
+    (t/"lua/luci/jsonc.lua").write_text('return {parse=require("cjson").decode,stringify=require("cjson").encode}\n')
     (t/"lua/uci.lua").write_text(r'''
 local M={}
 function M.cursor()
@@ -81,27 +89,18 @@ esac
 n=$(cut -d: -f1 "$T/identity"); n=$((n+1))
 echo "$n:$n" >"$T/identity"
 ''')
-    exe("tx",r'''#!/usr/bin/env python3
-# The supplied CLI delegates to an omitted module. This is intentionally a mock.
-import hashlib,json,os,pathlib,sys
-t=pathlib.Path(os.environ["T"]); journal=t/"state/tx-pending"; live=t/"config"
-def sha(s): return hashlib.sha256(s.encode()).hexdigest()
-op=sys.argv[1]
-with (t/"transactions").open("a") as f: f.write(op+"\n")
-if op=="prepare":
- b=pathlib.Path(sys.argv[2]).read_text();a=pathlib.Path(sys.argv[3]).read_text()
- journal.write_text(json.dumps(dict(before=b,after=a,before_hash=sha(b),after_hash=sha(a),version=1)))
-elif op in ("apply","recover"):
- j=json.loads(journal.read_text());cur=sha(live.read_text())
- assert cur in (j["before_hash"],j["after_hash"])
- live.write_text(j["after" if op=="apply" else "before"])
-elif op=="clear":
- journal.unlink()
-elif op!="cleanup":
- sys.exit(1)
+    exe("bin/uci",r'''#!/bin/sh
+[ "$*" = "-q changes passwall2" ] || exit 1
+[ ! -e "$T/uci-error" ] || exit 1
+[ ! -e "$T/deltas" ] || echo pending
+exit 0
+''')
+    exe("tx",r'''#!/bin/sh
+printf '%s\n' "$1" >>"$T/transactions"
+PATH="$T/bin:$PATH" exec lua5.1 "$T/tx-real.lua" "$@"
 ''')
     # Preserve real control flow, replacing target file paths with isolated test paths.
-    # Hardware/network/service process identity, native UCI and tx library are mocks.
+    # Hardware/network/service process identity and native UCI are mocked; real tx code uses host file adapters.
     replace={
         "/usr/libexec/vless-node-curator-r07-guard":str(t/"guard"),
         "/usr/libexec/vless-node-curator-r07-topology":str(topology),
@@ -122,6 +121,7 @@ elif op!="cleanup":
         for a,b in replace.items(): s=s.replace(a,b)
         return s
     (t/"guard").write_text(rewrite(guard.read_text()))
+    (t/"tx-real.lua").write_text(rewrite((root/"usr/libexec/vless-node-curator-tx").read_text()))
     s=rewrite(worker.read_text())
     marker="# Manual CLI requests must respect a reset in progress as well as LuCI requests."
     assert s.count(marker)==1
@@ -199,7 +199,7 @@ esac
     def call(*args,rc=0): return run("busybox","ash",script,*args,expected=rc,env=env)
     def reset(mode="managed"):
         for path in t.glob("*"):
-            if path.name in ("guard","vless-node-curator","policy","speed-policy","restart","tx","lua","shunt","direct","state","run"): continue
+            if path.name in ("guard","vless-node-curator","policy","speed-policy","restart","tx","tx-real.lua","lua","bin","shunt","direct","state","run"): continue
             if path.is_file(): path.unlink()
         for sub in ("state","run"):
             for path in (t/sub).iterdir():
@@ -261,12 +261,13 @@ esac
         assert (t/"state/tx-pending").exists()
         call("worker","1",rc=75);call("boot-recover",rc=75)
         assert len(lines("restarts"))==1
-        assert lines("transactions")==["prepare","apply"]
+        assert lines("transactions")==["prepare","phase","apply","phase"]
+        assert json.loads(get("state/tx-pending"))["r07"]["phase"]=="restart"
     print("PASS: busy, false-success, nonzero service exit and timeout status preserve journal; no second restart in same boot")
     def pending():
         before="original\n";after="staged\n"
         h=lambda x:hashlib.sha256(x.encode()).hexdigest()
-        put("state/tx-pending",json.dumps(dict(before=before,after=after,before_hash=h(before),after_hash=h(after),version=1)))
+        put("state/tx-pending",json.dumps(dict(before=before,after=after,before_hash=h(before),after_hash=h(after),version=1,created=1700000000)))
         put("config",after)
     reset("bypass");pending();call("boot-recover",rc=75);no_mutation()
     reset();pending();put("config","external change\n")
@@ -274,7 +275,7 @@ esac
     reset();pending();call("boot-recover")
     assert len(lines("restarts"))==1 and get("config")=="original\n"
     assert not (t/"state/tx-pending").exists()
-    print("PASS: legacy boot recovery with mock tx library; bypass/external change refuses mutation")
+    print("PASS: legacy boot recovery with real tx library; bypass/external change refuses mutation")
     reset()
     call("test-scan",rc=1)
     no_mutation()
@@ -293,3 +294,78 @@ esac
     call("test-cooldown");assert get("state/r07-breaker")=="v1 0 0 0\n"
     no_mutation()
     print("PASS: actual managed-route failure then verified recovery rearms; no writes to UCI or restarts")
+
+    # Real CLI and real original library with the R07 phase extension.
+    def tx(*args,rc=0,extra=None):
+        return run(t/"tx",*args,expected=rc,env=dict(env,**(extra or {})))
+    boot=P("/proc/sys/kernel/random/boot_id").read_text().strip()
+    prior="00000000-0000-0000-0000-000000000001"
+    def prepare_tx(b=boot):
+        put("before","original\n");put("after","staged\n")
+        tx("prepare",t/"before",t/"after",b,"100:100")
+    def phase(name,b=boot,identity="100:100",rc=0):
+        tx("phase",name,b,identity,rc=rc)
+    def journal(): return json.loads(get("state/tx-pending"))
+    reset();prepare_tx()
+    tx("apply",rc=1);assert get("config")=="original\n"
+    phase("restart",rc=1);phase("apply");tx("apply")
+    assert journal()["r07"]["phase"]=="applied"
+    tx("clear","committed",rc=1);phase("restart")
+    phase("validate",rc=1)
+    phase("validate",identity="101:101")
+    tx("clear","committed",rc=1)
+    phase("validated",identity="101:101")
+    tx("clear","committed")
+    assert get("config")=="staged\n" and not (t/"state/tx-pending").exists()
+    print("PASS: real journal phase sequence and unchanged-PID / early-clear rejection")
+    reset()
+    call("test-apply")
+    assert len(lines("restarts"))==1 and not (t/"state/tx-pending").exists()
+    assert get("state/r07-breaker")=="v1 0 0 0\n"
+    print("PASS: real worker successful commit with verified phases")
+    for condition in ("uci-error","deltas","rpcd","external","corrupt"):
+        reset();prepare_tx();phase("apply")
+        if condition=="rpcd":
+            (t/"run/rpcd/uci-session").mkdir(parents=True)
+            put("run/rpcd/uci-session/passwall2","pending\n")
+        elif condition=="external": put("config","external\n")
+        elif condition=="corrupt":
+            j=journal();j["after"]="corrupt\n";put("state/tx-pending",json.dumps(j))
+        else: put(condition,"1")
+        old=get("config")
+        tx("apply",rc=1)
+        assert get("config")==old and (t/"state/tx-pending").exists()
+    print("PASS: real tx refuses UCI errors, CLI/rpcd deltas, external drift and corrupt snapshot")
+    # Simulate interruption after actual config rename and before journal phase advance.
+    reset();prepare_tx(prior);phase("apply",prior)
+    tx("apply",rc=97,extra={"R07_CRASH_AFTER_CONFIG_RENAME":"1"})
+    assert get("config")=="staged\n" and journal()["r07"]["phase"]=="apply"
+    call("boot-recover")
+    assert get("config")=="original\n" and len(lines("restarts"))==1
+    assert not (t/"state/tx-pending").exists()
+    print("PASS: process interruption after config rename with real journal, recovery next boot")
+    # Prepared-only transaction, applied transaction and validated-but-not-cleared
+    # all use the same conservative recovery rule after a new boot.
+    for stop in ("prepared","applied","restart","validate","validated","restored","rollback-restart","rollback-verified"):
+        reset();prepare_tx(prior)
+        if stop!="prepared":
+            phase("apply",prior);tx("apply")
+        if stop in ("restart","validate","validated"):
+            phase("restart",prior)
+            if stop in ("validate","validated"): phase("validate",prior,"101:101")
+            if stop=="validated": phase("validated",prior,"101:101")
+        if stop in ("restored","rollback-restart","rollback-verified"):
+            phase("rollback-start",prior);tx("recover")
+            if stop!="restored": phase("rollback-restart",prior)
+            if stop=="rollback-verified": phase("rollback-verified",prior,"101:101")
+        call("boot-recover")
+        assert get("config")=="original\n" and len(lines("restarts"))==1
+        assert not (t/"state/tx-pending").exists()
+    print("PASS: recovery from eight persisted phases, real Lua implementation")
+    reset();prepare_tx(prior);phase("apply",prior);tx("apply")
+    put("restart-mode","busy\n")
+    call("boot-recover",rc=1)
+    assert len(lines("restarts"))==1 and journal()["r07"]["phase"]=="rollback-restart"
+    call("boot-recover",rc=75)
+    assert len(lines("restarts"))==1
+    print("PASS: interrupted rollback does not repeat restart in the same boot")
