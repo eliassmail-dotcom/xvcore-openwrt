@@ -201,6 +201,31 @@ Never manually remove `state.tsv`, `last_run`, `fallback-last`, `last_scope`, `n
 
 A PID change is normal during a managed pool transaction. Confirm the new process uses `/usr/bin/xvcore`, exactly one production core remains, the active runtime JSON passes the pool verifier and YouTube traffic works. Repeated PID changes without corresponding transactions or a stable final process require investigation.
 
+### Shunt-only DNS failure (2026-12-08, issue #7)
+
+If a direct node works but a shunt-routed service immediately returns NXDOMAIN, do not assume the managed pool or core is broken. The operator reported 619 inherited domain-specific dnsmasq server directives pointing at an external plaintext DNS resolver. PassWall copied these directives into its own instances, while dnsmasq traffic was exempt from proxy routing. The resulting direct DNS path produced suspicious negative responses, even for nonexistent names. The interception source and the origin of the directives are unknown.
+
+Inspect locally, without publishing private configuration or query history:
+
+```sh
+# Count per-domain server directives in UCI (do not print the domain list).
+uci -q show dhcp | awk '/^dhcp\..*\.server=/ {for(i=1;i<=NF;i++) if($i ~ /\//) n++} END {print n+0}'
+# List generated dnsmasq configuration file names only.
+ls -l /var/etc/dnsmasq.conf.* 2>/dev/null
+# Count directives per generated file without printing domains.
+for f in /var/etc/dnsmasq.conf.*; do
+  [ -f "$f" ] || continue
+  printf '%s: ' "$f"
+  grep -c '^server=/' "$f" || :
+done
+```
+
+These counts are indicators only; inspect the actual resolver destinations and include files privately and correlate them with the effective shunt policy. Compare the direct and shunt DNS paths, query response latency/authority section, and actual egress. A fast NXDOMAIN with no tunnel connection is a diagnostic clue, not proof of the identity of an interceptor.
+
+The live mitigation removed the conflicting 619 entries after a protected backup. The operator confirmed TV playback and the working path dnsmasq -> 127.0.0.1:2002 -> xvcore DNS routing -> tunnel for proxied domains. The mitigation is persistent UCI configuration; its survival against an unknown producer of those entries is not yet established. Inspect cron, init scripts and package/configuration management for reintroduction. Do not blanket-delete custom DNS overrides: preserve LAN/split DNS, bootstrap resolvers and intentional direct-domain settings. Any change requires a backup, reviewed scope and target verification after restart/reboot.
+
+See [issue #7](https://github.com/eliassmail-dotcom/xvcore-openwrt/issues/7) for the durable DNS-path fix and tests. The operator also reported that setting UCI loglevel and logfile did not enable core logs in generated JSON; see [issue #8](https://github.com/eliassmail-dotcom/xvcore-openwrt/issues/8). Do not launch an extra core routinely on the memory-constrained router; diagnostic logging needs a separately reviewed bounded mechanism.
+
 ## 8. Recovery principles
 
 - Restore files with metadata from the matching backup.
