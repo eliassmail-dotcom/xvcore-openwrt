@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """R07 offline worker patch. Never copy sanitized worker to production."""
-import argparse, hashlib, pathlib, os
+import argparse, hashlib, pathlib, os, sys
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"curator-r07"))
+from tx_patch import patch_module, patch_cli
 p=argparse.ArgumentParser()
 p.add_argument("root",type=pathlib.Path)
 p.add_argument("--fixture",action="store_true",help="only the pinned sanitized evidence fixture")
@@ -17,6 +19,10 @@ def gitblob(data):
     return hashlib.sha1(("blob %d\0"%len(data)).encode()+data).hexdigest()
 worker=safe_path("usr/libexec/vless-node-curator")
 init=safe_path("etc/init.d/vless-node-curator")
+txlib=safe_path("usr/lib/lua/vless_curator_tx.lua")
+txcli=safe_path("usr/libexec/vless-node-curator-tx")
+if gitblob(txlib.read_bytes())!="e4c71acd897c1c8354b2d51e12f08b4d16792141": raise SystemExit("unsupported original tx module")
+if gitblob(txcli.read_bytes())!="815d17474f5dd81c8fc6d49ca2a7ad3ab7dd1b1c": raise SystemExit("unsupported original tx CLI")
 raw=worker.read_bytes()
 if a.fixture:
     if gitblob(raw)!="520178509cb9f26ed57e86e4e50874f895214ba6": raise SystemExit("unsupported fixture")
@@ -64,7 +70,8 @@ block("restore_pool() {","apply_pool() {",'''restore_pool() {
     { log 'R07 rollback result not proven; no restart'; return 1; }
   r07_stage rollback-restart || return 1
   r07_restart_verified "$before" && r07_pool_verified &&
-    [ "$(r07_digest /etc/config/passwall2)" = "$before" ] ||
+    [ "$(r07_digest /etc/config/passwall2)" = "$before" ] &&
+    r07_stage rollback-verified ||
     { log 'rollback restart or verification failed; journal retained'; return 1; }
   txcmd clear rolled-back || return 1
   r07_stage rolled-back || :
@@ -85,7 +92,7 @@ recover_transaction() {
       release_lock; return 75
     fi
     r07_restore_allowed || { release_lock; return 75; }
-    journal=$(r07_digest "$TX_PENDING") || { release_lock; return 1; }
+    journal=$(r07_journal_meta id) || { release_lock; return 1; }
     # Never blindly retry an ambiguous service action. The boot path is
     # distinct from worker/health measurement and is limited per journal.
     if [ "$mode" != manual ] && [ "$(cat "$R07_RECOVERY" 2>/dev/null)" = "$journal" ]; then
@@ -118,7 +125,7 @@ once("  txuci -q set \"passwall2.$section.node_add_mode=manual\"", "  r07_same |
 block('  txcmd prepare "$RUN_DIR/tx-before" "$RUN_DIR/tx-config/passwall2" || return 1',"\n}\n\nrelease_lock()",'''  r07_same || return 75
   r07_reserve || { r07_transition COOLDOWN; return 75; }
   r07_stage prepare || return 1
-  txcmd prepare "$RUN_DIR/tx-before" "$RUN_DIR/tx-config/passwall2" || return 1
+  txcmd prepare "$RUN_DIR/tx-before" "$RUN_DIR/tx-config/passwall2" "$(cat /proc/sys/kernel/random/boot_id)" "$(r07_core_identity)" || return 1
   TX_ACTIVE=1; echo apply >"$PHASE"
   if ! r07_context_unchanged || ! r07_stage apply; then
     TX_ACTIVE=0; log 'R07 topology changed or evidence write failed before apply; journal retained'; return 75
@@ -133,12 +140,15 @@ block('  txcmd prepare "$RUN_DIR/tx-before" "$RUN_DIR/tx-config/passwall2" || re
   fi
   ok=1
   r07_stage validate || ok=0
-  case "$(r07_snapshot)" in ACTIVE\\|*) :;; *) ok=0;; esac
+  local validation_context
+  validation_context=$(r07_snapshot) || ok=0
+  case "$validation_context" in ACTIVE\\|*) :;; *) ok=0;; esac
   r07_pool_verified || { log 'validation: exact live pool verification failed'; ok=0; }
   route_youtube_ok 3 2 15 || { log 'validation: end-to-end YouTube requests failed'; ok=0; }
   if [ "$ok" = 1 ] && r07_no_deltas &&
       [ "$(r07_digest /etc/config/passwall2)" = "$(r07_journal_hash after_hash)" ] &&
-      txcmd clear committed; then
+      [ "$validation_context" = "$(r07_snapshot)" ] &&
+      r07_stage validated && txcmd clear committed; then
     TX_ACTIVE=0; echo benchmark >"$PHASE"
     r07_stage committed || :
     r07_breaker_save 0 0 0 || log 'R07 breaker state retained; explicit review required'
@@ -177,11 +187,13 @@ assets=pathlib.Path(__file__).resolve().parents[1]/"curator-r07"
 changes={
     worker:(s.encode(),0o755),
     init:(ini.encode(),0o755),
+    txlib:(patch_module(txlib.read_text()).encode(),0o644),
+    txcli:(patch_cli(txcli.read_text()).encode(),0o755),
     safe_path("usr/libexec/vless-node-curator-r07-guard"):((assets/"guard.sh").read_bytes(),0o644),
     safe_path("usr/libexec/vless-node-curator-r07-topology"):((assets/"topology.lua").read_bytes(),0o644),
 }
 for dest,(data,mode) in changes.items():
-    if dest not in (worker,init) and dest.exists(): raise SystemExit("unexpected existing file: "+str(dest))
+    if dest not in (worker,init,txlib,txcli) and dest.exists(): raise SystemExit("unexpected existing file: "+str(dest))
 for dest,(data,mode) in changes.items():
     tmp=dest.with_name(dest.name+".r07-tmp")
     with tmp.open("xb") as f: f.write(data)

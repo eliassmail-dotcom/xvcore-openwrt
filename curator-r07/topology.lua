@@ -73,6 +73,17 @@ local function classify(c,pool,expected)
 end
 local function main()
  local path,pool,mode=arg[1],arg[2],arg[3]
+ if mode=="journal-meta" then
+  local f=assert(io.open(path,"r"));local j=require("luci.jsonc").parse(f:read("*a"));f:close()
+  assert(j.version==1 and type(j.created)=="number" and j.created>=0 and j.created%1==0)
+  for _,k in ipairs({"before_hash","after_hash"}) do
+   local h=j[k];assert(type(h)=="string" and #h==64 and h:match("^[0-9a-f]+$"))
+  end
+  if pool=="id" then print(string.format("%.0f",j.created)..":"..j.before_hash..":"..j.after_hash);return end
+  assert(pool=="boot")
+  if j.r07==nil then print("legacy");return end
+  local b=j.r07.boot_id;assert(type(b)=="string" and #b==36 and b:match("^[0-9a-f%-]+$"));print(b);return
+ end
  if mode=="journal" then
   local f=assert(io.open(path,"r"));local j=require("luci.jsonc").parse(f:read("*a"));f:close()
   local h=j[pool];assert(type(h)=="string" and #h==64 and h:match("^[0-9a-f]+$"));print(h);return

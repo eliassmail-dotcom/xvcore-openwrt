@@ -18,13 +18,13 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
         with:
-          ref: 50feebe46e8757c85e51d2b09baaaf66782fbc43
+          ref: 6bcbc8f16042ea960e4ea6d4ed48e59c00ed0545
           path: r07-evidence
           persist-credentials: false
       - name: Patch actual sanitized worker and init fixture offline
         run: |
           set -eux
-          test "$(git -C r07-evidence rev-parse HEAD)" = 50feebe46e8757c85e51d2b09baaaf66782fbc43
+          test "$(git -C r07-evidence rev-parse HEAD)" = 6bcbc8f16042ea960e4ea6d4ed48e59c00ed0545
           sudo apt-get update -qq
           sudo apt-get install -y lua5.1 lua-cjson busybox
           cp -a r07-evidence/evidence/2026-12-08-incident/sources "$RUNNER_TEMP/r07-root"
@@ -39,7 +39,7 @@ jobs:
           set -eux
           mkdir -p dist/scripts dist/curator-r07 dist/docs
           cp scripts/patch-curator-r07.py dist/scripts/
-          cp curator-r07/guard.sh curator-r07/topology.lua dist/curator-r07/
+          cp curator-r07/guard.sh curator-r07/topology.lua curator-r07/tx_patch.py dist/curator-r07/
           cp docs/CURATOR-RESILIENCE-R07.md dist/docs/
           printf '%s\n' "$GITHUB_SHA" > dist/COMMIT
           (cd dist && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)

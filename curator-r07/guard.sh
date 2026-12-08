@@ -141,21 +141,29 @@ r07_restart_verified() {
   return 1
 }
 r07_stage() {
-  local tmp="$R07_STAGE.tmp.$$" journal
-  journal=$(r07_digest "$TX_PENDING" 2>/dev/null) || journal=none
-  local boot
+  local tmp="$R07_STAGE.tmp.$" journal boot identity
   boot=$(cat /proc/sys/kernel/random/boot_id) || return 1
-  printf '%s %s %s %s %s\n' "$(date +%s)" "$1" "$journal" "$(r07_core_identity 2>/dev/null || echo none)" "$boot" >"$tmp" &&
+  identity=$(r07_core_identity) || return 1
+  if [ -f "$TX_PENDING" ]; then
+    txcmd phase "$1" "$boot" "$identity" || return 1
+    journal=$(r07_journal_meta id) || return 1
+    R07_LAST_ID=$journal
+  else
+    journal=${R07_LAST_ID:-none}
+  fi
+  printf '%s %s %s %s %s\n' "$(date +%s)" "$1" "$journal" "$identity" "$boot" >"$tmp" &&
     chmod 600 "$tmp" && mv -f "$tmp" "$R07_STAGE" && sync
 }
 r07_same_boot_stage() {
   local boot
   boot=$(cat /proc/sys/kernel/random/boot_id) || return 0
-  [ -f "$R07_STAGE" ] || return 1
-  # Malformed evidence fails closed for automatic recovery.
   local saved
-  saved=$(awk 'NR==1 && NF==5{print $5;ok=1} END{exit !(NR==1&&ok)}' "$R07_STAGE") || return 0
+  saved=$(r07_journal_meta boot) || return 0
+  [ "$saved" != legacy ] || return 1
   [ "$boot" = "$saved" ]
+}
+r07_journal_meta() {
+  lua /usr/libexec/vless-node-curator-r07-topology "$TX_PENDING" "$1" journal-meta 2>/dev/null
 }
 r07_journal_hash() {
   # Read only hash metadata, never print the snapshots. The tx library still
