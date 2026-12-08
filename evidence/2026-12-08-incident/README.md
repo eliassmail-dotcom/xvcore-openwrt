@@ -18,7 +18,8 @@ UUID и неожиданных публичных IP в файлах нет.
 | Путь | Что это |
 |---|---|
 | `sources/usr/libexec/vless-node-curator` | worker Curator (~64 КБ) |
-| `sources/usr/libexec/vless-node-curator-tx` | транзакционный компонент |
+| `sources/usr/libexec/vless-node-curator-tx` | транзакционный компонент (CLI-обёртка) |
+| `sources/usr/lib/lua/vless_curator_tx.lua` | оригинальная библиотека транзакций (durable-журнал; требуется `require "vless_curator_tx"`; добавлена 2026-12-09 по запросу для R07) |
 | `sources/etc/init.d/vless-node-curator` | init-скрипт |
 | `sources/usr/libexec/vless-node-curator-policy` | policy-компонент |
 | `sources/usr/libexec/vless-node-curator-speed-policy` | speed-policy |
