@@ -19,10 +19,10 @@ worker=safe_path("usr/libexec/vless-node-curator")
 init=safe_path("etc/init.d/vless-node-curator")
 raw=worker.read_bytes()
 if a.fixture:
-    assert gitblob(raw)=="520178509cb9f26ed57e86e4e50874f895214ba6", "unsupported fixture"
+    if gitblob(raw)!="520178509cb9f26ed57e86e4e50874f895214ba6": raise SystemExit("unsupported fixture")
 else:
-    assert hashlib.sha256(raw).hexdigest()=="f28657c2cdff5b5eed0cb515549be588396fd96d66dc5b63689a8af2df2d4660", "unsupported live worker; reconcile exact source"
-assert gitblob(init.read_bytes())=="1a572563d86c451d99a1112f4f38c8f220888d4a", "unsupported init script"
+    if hashlib.sha256(raw).hexdigest()!="f28657c2cdff5b5eed0cb515549be588396fd96d66dc5b63689a8af2df2d4660": raise SystemExit("unsupported live worker; reconcile exact source")
+if gitblob(init.read_bytes())!="1a572563d86c451d99a1112f4f38c8f220888d4a": raise SystemExit("unsupported init script")
 s=raw.decode()
 def once(old,new):
     global s
@@ -50,19 +50,20 @@ once("      single=\"$RUN_DIR/emergency-speed-single\";", "      r07_same || ret
 for ending in ['done <"$primary"\n  head', 'done <"$RUN_DIR/fallback-ordered"\n  cp']:
     end=s.index(ending);start=s.rindex('    probe_node_youtube "$id"; probe_rc=$?',0,end)
     s=s[:start]+'    r07_same || { release_lock; return 75; }\n'+s[start:]
-once("  local delay\n  route_youtube_ok", "  local delay\n  r07_gate quiet || return 75\n  [ \"$R07_HEALTH\" = yes ] || return 75\n  route_youtube_ok")
-once("  log 'YouTube route outage confirmed; starting emergency reachability scan'", "  r07_gate quiet && [ \"$R07_HEALTH\" = yes ] || return 75\n  log 'YouTube route outage confirmed; starting emergency reachability scan'")
+once("  local delay\n  route_youtube_ok", "  local delay health_context\n  r07_gate quiet || return 75\n  [ \"$R07_HEALTH\" = yes ] || return 75\n  health_context=$R07_NOW\n  route_youtube_ok")
+once("  delay=$(getcfg health_recheck_delay 30); sleep \"$delay\"\n  if route_youtube_ok", "  delay=$(getcfg health_recheck_delay 30); sleep \"$delay\"\n  r07_gate quiet && [ \"$R07_NOW\" = \"$health_context\" ] || return 75\n  if route_youtube_ok")
+once("  log 'YouTube route outage confirmed; starting emergency reachability scan'", "  r07_gate quiet && [ \"$R07_HEALTH\" = yes ] && [ \"$R07_NOW\" = \"$health_context\" ] || return 75\n  log 'YouTube route outage confirmed; starting emergency reachability scan'")
 # Never interpret a plain successful service exit or a stale group file as proof.
 block("restore_pool() {","apply_pool() {",'''restore_pool() {
   local before
   r07_restore_allowed || { log 'R07 recovery refused: topology or config changed'; return 1; }
   before=$(r07_journal_hash before_hash) || return 1
-  r07_stage rollback-start || return 1
+  r07_stage rollback-start && r07_restore_allowed || return 1
   txcmd recover || { log 'transaction recovery deferred; journal retained'; return 1; }
   [ -f "$TX_PENDING" ] && [ "$(r07_digest /etc/config/passwall2)" = "$before" ] ||
     { log 'R07 rollback result not proven; no restart'; return 1; }
   r07_stage rollback-restart || return 1
-  r07_restart_verified && r07_pool_verified &&
+  r07_restart_verified "$before" && r07_pool_verified &&
     [ "$(r07_digest /etc/config/passwall2)" = "$before" ] ||
     { log 'rollback restart or verification failed; journal retained'; return 1; }
   txcmd clear rolled-back || return 1
@@ -127,7 +128,7 @@ block('  txcmd prepare "$RUN_DIR/tx-before" "$RUN_DIR/tx-config/passwall2" || re
   fi
   if [ "$(r07_digest /etc/config/passwall2)" != "$(r07_journal_hash after_hash)" ] ||
       ! r07_no_deltas || ! r07_stage restart ||
-      ! r07_restart_verified; then
+      ! r07_restart_verified "$(r07_journal_hash after_hash)"; then
     TX_ACTIVE=0; log 'R07 restart not proven; journal retained, no automatic retry'; return 1
   fi
   ok=1
@@ -155,6 +156,12 @@ block('  txcmd prepare "$RUN_DIR/tx-before" "$RUN_DIR/tx-config/passwall2" || re
 once("  acquire_lock || { log 'another run is active'; return 75; }\n", "  acquire_lock || return 75\n  r07_begin ACTIVE || { release_lock; return 75; }\n")
 once("    resource_ok || { log 'benchmark aborted: resource guard'; return 75; }", "    r07_same || return 75\n    resource_ok || { log 'benchmark aborted: resource guard'; return 75; }")
 once("    measure_node \"$id\"; answer=$MEASURE_RESULT;", "    measure_node \"$id\" || { [ \"$?\" != 75 ] || return 75; }; answer=$MEASURE_RESULT;")
+# Do not publish completed measurements from a superseded topology.
+for line in ('    publish_state "$newstate" "$state_target" || { release_lock; return 1; }',
+             '    publish_state "$combined" "$state_target" || { release_lock; return 1; }',
+             '  publish_state "$combined" "$state_target" || { release_lock; return 1; }'):
+    # Match the entire line, not a suffix with less indentation.
+    once("\n"+line+"\n", "\n"+line[:len(line)-len(line.lstrip())]+"r07_same || { release_lock; return 75; }\n"+line+"\n")
 # Only the explicit boot path or a deliberate recover confirm may touch a journal.
 once("    recover_transaction || { daemon_sleep 30; continue; }\n    now=", "    r07_gate quiet || { daemon_sleep 60; continue; }\n    now=")
 once("    recover_transaction || { daemon_sleep 30; continue; }\n    if ! pool_policy_ok;", "    if [ -e \"$TX_PENDING\" ]; then recover_transaction boot || :; fi\n    if ! r07_gate ACTIVE; then\n      [ \"$(cat \"$R07_STATUS\" 2>/dev/null)\" != COOLDOWN ] || r07_cooldown_check\n      daemon_sleep 60; continue\n    fi\n    if ! pool_policy_ok;")

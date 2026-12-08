@@ -32,15 +32,21 @@ r07_digest() {
   printf '%s\n' "$value" | awk 'length($1)==64 && $1~/^[0-9a-f]+$/{print $1;ok=1} END{exit !ok}'
 }
 r07_runtime_fresh() {
-  # Reject JSON regenerated after the process started (even if its path matches).
-  # CLK_TCK is target/kernel dependent; getconf is not guaranteed on OpenWrt.
-  # /proc/PID directory mtime reflects process creation on the target procfs.
-  # Fail closed if stat is unavailable; operator verifies this target assumption.
-  local pid procmtime cfgmtime
-  pid=${1%%:*}
-  procmtime=$(stat -c %Y "/proc/$pid" 2>/dev/null) || return 1
+  # Compare file mtime with process start ticks (not procfs inode mtime).
+  # Linux arm64 exports starttime in USER_HZ=100. Other targets require
+  # getconf CLK_TCK. A matching timestamp is only a sanity check, not proof
+  # that the process loaded identical bytes; fail closed on invalid clocks.
+  local ticks hz boot cfgmtime
+  ticks=${1#*:}
+  hz=$(getconf CLK_TCK 2>/dev/null) || {
+    [ "$(uname -m)" = aarch64 ] || return 1
+    hz=100
+  }
+  boot=$(awk '/^btime / {print $2;exit}' /proc/stat)
   cfgmtime=$(stat -c %Y "$R07_JSON" 2>/dev/null) || return 1
-  [ "$cfgmtime" -le "$procmtime" ]
+  awk -v t="$ticks" -v h="$hz" -v b="$boot" -v m="$cfgmtime" '
+    BEGIN{exit !(t~/^[0-9]+$/ && h~/^[1-9][0-9]*$/ && b~/^[1-9][0-9]*$/ &&
+      m~/^[1-9][0-9]*$/ && m<=b+int(t/h)+1)}'
 }
 r07_snapshot() {
   local id a b result pool
@@ -118,12 +124,15 @@ r07_pool_verified() {
   lua /usr/libexec/xvcore-verify-rotation-pool "$R07_JSON" "$(getcfg pool_section youtube_leastload)" >/dev/null 2>&1
 }
 r07_restart_verified() {
-  local old new n=0
+  local expected=$1 old new n=0
   old=$(r07_core_identity) || return 1
+  [ -n "$expected" ] && r07_no_deltas &&
+    [ "$expected" = "$(r07_digest /etc/config/passwall2)" ] || return 1
   command -v timeout >/dev/null 2>&1 || return 1
   # The R05 managed action returns 75 if the service lock is busy, unlike stock.
   # A nonzero/timeout/unchanged process is ambiguous: leave journal, do not
   # launch another restart or rollback while a service child may be running.
+  [ "$old" = "$(r07_core_identity)" ] || return 1
   timeout -k 5 120 /etc/init.d/passwall2 restart xvcore-refresh 9>&- >/dev/null 2>&1 || return 1
   while [ "$n" -lt 20 ]; do
     new=$(r07_core_identity) && [ "$new" != "$old" ] && return 0

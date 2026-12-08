@@ -48,7 +48,7 @@ local M={}
 function M.cursor()
  local f=assert(io.open(os.getenv("T").."/expected","r"));local expected=f:read("*l");f:close()
  return {
-  foreach=function(_,pkg,kind,cb) cb({enabled="1",node="selected",localhost_proxy="1"}) end,
+  foreach=function(_,pkg,kind,cb) cb({enabled="1",node="selected",localhost_proxy=os.getenv("LOCAL_PROXY") or "1"}) end,
   get_all=function(_,pkg,section)
    if section=="youtube_leastload" then return {type="sing-box",protocol="_urltest"} end
    if expected=="managed" then return {type="sing-box",protocol="_shunt",rule="youtube_leastload"} end
@@ -75,6 +75,7 @@ printf '%s\n' "$*" >>"$T/restarts"
 case "$(cat "$T/restart-mode")" in
  busy) exit 75;;
  false-success) exit 0;;
+ timeout) exit 124;;
  fail) exit 1;;
 esac
 n=$(cut -d: -f1 "$T/identity"); n=$((n+1))
@@ -211,7 +212,7 @@ esac
     def no_mutation():
         assert not lines("uci-writes") and not lines("transactions") and not lines("restarts")
     reset("bypass")
-    for args in [("worker","0"),("worker","1"),("worker","0","1"),("test-scan",),("test-health",)]:
+    for args in [("worker","0"),("worker","1"),("worker","0","1"),("run-once",),("force-run",),("run-all",),("test-scan",),("test-health",)]:
         call(*args,rc=75)
     call("health-daemon"); assert lines("sleeps")==["10","60"]
     put("sleeps","");call("daemon");assert lines("sleeps")==["60","60"]
@@ -253,7 +254,7 @@ esac
         else: (t/"state/r07-breaker").unlink()
         call("worker","1",rc=75);no_mutation()
     print("PASS: actual worker apply/restore paths: two failed attempts, four service calls total, persistent budget, expiry and force cannot bypass, explicit rearm, missing/corrupt state fail closed")
-    for mode in ("busy","false-success","fail"):
+    for mode in ("busy","false-success","fail","timeout"):
         reset();put("restart-mode",mode+"\n")
         call("test-apply",rc=1)
         assert len(lines("restarts"))==1
@@ -261,7 +262,7 @@ esac
         call("worker","1",rc=75);call("boot-recover",rc=75)
         assert len(lines("restarts"))==1
         assert lines("transactions")==["prepare","apply"]
-    print("PASS: busy, false-success, nonzero service exit preserve journal; no second restart in same boot")
+    print("PASS: busy, false-success, nonzero service exit and timeout status preserve journal; no second restart in same boot")
     def pending():
         before="original\n";after="staged\n"
         h=lambda x:hashlib.sha256(x.encode()).hexdigest()
@@ -284,6 +285,9 @@ esac
     c=json.loads(shunt.read_text());c["route"]["rules"]=[];c["route"]["final"]="urltest-"+pool
     put("live.json",json.dumps(c))
     put("state/r07-breaker","v1 2 1 0\n");put("health-fail","1")
+    env["LOCAL_PROXY"]="0"
+    call("test-cooldown",rc=75);assert not lines("probes")
+    del env["LOCAL_PROXY"]
     call("test-cooldown");assert get("state/r07-breaker")=="v1 2 1 1\n"
     (t/"health-fail").unlink()
     call("test-cooldown");assert get("state/r07-breaker")=="v1 0 0 0\n"

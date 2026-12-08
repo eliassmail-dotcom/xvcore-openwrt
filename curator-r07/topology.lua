@@ -78,7 +78,7 @@ local function main()
   local h=j[pool];assert(type(h)=="string" and #h==64 and h:match("^[0-9a-f]+$"));print(h);return
  end
  assert(type(pool)=="string" and pool:match("^[%w_%-]+$"))
- local expected,decode
+ local expected,decode,local_proxy
  if mode=="fixture" then
   expected=arg[4];decode=require("cjson").decode
  elseif mode=="live" then
@@ -86,6 +86,7 @@ local function main()
   local global
   u:foreach("passwall2","global",function(s) if global==nil then global=s end end)
   assert(global and global.enabled=="1" and type(global.node)=="string")
+  local_proxy=global.localhost_proxy=="1"
   local node=assert(u:get_all("passwall2",global.node))
   local group=assert(u:get_all("passwall2",pool))
   assert(group.type=="sing-box" and group.protocol=="_urltest")
@@ -98,7 +99,9 @@ local function main()
   decode=require("luci.jsonc").parse
  else error("invalid mode") end
  local f=assert(io.open(path,"r"));local c=decode(f:read("*a"));f:close()
- print(classify(c,pool,expected))
+ local result=classify(c,pool,expected)
+ if mode=="live" and not local_proxy and result=="ACTIVE|yes" then result="ACTIVE|no" end
+ print(result)
 end
 local ok=pcall(main)
 if not ok then print("WAIT_READY|no");os.exit(1) end
