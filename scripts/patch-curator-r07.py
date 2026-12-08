@@ -191,15 +191,20 @@ once("  run-once|force-run|run-all|worker)", "  run-once|force-run|run-all|worke
 ini=init.read_text().replace("/usr/libexec/vless-node-curator recover || return 1","/usr/libexec/vless-node-curator boot-recover || :")
 assert ini!=init.read_text()
 assets=pathlib.Path(__file__).resolve().parents[1]/"curator-r07"
+def asset_lf(name):
+    # Windows core.autocrlf may transform checkout assets. Do not normalize
+    # pinned original router files before verification.
+    return (assets/name).read_bytes().replace(b"\r\n",b"\n")
 changes={
     worker:(s.encode(),0o755),
     init:(ini.encode(),0o755),
     txlib:(patch_module(txlib.read_text()).encode(),0o644),
     txcli:(patch_cli(txcli.read_text()).encode(),0o755),
-    safe_path("usr/libexec/vless-node-curator-r07-guard"):((assets/"guard.sh").read_bytes(),0o644),
-    safe_path("usr/libexec/vless-node-curator-r07-topology"):((assets/"topology.lua").read_bytes(),0o644),
+    safe_path("usr/libexec/vless-node-curator-r07-guard"):(asset_lf("guard.sh"),0o644),
+    safe_path("usr/libexec/vless-node-curator-r07-topology"):(asset_lf("topology.lua"),0o644),
 }
 for dest,(data,mode) in changes.items():
+    if b"\r" in data: raise SystemExit("unexpected CR in generated runtime file: "+str(dest))
     if dest not in (worker,init,txlib,txcli) and dest.exists(): raise SystemExit("unexpected existing file: "+str(dest))
 for dest,(data,mode) in changes.items():
     tmp=dest.with_name(dest.name+".r07-tmp")

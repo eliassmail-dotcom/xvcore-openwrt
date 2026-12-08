@@ -17,6 +17,74 @@ for path in (worker,guard,root/"etc/init.d/vless-node-curator"):
 run("luac5.1","-p",topology)
 run("luac5.1","-p",root/"usr/lib/lua/vless_curator_tx.lua")
 run("luac5.1","-p",root/"usr/libexec/vless-node-curator-tx")
+
+# Execute the real freshness function with an AX3000T-like restricted PATH.
+# No host stat/getconf, no mocked freshness function. Use the actual BusyBox
+# date applet and /proc/stat boot time, with an arm64 uname fixture.
+with tempfile.TemporaryDirectory(prefix="r07-applet-") as td:
+    t=P(td)
+    bin=t/"bin";bin.mkdir()
+    busybox=shutil.which("busybox")
+    assert busybox
+    for cmd in ("awk","date"):
+        (bin/cmd).symlink_to(busybox)
+    uname=bin/"uname";uname.write_text("#!/bin/sh\nprintf '%s\\n' aarch64\n");uname.chmod(0o755)
+    btime=int(next(l.split()[1] for l in P("/proc/stat").read_text().splitlines() if l.startswith("btime ")))
+    cfg=t/"acl_default.json";cfg.write_text("{}\n")
+    shell=r'''
+. "$1"
+R07_JSON="$2"
+! command -v stat >/dev/null 2>&1 || exit 90
+! command -v getconf >/dev/null 2>&1 || exit 91
+r07_core_identity() { printf '%s\n' '123:1000'; }
+r07_no_deltas() { return 0; }
+r07_digest() { printf '%064d\n' 1; }
+getcfg() { printf '%s\n' youtube_leastload; }
+lua() { printf '%s\n' 'ACTIVE|no'; }
+r07_snapshot
+'''
+    env=dict(os.environ,PATH=str(bin))
+    def snapshot(rc):
+        return run(busybox,"ash","-c",shell,"test",guard,cfg,expected=rc,env=env)
+    for offset in (0,10,11):
+        os.utime(cfg,(btime+offset,btime+offset))
+        assert snapshot(0).startswith("ACTIVE|no|123:1000|")
+    os.utime(cfg,(btime+12,btime+12))
+    snapshot(1)
+    cfg.unlink()
+    snapshot(1)
+    cfg.write_text("{}\n")
+    os.utime(cfg,(btime+10,btime+10))
+    (bin/"date").unlink()
+    snapshot(1)
+    # A broken/unexpected timestamp must not bypass freshness.
+    for value in ("not-a-time","0","-1"):
+        date=bin/"date";date.write_text("#!/bin/sh\nprintf '%s\\n' '"+value+"'\n");date.chmod(0o755)
+        snapshot(1)
+print("PASS: real freshness/snapshot without stat/getconf, BusyBox date, stale/missing/invalid file fail closed")
+
+# Reproduce Windows checkout CRLF on patch kit assets, but preserve exact
+# original source pins. Every generated runtime file must match LF output.
+with tempfile.TemporaryDirectory(prefix="r07-crlf-") as td:
+    t=P(td)
+    repo=P(__file__).resolve().parents[1]
+    kit=t/"kit";(kit/"scripts").mkdir(parents=True)
+    shutil.copyfile(repo/"scripts/patch-curator-r07.py",kit/"scripts/patch-curator-r07.py")
+    shutil.copytree(repo/"curator-r07",kit/"curator-r07")
+    for name in ("guard.sh","topology.lua","tx_patch.py"):
+        f=kit/"curator-r07"/name
+        f.write_bytes(f.read_bytes().replace(b"\r\n",b"\n").replace(b"\n",b"\r\n"))
+    original=t/"original";shutil.copytree(evidence/"sources",original)
+    run(sys.executable,kit/"scripts/patch-curator-r07.py","--fixture",original)
+    for rel in ("usr/libexec/vless-node-curator","etc/init.d/vless-node-curator",
+                "usr/libexec/vless-node-curator-tx","usr/lib/lua/vless_curator_tx.lua",
+                "usr/libexec/vless-node-curator-r07-guard","usr/libexec/vless-node-curator-r07-topology"):
+        data=(original/rel).read_bytes()
+        assert b"\r" not in data and data==(root/rel).read_bytes(),rel
+    run("busybox","ash","-n",original/"usr/libexec/vless-node-curator-r07-guard")
+    run("luac5.1","-p",original/"usr/libexec/vless-node-curator-r07-topology")
+print("PASS: Windows CRLF assets yield byte-identical LF runtime outputs")
+
 pool="youtube_leastload"
 shunt=live/"shunt-acl-default.json"
 direct=live/"direct-acl-default.json"

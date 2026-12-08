@@ -43,7 +43,9 @@ r07_runtime_fresh() {
     hz=100
   }
   boot=$(awk '/^btime / {print $2;exit}' /proc/stat)
-  cfgmtime=$(stat -c %Y "$R07_JSON" 2>/dev/null) || return 1
+  # Target AX3000T BusyBox has date -r but no stat applet.
+  # Preserve the same epoch-seconds comparison and fail closed on errors.
+  cfgmtime=$(date -r "$R07_JSON" +%s 2>/dev/null) || return 1
   awk -v t="$ticks" -v h="$hz" -v b="$boot" -v m="$cfgmtime" '
     BEGIN{exit !(t~/^[0-9]+$/ && h~/^[1-9][0-9]*$/ && b~/^[1-9][0-9]*$/ &&
       m~/^[1-9][0-9]*$/ && m<=b+int(t/h)+1)}'
