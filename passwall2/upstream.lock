@@ -1,12 +1,19 @@
+PASSWALL2_PACKAGE_NAME=luci-app-passwall2
 PASSWALL2_REPOSITORY=https://github.com/Openwrt-Passwall/openwrt-passwall2.git
 PASSWALL2_TAG=26.11.23-1
 PASSWALL2_COMMIT=8900ebcb1daeffce1aabe069b6b5af96901e5ffc
 PASSWALL2_PACKAGES_REPOSITORY=https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git
 PASSWALL2_PACKAGES_COMMIT=1ad22706a9377880628a6fd334c6a20298d1281e
-PASSWALL2_INSTALLED_VERSION=26.11.23-r1
+PASSWALL2_PREVIOUS_LOCK_VALUE=26.11.23-r1
+PASSWALL2_VERSION_AT_R05_DEPLOYMENT=26.11.23-r2
+PASSWALL2_INSTALLED_VERSION=26.11.23-r2
 OPENWRT_VERSION=24.10.7
 OPENWRT_ARCH=aarch64_cortex-a53
 OPENWRT_TARGET=mediatek/filogic
 PACKAGE_FORMAT=ipk
-# Latest stable official release verified 2026-11-29. Packages commit is a candidate, not claimed to reproduce release dependencies.
-# Build and router acceptance pending; do not install unvalidated packages.
+# The upstream source tag remains 26.11.23-1. The live router reports package
+# revision 26.11.23-r2 when R05 was installed; r1 was the stale prior lock value.
+# The package-feed SHA is a source pin, not proof of the exact installed IPK.
+# The live R05 acceptance does not approve any new upstream/package candidate.
+# Record the installed IPK SHA-256 and full package file manifest before a
+# future package upgrade or before treating this as a complete package lock.
