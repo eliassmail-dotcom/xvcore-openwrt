@@ -121,10 +121,11 @@ r07_context_unchanged() {
   now=$(r07_snapshot) && [ "$now" = "$R07_CONTEXT" ]
 }
 r07_pool_verified() {
-  lua /usr/libexec/xvcore-verify-rotation-pool "$R07_JSON" "$(getcfg pool_section youtube_leastload)" >/dev/null 2>&1
+  command -v timeout >/dev/null 2>&1 || return 1
+  timeout -k 2 15 lua /usr/libexec/xvcore-verify-rotation-pool "$R07_JSON" "$(getcfg pool_section youtube_leastload)" >/dev/null 2>&1
 }
 r07_restart_verified() {
-  local expected=$1 old new n=0
+  local expected=$1 old new n=0 snapshot
   old=$(r07_core_identity) || return 1
   [ -n "$expected" ] && r07_no_deltas &&
     [ "$expected" = "$(r07_digest /etc/config/passwall2)" ] || return 1
@@ -135,7 +136,13 @@ r07_restart_verified() {
   [ "$old" = "$(r07_core_identity)" ] || return 1
   timeout -k 5 120 /etc/init.d/passwall2 restart xvcore-refresh 9>&- >/dev/null 2>&1 || return 1
   while [ "$n" -lt 20 ]; do
-    new=$(r07_core_identity) && [ "$new" != "$old" ] && return 0
+    if new=$(r07_core_identity) && [ "$new" != "$old" ] &&
+        snapshot=$(r07_snapshot); then
+      case "$snapshot" in
+        ACTIVE\|yes\|"$new"\|"$expected"\|*|ACTIVE\|no\|"$new"\|"$expected"\|*) return 0;;
+        STANDBY\|*) return 1;;
+      esac
+    fi
     sleep 1; n=$((n+1))
   done
   return 1

@@ -77,6 +77,13 @@ return M
         path=t/name;path.write_text(data);path.chmod(0o755)
     exe("policy",'#!/bin/sh\n[ "$1" != list ] || exit 0\nexit 0\n')
     exe("speed-policy",'#!/bin/sh\nexit 0\n')
+    exe("verify",r'''#!/bin/sh
+case "$(cat "$T/verify-mode")" in
+ fail-new) ! grep -q staged "$T/config";;
+ timeout-new) if grep -q staged "$T/config"; then exit 124; fi;;
+ *) exit 0;;
+esac
+''')
     exe("restart",r'''#!/bin/sh
 printf '%s\n' "$*" >>"$T/restarts"
 [ "$*" = "restart xvcore-refresh" ] || exit 9
@@ -143,11 +150,14 @@ daemon_sleep() {
   printf '%s\n' "$1" >>"$T/sleeps"
   [ "$(wc -l <"$T/sleeps")" -lt 2 ] || exit 0
 }
-lua() {
-  if [ "$1" = "$T/verify" ]; then
-    [ "$(cat "$T/verify-mode")" != fail-new ] || ! grep -q staged "$T/config"
+lua() { command lua5.1 "$@"; }
+# Keep real timeout for service commands; the verifier uses a fixture executable.
+timeout() {
+  if [ "$4" = lua ] && [ "$5" = "$T/verify" ]; then
+    [ "$1 $2 $3" = "-k 2 15" ] || return 9
+    command timeout "$1" "$2" "$3" "$T/verify" "$6" "$7"
   else
-    command lua5.1 "$@"
+    command timeout "$@"
   fi
 }
 uci() {
@@ -199,7 +209,7 @@ esac
     def call(*args,rc=0): return run("busybox","ash",script,*args,expected=rc,env=env)
     def reset(mode="managed"):
         for path in t.glob("*"):
-            if path.name in ("guard","vless-node-curator","policy","speed-policy","restart","tx","tx-real.lua","lua","bin","shunt","direct","state","run"): continue
+            if path.name in ("guard","vless-node-curator","policy","speed-policy","verify","restart","tx","tx-real.lua","lua","bin","shunt","direct","state","run"): continue
             if path.is_file(): path.unlink()
         for sub in ("state","run"):
             for path in (t/sub).iterdir():
@@ -369,3 +379,10 @@ esac
     call("boot-recover",rc=75)
     assert len(lines("restarts"))==1
     print("PASS: interrupted rollback does not repeat restart in the same boot")
+
+    reset();put("verify-mode","timeout-new\n")
+    call("test-apply",rc=1)
+    assert len(lines("restarts"))==2 and get("config")=="original\n"
+    assert not (t/"state/tx-pending").exists()
+    assert not lines("probes")  # no expensive end-to-end check after verifier failed
+    print("PASS: bounded pool verification failure rolls back; no unrelated health check after failure")

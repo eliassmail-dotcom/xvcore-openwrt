@@ -61,7 +61,7 @@ once("  delay=$(getcfg health_recheck_delay 30); sleep \"$delay\"\n  if route_yo
 once("  log 'YouTube route outage confirmed; starting emergency reachability scan'", "  r07_gate quiet && [ \"$R07_HEALTH\" = yes ] && [ \"$R07_NOW\" = \"$health_context\" ] || return 75\n  log 'YouTube route outage confirmed; starting emergency reachability scan'")
 # Never interpret a plain successful service exit or a stale group file as proof.
 block("restore_pool() {","apply_pool() {",'''restore_pool() {
-  local before
+  local before restored_context
   r07_restore_allowed || { log 'R07 recovery refused: topology or config changed'; return 1; }
   before=$(r07_journal_hash before_hash) || return 1
   r07_stage rollback-start && r07_restore_allowed || return 1
@@ -69,7 +69,8 @@ block("restore_pool() {","apply_pool() {",'''restore_pool() {
   [ -f "$TX_PENDING" ] && [ "$(r07_digest /etc/config/passwall2)" = "$before" ] ||
     { log 'R07 rollback result not proven; no restart'; return 1; }
   r07_stage rollback-restart || return 1
-  r07_restart_verified "$before" && r07_pool_verified &&
+  r07_restart_verified "$before" && restored_context=$(r07_snapshot) &&
+    r07_pool_verified && [ "$restored_context" = "$(r07_snapshot)" ] &&
     [ "$(r07_digest /etc/config/passwall2)" = "$before" ] &&
     r07_stage rollback-verified ||
     { log 'rollback restart or verification failed; journal retained'; return 1; }
@@ -143,8 +144,14 @@ block('  txcmd prepare "$RUN_DIR/tx-before" "$RUN_DIR/tx-config/passwall2" || re
   local validation_context
   validation_context=$(r07_snapshot) || ok=0
   case "$validation_context" in ACTIVE\\|*) :;; *) ok=0;; esac
-  r07_pool_verified || { log 'validation: exact live pool verification failed'; ok=0; }
-  route_youtube_ok 3 2 15 || { log 'validation: end-to-end YouTube requests failed'; ok=0; }
+  if [ "$ok" = 1 ]; then
+    r07_pool_verified || { log 'validation: exact live pool verification failed'; ok=0; }
+    if [ "$ok" = 1 ] && [ "$validation_context" = "$(r07_snapshot)" ]; then
+      route_youtube_ok 3 2 15 || { log 'validation: end-to-end YouTube requests failed'; ok=0; }
+    else
+      ok=0
+    fi
+  fi
   if [ "$ok" = 1 ] && r07_no_deltas &&
       [ "$(r07_digest /etc/config/passwall2)" = "$(r07_journal_hash after_hash)" ] &&
       [ "$validation_context" = "$(r07_snapshot)" ] &&
