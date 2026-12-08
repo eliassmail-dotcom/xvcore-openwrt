@@ -58,7 +58,7 @@ Do not use the patchers against `/` or directly against live paths.
 7. Start Curator and inspect its first cycle in `/tmp/vless-node-curator.log`.
 8. Confirm the state directory is intact, the worker can identify the active xvcore process, and the managed URLTest pool is read correctly.
 9. Run a normal supervised measurement/rotation cycle. Confirm the worker uses the pinned core, validates the expected routing mark and does not accidentally probe a different selected node.
-10. Verify the pool and YouTube health, then perform the TV acceptance where the change can affect playback.
+10. Verify the pool and YouTube health, then perform [TV acceptance](MAINTENANCE-R05.md#6-standard-update-lifecycle) where the change can affect playback.
 
 A successful shell syntax check is not proof that the live UCI transaction, process detection or network probe works.
 

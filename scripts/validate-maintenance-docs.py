@@ -94,6 +94,11 @@ if inventory.exists():
     if "preserves" not in curator_doc or "pool-status.tsv" not in curator_doc or "preserved" not in health_doc:
         errors.append("Curator reset documentation must state that pool-status.tsv is preserved")
 
+# Keep the future TV acceptance requirement in both entry points.
+for rel in ("docs/MAINTENANCE-R05.md", "docs/ROTATION-UPDATE-R05.md"):
+    path = ROOT / rel
+    if path.is_file() and "at least 10 minutes of continuous high-quality YouTube" not in path.read_text(encoding="utf-8"):
+        errors.append(f"{rel}: missing future TV acceptance duration")
 if errors:
     print("\n".join(f"ERROR: {item}" for item in errors), file=sys.stderr)
     raise SystemExit(1)

@@ -2,7 +2,7 @@
 
 **Purpose:** one operational entry point for maintaining the live xv. Core / OpenWrt R05 installation: PassWall 2, xvcore, VLESS Node Curator and the R05 subscription-rotation layer.
 
-**Target verified by the operator:** Xiaomi AX3000T, OpenWrt 24.10.7, mediatek/filogic, aarch64 Cortex-A53. The live rotation acceptance was completed on 2026-12-01. This documents the accepted target-router configuration; it is not a claim that every candidate package or core build in this repository is a general-purpose release.
+**Target verified by Operator:** Xiaomi AX3000T, OpenWrt 24.10.7, mediatek/filogic, aarch64 Cortex-A53. The live rotation acceptance was completed on 2026-12-01. This documents the accepted target-router configuration; it is not a claim that every candidate package or core build in this repository is a general-purpose release.
 
 ## 1. Operating principles
 
@@ -133,7 +133,7 @@ Every production update follows this sequence:
 6. Run syntax checks with the correct interpreter: BusyBox `ash -n` for shell, Lua `loadfile`/compiler for Lua. Do not run `ash -n` against the Lua verifier.
 7. Run CI and isolated tests. CI does not replace target-router acceptance.
 8. Back up the target, quiesce writers, install only the approved component set and verify hashes, modes and ownership before restarting services.
-9. Perform live checks, resource monitoring, Curator cycle and TV playback where applicable.
+9. Perform live checks, resource monitoring, Curator cycle and TV playback where applicable. For every update affecting TV traffic, require at least 10 minutes of continuous high-quality YouTube playback (target 10–15 minutes), without stalls, unexpected buffering or unplanned core restarts. Record actual duration, quality and result; confirm DNS, HTTP 204 and resource floors.
 10. Update source pins / runtime inventory only after acceptance. Record the accepted commit, full hashes, device, date and test evidence.
 
 A failed patch context, unknown upstream delta, hash mismatch, syntax error, resource threshold violation, unexpected active writer or missing rollback copy is a **STOP** condition. Do not skip a failed patch step or continue with a partially patched package.

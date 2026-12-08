@@ -1,7 +1,7 @@
 name: R05 maintenance documentation
 on:
   push:
-    branches: [docs/maintenance-r05]
+    branches: [docs/maintenance-r05, feature/r05-subscription-rotation]
     paths:
       - "README.md"
       - "docs/**"

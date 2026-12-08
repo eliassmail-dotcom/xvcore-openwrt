@@ -92,7 +92,7 @@ The package update can alter more than the two known patched files through its p
 - Manual subscription refresh returns zero and does not emit `Failed or timed out`.
 - Managed URLTest pool passes the rotation verifier; pool IDs and subscription MD5 are consistent.
 - Curator resumes normal cycles; no unexplained process multiplication or resource-floor breach.
-- YouTube returns HTTP 204 and the owner confirms TV playback.
+- YouTube returns HTTP 204 and the owner confirms TV playback against the [common acceptance criteria](MAINTENANCE-R05.md#6-standard-update-lifecycle).
 - Direct traffic, DNS, firewall and management access remain healthy.
 
 Only after all checks pass may the accepted source/package pins be written to `passwall2/upstream.lock` and the runtime inventory.

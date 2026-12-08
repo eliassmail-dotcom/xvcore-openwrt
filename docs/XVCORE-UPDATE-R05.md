@@ -74,7 +74,7 @@ Perform a controlled acceptance on the target router:
 - the actual generated JSON is accepted by the candidate binary;
 - the live managed URLTest pool passes `xvcore-verify-rotation-pool`;
 - YouTube health check returns HTTP 204;
-- TV playback remains stable at the expected quality;
+- TV playback meets the [common acceptance criteria](MAINTENANCE-R05.md#6-standard-update-lifecycle);
 - direct traffic, DNS, firewall, Tailscale bypass and management access are unchanged;
 - Curator can measure, rotate and recover the pool normally;
 - no `Failed or timed out`, unexpected restart loop, OOM or unexplained process remains;

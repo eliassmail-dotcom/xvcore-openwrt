@@ -11,7 +11,7 @@ The handoff comparison reports 77 SHA-256 matches, 27 differences and two absent
 - Many LuCI templates differ only in copyright attribution; JS appears minified. Do not carry these differences forward.
 - subscribe.lua, app.sh, util_xray.lua reported identical in handoff comparison. Official subscribe.lua imports fm, and official util_sing-box.lua does not consume finalmask. Confirmed against official source.
 
-Preserve Tailscale bypass behavior via stock configuration if feasible, otherwise a separate narrowly scoped patch. Preserve current router config, test direct access independently, and test actual firewall before any switch. No blanket preservation of old cleanup/ECH/UI variants. Do not attribute changes to Minis without proof. If exact installed package provenance is needed, have installer compare pristine installed bytes and package build metadata against upstream history.
+Preserve Tailscale bypass behavior via stock configuration if feasible, otherwise a separate narrowly scoped patch. Preserve current router config, test direct access independently, and test actual firewall before any switch. No blanket preservation of old cleanup/ECH/UI variants. Do not attribute changes to the operator without proof. If exact installed package provenance is needed, have installer compare pristine installed bytes and package build metadata against upstream history.
 
 ## Update process
 Choose a tested upstream commit, verify provenance, apply patches, validate config schema with pinned core, exercise subscription import and Curator transactions, package, and perform router acceptance/rollback checks. Pin the accepted combination. Never upgrade router automatically just because upstream changes.

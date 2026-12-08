@@ -122,6 +122,7 @@ Expected behavior on the accepted live path:
 - the active URLTest pool is valid and the verifier returns `rc=0`;
 - the Curator worker resumes normal cycles;
 - no `Failed or timed out`, stuck lock, orphaned process or unexplained restart remains.
+- future acceptance requires at least 10 minutes of continuous high-quality YouTube TV playback (target 10–15 minutes), without stalls, unexpected buffering or unplanned core restarts; record actual duration, quality and outcome. See [the common acceptance criteria](MAINTENANCE-R05.md#6-standard-update-lifecycle).
 
 The standalone verifier accepts the active generated runtime JSON path and pool section as arguments:
 
@@ -150,7 +151,7 @@ The refresh helper performs its own configuration rollback after a failed runtim
 
 The operator confirmed the following on the target router:
 
-- TV YouTube playback passed. During playback the stream used the tunnel/WWAN uplink; the observed burst reached approximately 7.2 MiB/s (about 58 Mbit/s), with approximately 21 Mbit/s average.
+- TV YouTube playback passed (exact duration was not recorded). During playback the stream used the tunnel/WWAN uplink; the observed burst reached approximately 7.2 MiB/s (about 58 Mbit/s), with approximately 21 Mbit/s average.
 - Curator correctly deferred work while traffic was active.
 - MemAvailable was approximately 94 MiB under the reported TV workload; YouTube health returned HTTP 204 in approximately 0.23 seconds.
 - After the full measurement reset, Curator rebuilt fresh history: 31/31 nodes OK, 21 nodes above 40 Mbit/s, and top measured values of 172/172/162 Mbit/s.
