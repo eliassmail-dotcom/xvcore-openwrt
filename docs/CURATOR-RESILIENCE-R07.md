@@ -1,8 +1,8 @@
-# R07 Curator resilience — controlled live acceptance candidate
+# R07 Curator resilience — accepted target configuration
 
 Related: #6. R05 baseline 7585401740397571773bef9a16ac93dd40388a2e.
 Evidence fixture: 6bcbc8f16042ea960e4ea6d4ed48e59c00ed0545 (operator-sanitized; never deploy or package fixture).
-Independent offline review on the exact live-source copies passed (PR #9, reviewed commit 1f4f1c6). This candidate is eligible only for a controlled installation by the operator with the owner's explicit agreement and protected rollback. Production acceptance and merge remain pending live results.
+Independent offline review on the exact live-source copies passed (PR #9, reviewed commit 1f4f1c6). This candidate is eligible only for a controlled installation by the operator with the owner's explicit agreement and protected rollback. Independent live acceptance completed 2026-12-09; see final acceptance record below. This is target-specific acceptance, not a universal release.
 
 ## Incident diagnosis
 
@@ -20,7 +20,7 @@ The current shunt fixture explicitly routes YouTube via a separate node; the man
 - A persistent breaker reserves a mutation before prepare, up to 2, and survives daemon restart. Cooldown is at least 1800s; expiry alone never rearms. Automatic recovery requires an observed managed-route outage followed by verified managed-route recovery; if unprovable, an explicit controlled rearm is required. Successful committed transactions clear the consecutive failure budget. Missing/corrupt state fails closed. No UCI writes in standby/wait.
 - Failed emergency scan retry suppression is fixed at 1800 seconds in R07. The former UCI `emergency_retry_cooldown` setting is no longer consulted. This scan interval is distinct from the persistent mutation-budget breaker: time expiry alone never rearms that breaker.
 - Separate boot recovery with one automatic attempt per journal and no automatic restart/restore for ambiguous transactions created in the current boot; ambiguous restarts retain the journal. Ordinary scheduler/worker does not automatically roll back pending transactions. Restore requires matching before/after hash and active topology; exact pool verification (15s timeout, 2s kill grace), changed core identity, fresh ACTIVE topology and stable config/JSON identity required before clearing. Managed restart is bounded to 120s plus 5s kill grace and up to 20s for new process readiness. Each end-to-end YouTube request is bounded to 15s (three requests); do not launch them after topology or pool verification fails. A timeout does not prove descendants stopped; no automatic second restart after ambiguous outcome. Extend the original v1 journal with optional r07 phase metadata (phase, boot ID, process identity, timestamp). Legacy v1 records remain readable; prepare/apply/recover/clear retain their durable compare-before-write semantics. The worker records restart intent and verified new identity before allowing clear. Sidecar remains a diagnostic summary; the journal is authoritative while pending.
-- The original transaction library is now included in the offline test path with host filesystem adapters for nixio/nixio.fs and cjson for luci.jsonc. Actual target service behavior, real OpenWrt bindings, power-loss durability and concurrent external writers still require independent reviewer verification. Do not treat this candidate as generally accepted production.
+- The original transaction library is now included in the offline test path with host filesystem adapters for nixio/nixio.fs and cjson for luci.jsonc. Target service behavior was independently accepted on the specified device. Actual power-loss durability and destructive failure injection remain outside the live evidence; do not generalize this acceptance to arbitrary targets or concurrent external writers.
 
 ## Offline review procedure
 
@@ -43,3 +43,24 @@ Installation and live tests remain the independent operator's responsibility aft
 The operator installed the six R07 files and verified zero mutations while Curator remained in WAIT_READY. Root cause: target BusyBox lacks stat (and getconf), while date -r FILE +%s is supported. The guard now obtains config mtime with date -r, retaining arm64 USER_HZ=100 fallback, timestamp sanity checks, and fail-closed behavior on absent/unreadable/invalid timestamps. No relaxation of topology or transaction gates. CI runs the real freshness/snapshot function with a restricted PATH lacking stat/getconf, actual BusyBox date and an arm64 uname fixture. It also simulates stale, missing and malformed timestamps.
 
 Windows core.autocrlf can convert kit assets to CRLF. The offline patcher now normalizes guard/topology asset line endings to LF and refuses any generated runtime file containing CR; source pin checks remain on original bytes. CI compares all six generated files against the LF reference after a simulated CRLF checkout. For an already installed R07 candidate whose other five files were verified as LF, replace only the guard using the verified new kit; stop Curator, check no pending transaction/active refresh, back up guard, verify bytes/mode/ash syntax, and restart Curator. Preserve breaker, state and all other runtime files. Check actual date -r support before restarting; if unavailable or invalid, stop acceptance and retain WAIT_READY. Then resume the existing acceptance checklist. No runtime installation or acceptance is implied by CI.
+
+## Final target acceptance — 2026-12-09
+
+Operator's [final review](https://github.com/eliassmail-dotcom/xvcore-openwrt/pull/9#pullrequestreview-6254853423): 12/12 checklist items accepted, with explicitly approved deviations. Target: Xiaomi AX3000T, OpenWrt 24.10.7. Accepted runtime patch source: cef4209bc8a4ae4936070b3fd3206bb5a640b3c7 (initial six-file installation at 1f4f1c6 plus guard hotfix; LF checked). Canonical [installation kit](https://github.com/eliassmail-dotcom/xvcore-openwrt/actions/runs/48155188892/artifacts/16212168772), ZIP SHA-256 3182584abbdf7f334b338ff6acc203e514ff3c85c99bc371a9f215b94644bd06. Later documentation/CI metadata changes do not change runtime bytes.
+
+| Acceptance item | Operator-reported outcome |
+| --- | --- |
+| Protected backup, one-time breaker initialization, six-file install | PASS; hashes, syntax and permissions checked; no-clobber state |
+| Direct-node bypass | PASS; STANDBY in ~20s, five samples across ~4.5 min, one transition log, no Curator mutation, probe or core restart |
+| Return to shunt | PASS; STANDBY -> WAIT_READY (~40s) -> ACTIVE; actual runtime readiness checked |
+| Normal operation | PASS; overnight stability, planned pool updates, measured 87–174 Mbit/s, no unintended Curator-triggered restart |
+| Snapshot overhead | PASS; ~100 ms per call, Lua topology ~33 ms |
+| Persistent breaker | PASS; unchanged across Curator restart |
+| Recovery | PASS; naturally occurring SPEED_DEGRADED, one-confirm recovery and durable successful transaction |
+| R05 actual subscription rotation | PASS; changed provider content, 37 nodes, rc=0 in 22s, verified core restart and pool rebuild; no R07 interference |
+| Resources | PASS; final operator message reports 92–101 MiB MemAvailable, 22.3 MiB free overlay; above floors |
+| TV | PASS with owner-approved deviation; high quality, ~9 Mbit/s average, no core restart during monitored session, traffic-active deferral |
+
+**Explicit acceptance limits:** TV monitored for 3 minutes rather than the standard minimum 10 minutes, supplemented by owner viewing and reported overnight stability. Future acceptance duration remains unchanged. Natural successful recovery does not prove two failed mutations, actual timeout/rollback or physical power-loss recovery on the live device; those failure paths were covered in host CI, not deliberately injected in production. Exact historical journal interruption remains unproven. Final operator report confirms ACTIVE, managed three-node pool, tunnel DNS and breaker v1 0 0 0. No rollback required. Issue #7 (durable DNS protection) and #8 (logging) remain independent work.
+
+PR run 48155203222 records synthetic tested merge commit ebcffb97 rather than source HEAD cef4209; both identities are valid. Canonical target kit is the push artifact above. Future R07 artifacts distinguish source commit and tested checkout SHA while retaining COMMIT as the actual tested checkout. The single-ACL assumption and fixed failed-scan interval remain as documented.

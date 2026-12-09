@@ -1,7 +1,7 @@
 name: R07 Curator resilience
 on:
   push:
-    branches: [feature/r07-curator-resilience]
+    branches: [feature/r07-curator-resilience, feature/r05-subscription-rotation]
   pull_request:
     branches: [feature/r05-subscription-rotation]
     paths:
@@ -9,6 +9,8 @@ on:
       - "scripts/patch-curator-r07.py"
       - "tests/curator-r07.py"
       - "tests/r07-host/**"
+      - "docs/CURATOR-RESILIENCE-R07.md"
+      - "deployment/r07-runtime-inventory.lock"
       - ".github/workflows/curator-r07.yml"
 permissions:
   contents: read
@@ -36,13 +38,20 @@ jobs:
           python3 tests/curator-r07.py "$RUNNER_TEMP/r07-root" r07-evidence/evidence/2026-12-08-incident
           git diff --check
       - name: Package offline review patch (no evidence or runtime source)
+        env:
+          SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -eux
           mkdir -p dist/scripts dist/curator-r07 dist/docs
           cp scripts/patch-curator-r07.py dist/scripts/
           cp curator-r07/guard.sh curator-r07/topology.lua curator-r07/tx_patch.py dist/curator-r07/
           cp docs/CURATOR-RESILIENCE-R07.md dist/docs/
-          printf '%s\n' "$GITHUB_SHA" > dist/COMMIT
+          tested_commit=$(git rev-parse HEAD)
+          test "$tested_commit" = "$GITHUB_SHA"
+          printf '%s\n' "$tested_commit" > dist/COMMIT
+          printf '%s\n' "$tested_commit" > dist/TESTED_COMMIT
+          printf '%s\n' "$SOURCE_COMMIT" > dist/SOURCE_COMMIT
+          cp deployment/r07-runtime-inventory.lock dist/
           (cd dist && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
