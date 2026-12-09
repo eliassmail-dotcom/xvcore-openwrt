@@ -1,0 +1,18 @@
+# R07 accepted target overlay on historical R05 inventory (do not use R05 worker hash as current runtime hash).
+# Only confirmed values. Operator checked all six installed files but did not publish five full post-patch digests.
+inventory_completeness=partial-target-overlay
+accepted_runtime_source=cef4209bc8a4ae4936070b3fd3206bb5a640b3c7
+accepted_date=2026-12-09
+acceptance_review=6254853423
+acceptance_status=operator-pass-with-documented-deviations
+base_inventory=deployment/r05-runtime-inventory.lock
+base_runtime_source=7585401740397571773bef9a16ac93dd40388a2e
+canonical_artifact_id=16212168772
+canonical_artifact_run=48155188892
+canonical_artifact_sha256=3182584abbdf7f334b338ff6acc203e514ff3c85c99bc371a9f215b94644bd06
+runtime_guard_sha256=03d68f83a66d924845bbffdf978f68ef3b99a286d51454aba416d4d969f9e892
+runtime_worker_sha256=pending-operator-full-live-hash
+runtime_init_sha256=pending-operator-full-live-hash
+runtime_tx_cli_sha256=pending-operator-full-live-hash
+runtime_tx_lua_sha256=pending-operator-full-live-hash
+runtime_topology_sha256=pending-operator-full-live-hash

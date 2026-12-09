@@ -1,0 +1,60 @@
+name: R07 Curator resilience
+on:
+  push:
+    branches: [feature/r07-curator-resilience, feature/r05-subscription-rotation]
+  pull_request:
+    branches: [feature/r05-subscription-rotation]
+    paths:
+      - "curator-r07/**"
+      - "scripts/patch-curator-r07.py"
+      - "tests/curator-r07.py"
+      - "tests/r07-host/**"
+      - "docs/CURATOR-RESILIENCE-R07.md"
+      - "deployment/r07-runtime-inventory.lock"
+      - ".github/workflows/curator-r07.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: 6bcbc8f16042ea960e4ea6d4ed48e59c00ed0545
+          path: r07-evidence
+          persist-credentials: false
+      - name: Patch actual sanitized worker and init fixture offline
+        run: |
+          set -eux
+          test "$(git -C r07-evidence rev-parse HEAD)" = 6bcbc8f16042ea960e4ea6d4ed48e59c00ed0545
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1 lua-cjson busybox
+          cp -a r07-evidence/evidence/2026-12-08-incident/sources "$RUNNER_TEMP/r07-root"
+          python3 scripts/patch-curator-r07.py --fixture "$RUNNER_TEMP/r07-root"
+      - name: Regression tests on actual worker and A/B live JSON
+        run: |
+          set -eux
+          python3 tests/curator-r07.py "$RUNNER_TEMP/r07-root" r07-evidence/evidence/2026-12-08-incident
+          git diff --check
+      - name: Package offline review patch (no evidence or runtime source)
+        env:
+          SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eux
+          mkdir -p dist/scripts dist/curator-r07 dist/docs
+          cp scripts/patch-curator-r07.py dist/scripts/
+          cp curator-r07/guard.sh curator-r07/topology.lua curator-r07/tx_patch.py dist/curator-r07/
+          cp docs/CURATOR-RESILIENCE-R07.md dist/docs/
+          tested_commit=$(git rev-parse HEAD)
+          test "$tested_commit" = "$GITHUB_SHA"
+          printf '%s\n' "$tested_commit" > dist/COMMIT
+          printf '%s\n' "$tested_commit" > dist/TESTED_COMMIT
+          printf '%s\n' "$SOURCE_COMMIT" > dist/SOURCE_COMMIT
+          cp deployment/r07-runtime-inventory.lock dist/
+          (cd dist && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xvcore-r07-curator-resilience-DRAFT
+          path: dist/
+          if-no-files-found: error
