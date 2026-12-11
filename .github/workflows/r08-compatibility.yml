@@ -1,0 +1,102 @@
+name: R08 OpenWrt 25.12 compatibility gates
+on:
+  push:
+    branches: [feature/r08-openwrt-25.12]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  passwall:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch and patch pinned upstream
+        run: |
+          set -eux
+          git clone --depth 1 --branch 26.12.1-1 https://github.com/Openwrt-Passwall/openwrt-passwall2.git /tmp/pw
+          test "$(git -C /tmp/pw rev-parse HEAD)" = 73964c0cc6e7adddfa96a728515c5a7eb936dd0c
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1 lua-cjson busybox
+          python3 scripts/patch-passwall.py /tmp/pw
+          python3 scripts/patch-node-compat.py --upstream /tmp/pw
+          python3 scripts/patch-subscription-rotation.py --upstream /tmp/pw
+      - name: Regression tests
+        run: |
+          set -eux
+          sub=/tmp/pw/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua
+          luac5.1 -p "$sub"
+          luac5.1 -p passwall2/xvcore_rotation.lua
+          luac5.1 -p luci-app-xvcore/root/usr/libexec/xvcore-verify-rotation-pool
+          busybox sh -n luci-app-xvcore/root/usr/libexec/xvcore-refresh-rotation
+          lua5.1 tests/transport.lua
+          lua5.1 tests/node-compat.lua
+          python3 tests/probe.py
+          python3 tests/subscribe-refresh.py "$sub"
+          python3 tests/subscribe-batch.py "$sub"
+          python3 tests/subscribe-rotation.py "$sub"
+          lua5.1 tests/rotation-seed.lua
+          lua5.1 tests/rotation-native-uci.lua
+          python3 tests/rotation-apply.py
+          python3 tests/rotation-subscribe-order.py "$sub"
+          python3 tests/rotation-restart-lock.py /tmp/pw/luci-app-passwall2/root/etc/init.d/passwall2
+          git -C /tmp/pw diff --check
+      - name: Package review candidate (no private files)
+        run: |
+          set -eux
+          mkdir -p dist/overlay/usr/share/passwall2 dist/overlay/usr/lib/lua/luci/passwall2 dist/overlay/usr/libexec dist/overlay/etc/init.d dist/scripts
+          cp /tmp/pw/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua dist/overlay/usr/share/passwall2/
+          cp /tmp/pw/luci-app-passwall2/root/etc/init.d/passwall2 dist/overlay/etc/init.d/
+          cp passwall2/xvcore_rotation.lua dist/overlay/usr/lib/lua/luci/passwall2/
+          cp luci-app-xvcore/root/usr/libexec/xvcore-{refresh-rotation,verify-rotation-pool} dist/overlay/usr/libexec/
+          cp scripts/patch-subscription-rotation.py dist/scripts/
+          cp docs/SUBSCRIPTION-ROTATION-R05.md dist/
+          printf '%s\n' "$GITHUB_SHA" > dist/COMMIT
+          (cd dist && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xvcore-r08-passwall-review
+          path: dist/
+          if-no-files-found: error
+  curator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: 6bcbc8f16042ea960e4ea6d4ed48e59c00ed0545
+          path: r07-evidence
+          persist-credentials: false
+      - name: Patch actual sanitized worker and init fixture offline
+        run: |
+          set -eux
+          test "$(git -C r07-evidence rev-parse HEAD)" = 6bcbc8f16042ea960e4ea6d4ed48e59c00ed0545
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1 lua-cjson busybox
+          cp -a r07-evidence/evidence/2026-12-08-incident/sources "$RUNNER_TEMP/r07-root"
+          python3 scripts/patch-curator-r07.py --fixture "$RUNNER_TEMP/r07-root"
+      - name: Regression tests on actual worker and A/B live JSON
+        run: |
+          set -eux
+          python3 tests/curator-r07.py "$RUNNER_TEMP/r07-root" r07-evidence/evidence/2026-12-08-incident
+          git diff --check
+      - name: Package offline review patch (no evidence or runtime source)
+        env:
+          SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eux
+          mkdir -p dist/scripts dist/curator-r07 dist/docs
+          cp scripts/patch-curator-r07.py dist/scripts/
+          cp curator-r07/guard.sh curator-r07/topology.lua curator-r07/tx_patch.py dist/curator-r07/
+          cp docs/CURATOR-RESILIENCE-R07.md dist/docs/
+          tested_commit=$(git rev-parse HEAD)
+          test "$tested_commit" = "$GITHUB_SHA"
+          printf '%s\n' "$tested_commit" > dist/COMMIT
+          printf '%s\n' "$tested_commit" > dist/TESTED_COMMIT
+          printf '%s\n' "$SOURCE_COMMIT" > dist/SOURCE_COMMIT
+          cp deployment/r07-runtime-inventory.lock dist/
+          (cd dist && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xvcore-r08-curator-regression
+          path: dist/
+          if-no-files-found: error
