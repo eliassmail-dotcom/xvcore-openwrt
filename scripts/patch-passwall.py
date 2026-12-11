@@ -5,7 +5,7 @@ p=argparse.ArgumentParser()
 p.add_argument("upstream", type=pathlib.Path)
 a=p.parse_args()
 root=a.upstream
-pin="8900ebcb1daeffce1aabe069b6b5af96901e5ffc"
+pin="73964c0cc6e7adddfa96a728515c5a7eb936dd0c"
 if subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()!=pin:
     raise SystemExit("Unexpected upstream commit")
 path=root/"luci-app-passwall2/luasrc/passwall2/util_sing-box.lua"
