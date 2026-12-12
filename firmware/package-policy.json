@@ -43,7 +43,9 @@
     "wpad-basic-mbedtls",
     "kmod-nft-core",
     "kmod-nft-fib",
-    "kmod-nft-offload"
+    "kmod-nft-offload",
+    "luci-ssl",
+    "iwinfo"
   ],
   "remove_default": [
     "dnsmasq",
@@ -84,7 +86,15 @@
     "kmod-nft-offload",
     "kmod-nft-nat",
     "kmod-nft-socket",
-    "kmod-nft-tproxy"
+    "kmod-nft-tproxy",
+    "luci-ssl",
+    "px5g-mbedtls",
+    "libustream-mbedtls",
+    "luci-app-package-manager",
+    "iwinfo",
+    "libiwinfo",
+    "libiwinfo-data",
+    "rpcd-mod-iwinfo"
   ],
   "overlay_floor_kib": 10240,
   "ram_early_stop_kib": 51200,
@@ -120,6 +130,14 @@
     "kmod-nft-offload",
     "kmod-nft-nat",
     "kmod-nft-socket",
-    "kmod-nft-tproxy"
+    "kmod-nft-tproxy",
+    "luci-ssl",
+    "px5g-mbedtls",
+    "libustream-mbedtls",
+    "luci-app-package-manager",
+    "iwinfo",
+    "libiwinfo",
+    "libiwinfo-data",
+    "rpcd-mod-iwinfo"
   ]
 }
