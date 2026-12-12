@@ -15,6 +15,9 @@ for required in \
     echo "migration-plan.example missing: $required" >&2; exit 1;
   }
 done
+if grep -Fxq "S etc/config/vless-node-curator" "$base/migration-plan.example"; then
+  echo "Curator private UCI must be F replacement, not S snapshot" >&2; exit 1
+fi
 [ -f "$engine" ] && [ -f "$watchdog" ] && [ "$(id -u)" = 0 ] || exit 1
 root=""; dir=""; wp=""
 cleanup(){
