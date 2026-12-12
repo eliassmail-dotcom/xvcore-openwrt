@@ -109,6 +109,10 @@ jobs:
             sed -i "/^CONFIG_${sym}=/d; /^# CONFIG_${sym} is not set$/d" .config
             printf '# CONFIG_%s is not set\n' "$sym" >> .config
           done
+          # The published SDK seed also contains explicit selections for every
+          # kmod; clear those inherited entries so defconfig re-adds only true
+          # dependencies of the selected userspace packages.
+          sed -i '/^CONFIG_PACKAGE_kmod-[^=]*=/d; /^CONFIG_DEFAULT_kmod-[^=]*=/d' .config
           make defconfig
           grep -q '^CONFIG_USE_APK=y' .config
           for sym in ALL_NONSHARED ALL_KMODS ALL; do
