@@ -131,6 +131,13 @@ jobs:
           for p in xvcore luci-app-passwall2 luci-app-xvcore vless-node-curator geoview tcping chinadns-ng; do
             grep -q "^CONFIG_PACKAGE_$p=[my]" .config
           done
+          # The stripped SDK cannot rebuild OpenWrt's Lua runtime source tree.
+          # These are runtime dependencies resolved from the official Image Builder
+          # package repository; do not select/build them as target APKs here.
+          for p in luci-base luci-compat luci-lib-jsonc luci-lua-runtime ucode-mod-lua; do
+            sed -i "/^CONFIG_PACKAGE_$p=/d; /^# CONFIG_PACKAGE_$p is not set$/d" .config
+            printf '# CONFIG_PACKAGE_%s is not set\n' "$p" >> .config
+          done
           # dnsmasq Kconfig exposes variant/provider selection differently from the final APK manifest;
           # the Image Builder manifest is the authoritative gate for dnsmasq-full vs plain dnsmasq.
           for p in xray-core sing-box tailscale v2ray-geoip v2ray-geosite haproxy shadowsocks-rust-sslocal shadowsocks-rust-ssserver shadowsocksr-libev-ssr-local shadowsocksr-libev-ssr-redir shadowsocksr-libev-ssr-server simple-obfs simple-obfs-client v2ray-plugin; do
