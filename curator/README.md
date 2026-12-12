@@ -34,7 +34,7 @@ inclusion into the custom OpenWrt image.
 4. The ONLY personal token found was the subscription group name
    ("GruVPN"), always as a UCI fallback default (`uci get ... or
    "GruVPN"` style). It was mechanically substituted with "Nodes" in the
-   published files; 10 of 15 files are byte-identical to live, the other
+   published files; 9 of 15 files are byte-identical to live, the other
    6 differ ONLY in this token (substitution counts per file are listed
    in MANIFEST.tsv; a diff of published vs live shows no other changes).
 5. The runtime state directory `/etc/vless-node-curator/` is NOT part of
