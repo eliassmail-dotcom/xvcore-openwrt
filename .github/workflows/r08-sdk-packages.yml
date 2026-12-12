@@ -127,7 +127,6 @@ jobs:
           CONFIG_PACKAGE_libblobmsg-json=y
           CONFIG_PACKAGE_libuci=y
           CONFIG_PACKAGE_uci=y
-          CONFIG_PACKAGE_libuci-lua=y
           CONFIG_PACKAGE_xvcore=m
           CONFIG_PACKAGE_luci-app-passwall2=m
           CONFIG_PACKAGE_luci-app-xvcore=m
@@ -207,7 +206,6 @@ jobs:
           grep -q "^CONFIG_PACKAGE_libblobmsg-json=y" .config
           grep -q "^CONFIG_PACKAGE_libuci=y" .config
           grep -q "^CONFIG_PACKAGE_uci=y" .config
-          grep -q "^CONFIG_PACKAGE_libuci-lua=y" .config
           grep -q "^CONFIG_PACKAGE_libubus=y" .config
           grep -q "^CONFIG_PACKAGE_ubusd=y" .config
           # Stage the target development interfaces needed by LuCI's ucode-mod-lua.
