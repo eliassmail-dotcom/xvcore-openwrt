@@ -7,6 +7,9 @@ on:
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: r08-imagebuilder-sizing-proof
+  cancel-in-progress: true
 jobs:
   proof:
     runs-on: ubuntu-24.04
