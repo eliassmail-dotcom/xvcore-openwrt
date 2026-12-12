@@ -59,7 +59,8 @@
     "^v2ray-plugin$",
     "^luci-app-attendedsysupgrade$",
     "^owut$",
-    "^luci-i18n-.*-(?!ru$)[a-z]{2}(?:[-_][a-zA-Z]+)?$"
+    "^luci-i18n-.*-(?!ru$)[a-z]{2}(?:[-_][a-zA-Z]+)?$",
+    "^luci-app-(?:shadowsocks|ssr)"
   ],
   "required_final": [
     "xvcore",
