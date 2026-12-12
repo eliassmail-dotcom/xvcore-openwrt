@@ -13,6 +13,19 @@ Retain GeoView, dnsmasq-full, official base networking, recovery and Russian UI.
 Keep rollback firmware and private configuration off-device. Never remove
 packages or modify UCI on the live router during this build.
 
+The approved image explicitly retains `mdns-repeater` for the production
+AirPlay discovery bridge between `br-lan` and `phy1-sta0`, plus
+`wpad-basic-mbedtls` (SAE/WPA3) and the nftables modules used by PassWall:
+`kmod-nft-core`, `kmod-nft-fib`, `kmod-nft-nat`, `kmod-nft-offload`,
+`kmod-nft-socket` and `kmod-nft-tproxy`.
+
+The stock `mdns_repeater` config is only a package default and must NOT
+replace the private live config. During migration, restore the backed-up
+`/etc/config/mdns_repeater` (the approved interface pair is
+`br-lan` ↔ `phy1-sta0`), then explicitly enable/start
+`/etc/init.d/mdns-repeater`. Validate AirPlay discovery and playback on the
+TV and soundbar after the bridge is active.
+
 ## Verified inputs
 
 - Image Builder and SDK archives are SHA-256 pinned in `package-policy.json`.
@@ -65,5 +78,6 @@ the live router is authorized. The final image remains non-deployable until:
 2. package/signature/manifest and UBI size checks pass;
 3. GLM completes B107 runtime compatibility and resource gates;
 4. selective private configuration restore and full rollback are independently
-   verified, with at least 10 MiB overlay free at every persistent-write stage;
+   verified, including the private mDNS bridge config and AirPlay discovery,
+   with at least 10 MiB overlay free at every persistent-write stage;
 5. the owner gives a separate GO for device migration.
