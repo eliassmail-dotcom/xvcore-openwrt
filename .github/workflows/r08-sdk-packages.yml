@@ -80,10 +80,11 @@ jobs:
           grep '^src-git ' packaging/feeds.lock > "$sdk/feeds.conf"
           cd "$sdk"
           ./scripts/feeds update -a
-          ./scripts/feeds install -a
-          for package in geoview tcping chinadns-ng; do
-            ./scripts/feeds install -f -p passwall_packages "$package"
-          done
+          # Install only build-time feed sources. Installing every LuCI/Packages
+          # app pulls unrelated packages (e.g. weechat) with cyclic Kconfig deps.
+          ./scripts/feeds install -f -p luci luci-base
+          ./scripts/feeds install -f -p packages golang luarocks
+          ./scripts/feeds install -f -p passwall_packages geoview tcping chinadns-ng
           test "$(git -C feeds/passwall_packages rev-parse HEAD)" = 21737c8705fee0f8deaf95acc024fce5038b68cd
           while read -r kind name spec; do
             test "$(git -C "feeds/$name" rev-parse HEAD)" = "${spec##*^}"
