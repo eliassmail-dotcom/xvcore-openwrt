@@ -38,7 +38,12 @@
     "luci-compat",
     "luci-lib-jsonc",
     "lyaml",
-    "unzip"
+    "unzip",
+    "mdns-repeater",
+    "wpad-basic-mbedtls",
+    "kmod-nft-core",
+    "kmod-nft-fib",
+    "kmod-nft-offload"
   ],
   "remove_default": [
     "dnsmasq",
@@ -70,7 +75,16 @@
     "vless-node-curator",
     "geoview",
     "tcping",
-    "chinadns-ng"
+    "chinadns-ng",
+    "dnsmasq-full",
+    "mdns-repeater",
+    "wpad-basic-mbedtls",
+    "kmod-nft-core",
+    "kmod-nft-fib",
+    "kmod-nft-offload",
+    "kmod-nft-nat",
+    "kmod-nft-socket",
+    "kmod-nft-tproxy"
   ],
   "overlay_floor_kib": 10240,
   "ram_early_stop_kib": 51200,
