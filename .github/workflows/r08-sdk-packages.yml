@@ -121,6 +121,11 @@ jobs:
           for p in xray-core sing-box tailscale v2ray-geoip v2ray-geosite haproxy shadowsocks-rust-sslocal shadowsocks-rust-ssserver shadowsocksr-libev-ssr-local shadowsocksr-libev-ssr-redir shadowsocksr-libev-ssr-server simple-obfs simple-obfs-client v2ray-plugin; do
             if grep -q "^CONFIG_PACKAGE_$p=[my]" .config; then echo "Unexpected selection $p"; exit 1; fi
           done
+          # LuaRocks host configure expects the SDK's host Lua under staging_dir/hostpkg/bin.
+          # Build it explicitly before LuCI/PassWall host tooling is evaluated.
+          make -j2 V=s package/utils/lua/host/compile
+          test -x staging_dir/hostpkg/bin/lua
+          test -x staging_dir/hostpkg/bin/luac
           make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
           make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
           make package/index
