@@ -1,0 +1,131 @@
+#!/bin/sh
+# Reset measurement state only; preserve configuration, pool, journal and emergency hold.
+set -u
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+STATUS=/tmp/vless-node-curator-reset.status
+RESET_LOCK=/var/run/vless-node-curator-reset.flock
+MAIN_LOCK=/var/run/vless-node-curator.flock
+PENDING=/etc/vless-node-curator/tx-pending
+PIDFILE=/var/run/vless-node-curator-worker.pid
+SERVICE=/etc/init.d/vless-node-curator
+stopped=0
+finished=0
+mainlocked=0
+loglocked=0
+tmpstatus="$STATUS.tmp.$$"
+status() { printf '%s — %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >"$tmpstatus" && mv -f "$tmpstatus" "$STATUS"; }
+exec 8>"$RESET_LOCK"
+flock -n 8 || exit 75
+# Serialize with rc.common itself. It reuses inherited descriptor 1000, so
+# stop/start below do not deadlock, while an external reload waits until done.
+exec 1000>/var/lock/procd_vless-node-curator.lock
+flock -n 1000 || { status 'Сброс отменён: выполняется другая операция со службой.'; exit 75; }
+on_exit() {
+  rc=$?; trap - EXIT
+  if [ "$loglocked" -eq 1 ]; then flock -u 7; exec 7>&-; fi
+  if [ "$mainlocked" -eq 1 ]; then flock -u 9; exec 9>&-; fi
+  if [ "$rc" -ne 0 ]; then
+    if [ "$finished" -eq 0 ]; then status 'Сброс не завершён. Проверьте системный журнал.' || :; fi
+    if [ "$stopped" -eq 1 ] && [ ! -e "$PENDING" ]; then "$SERVICE" start >/dev/null 2>&1 || :; fi
+  fi
+  rm -f "$tmpstatus"
+  exit "$rc"
+}
+trap on_exit EXIT
+trap 'exit 143' HUP INT TERM
+fail() { status "$1" || :; finished=1; logger -t vless-node-curator -- "$1"; exit 1; }
+status 'Сброс: проверка и остановка задач…' || exit 1
+for cfg in vless-node-curator passwall2; do
+  [ -z "$(uci -q changes "$cfg")" ] || fail 'Сброс отменён: есть несохранённые изменения куратора или PassWall.'
+  for staged in /tmp/run/rpcd/uci-*/"$cfg"; do
+    [ ! -s "$staged" ] || fail 'Сброс отменён: есть несохранённые изменения куратора или PassWall.'
+  done
+done
+check_path() {
+  value=$(uci -q get "vless-node-curator.main.$1" || true)
+  [ -n "$value" ] || value=$2
+  [ "$value" = "$2" ] || fail 'Сброс отменён: изменены пути файлов состояния; нужна ручная проверка.'
+}
+check_path state_file /etc/vless-node-curator/state.tsv
+check_path last_run_file /etc/vless-node-curator/last_run
+check_path fallback_last_file /etc/vless-node-curator/fallback-last
+check_path log_file /tmp/vless-node-curator.log
+[ ! -L /tmp/vless-node-curator.log ] || fail 'Сброс отменён: файл журнала является ссылкой.'
+for f in /etc/vless-node-curator/state.tsv /etc/vless-node-curator/last_run /etc/vless-node-curator/fallback-last /etc/vless-node-curator/last_scope; do
+  [ ! -L "$f" ] || fail 'Сброс отменён: файл состояния является ссылкой.'
+done
+[ ! -e "$PENDING" ] || fail 'Сброс отложен: есть незавершённая транзакция. Дождитесь её завершения.'
+worker_alive() {
+  p=$(cat "$PIDFILE" 2>/dev/null || true)
+  case "$p" in ''|*[!0-9]*|0) return 1;; esac
+  [ -r "/proc/$p/cmdline" ] || return 1
+  tr '\0' ' ' <"/proc/$p/cmdline" 2>/dev/null | grep -Fq 'vless-node-curator worker'
+}
+instances_stopped() {
+  payload=$(ubus call service list '{"name":"vless-node-curator"}' 2>/dev/null) || return 1
+  if printf '%s\n' "$payload" | jsonfilter -e '@["vless-node-curator"].instances.*.running' | grep -qx true; then return 1; fi
+  return 0
+}
+stopped=1
+"$SERVICE" stop >/dev/null 2>&1 || fail 'Не удалось остановить службу; результаты сохранены.'
+if worker_alive; then kill -TERM -- "-$p" 2>/dev/null || :; fi
+n=0
+while :; do
+  if instances_stopped && ! worker_alive && flock -n "$MAIN_LOCK" true; then break; fi
+  [ "$n" -lt 110 ] || fail 'Задачи не остановились; результаты сохранены. Служба запускается заново.'
+  [ "$n" -ne 10 ] || status 'Сброс: ожидается завершение задач (до двух минут)…'
+  sleep 1; n=$((n+1))
+done
+exec 9>"$MAIN_LOCK"
+flock -n 9 || fail 'Сброс отменён: служба занята; результаты сохранены.'
+mainlocked=1
+[ ! -e "$PENDING" ] || fail 'Сброс отменён: сохранён незавершённый журнал транзакции.'
+for p in $(pidof xray sing-box xvcore 2>/dev/null || true); do
+  if [ -r "/proc/$p/cmdline" ] && tr '\0' ' ' <"/proc/$p/cmdline" | grep -Fq '/tmp/etc/passwall2/vnc_'; then kill -TERM "$p" 2>/dev/null || :; fi
+done
+n=0
+while :; do
+  alive=0
+  for p in $(pidof xray sing-box xvcore 2>/dev/null || true); do
+    if tr '\0' ' ' 2>/dev/null <"/proc/$p/cmdline" | grep -Fq '/tmp/etc/passwall2/vnc_'; then alive=1; fi
+  done
+  [ "$alive" = 1 ] || break
+  [ "$n" -lt 5 ] || fail 'Сброс отложен: измерительный процесс ещё завершается.'
+  sleep 1; n=$((n+1))
+done
+exec 7>/var/run/vless-node-curator-log.flock
+flock -n 7 || fail 'Сброс отложен: журнал занят; результаты сохранены.'
+loglocked=1
+status 'Сброс: очистка результатов измерений и журнала…' || exit 1
+rm -f /etc/vless-node-curator/state.tsv /etc/vless-node-curator/last_run /etc/vless-node-curator/fallback-last /etc/vless-node-curator/last_scope /tmp/vless-node-curator-needs-confirm "$PIDFILE" /var/run/vless-node-curator-phase || fail 'Не удалось очистить все результаты измерений.'
+for d in /tmp/vnc-run.??????; do
+  [ -d "$d" ] && [ ! -L "$d" ] || continue
+  rm -rf -- "$d" || fail 'Не удалось очистить временный каталог измерения.'
+done
+for f in /tmp/etc/passwall2/vnc_*.json /tmp/etc/passwall2/vnc_*.log; do
+  [ -f "$f" ] && [ ! -L "$f" ] || continue
+  rm -f -- "$f" || fail 'Не удалось очистить временный файл измерения.'
+done
+: >/tmp/vless-node-curator.log || fail 'Результаты очищены, но журнал очистить не удалось.'
+flock -u 7; exec 7>&-; loglocked=0
+flock -u 9; exec 9>&-; mainlocked=0
+status 'Измерения и журнал очищены; запуск службы…' || exit 1
+"$SERVICE" start >/dev/null 2>&1 || fail 'Результаты очищены, но службу запустить не удалось.'
+stopped=0
+enabled=$(uci -q get vless-node-curator.main.enabled || true)
+if [ "$enabled" = 1 ]; then
+  n=0
+  while :; do
+    payload=$(ubus call service list '{"name":"vless-node-curator"}' 2>/dev/null || true)
+    running=$(printf '%s\n' "$payload" | jsonfilter -e '@["vless-node-curator"].instances.*.running' 2>/dev/null | grep -c '^true$' || true)
+    [ "$running" -ge 3 ] && break
+    [ "$n" -lt 10 ] || fail 'Результаты очищены, но не все процессы службы запустились. Проверьте системный журнал.'
+    sleep 1; n=$((n+1))
+  done
+  status 'Готово: измерения и старый журнал очищены, служба запущена. Новые записи и измерения появятся при штатной работе.' || exit 1
+else
+  status 'Результаты сброшены; служба не запущена, поскольку автозапуск выключен.' || exit 1
+fi
+finished=1
+logger -t vless-node-curator 'Measurement state reset; configuration and current pool preserved.'
