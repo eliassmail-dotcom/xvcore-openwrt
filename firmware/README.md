@@ -13,11 +13,18 @@ Retain GeoView, dnsmasq-full, official base networking, recovery and Russian UI.
 Keep rollback firmware and private configuration off-device. Never remove
 packages or modify UCI on the live router during this build.
 
-The approved image explicitly retains `mdns-repeater` for the production
-AirPlay discovery bridge between `br-lan` and `phy1-sta0`, plus
-`wpad-basic-mbedtls` (SAE/WPA3) and the nftables modules used by PassWall:
-`kmod-nft-core`, `kmod-nft-fib`, `kmod-nft-nat`, `kmod-nft-offload`,
-`kmod-nft-socket` and `kmod-nft-tproxy`.
+The approved image explicitly retains:
+- `mdns-repeater` for the production AirPlay discovery bridge between
+  `br-lan` and `phy1-sta0`;
+- `luci-ssl` for HTTPS LuCI, including its `px5g-mbedtls`,
+  `libustream-mbedtls` and package-manager dependencies;
+- `iwinfo` and the LuCI status dependencies for wireless status;
+- `wpad-basic-mbedtls` (SAE/WPA3) and the nftables modules used by PassWall:
+  `kmod-nft-core`, `kmod-nft-fib`, `kmod-nft-nat`, `kmod-nft-offload`,
+  `kmod-nft-socket` and `kmod-nft-tproxy`.
+
+The package-policy manifest separately gates the transitive HTTPS/Wi-Fi
+dependencies in the resolved package list and the final SquashFS APK database.
 
 The stock `mdns_repeater` config is only a package default and must NOT
 replace the private live config. During migration, restore the backed-up
