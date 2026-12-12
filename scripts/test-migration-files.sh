@@ -5,6 +5,8 @@ umask 077
 base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 engine="$base/migration-files.sh"; watchdog="$base/migration-watchdog.sh"
 for required in \
+  "F etc/config/passwall2" \
+  "F etc/config/xvcore" \
   "F etc/config/mdns_repeater" \
   "F etc/config/uhttpd" \
   "F etc/config/vless-node-curator" \
@@ -24,6 +26,9 @@ fi
 grep -Fxq "R etc/vless-node-curator" "$base/migration-plan.example" || {
   echo "Curator persistent state must be restored as a replacement tree" >&2; exit 1;
 }
+if grep -Eq '^[FSTR] tmp/' "$base/migration-plan.example"; then
+  echo "volatile /tmp state must be regenerated, not migrated" >&2; exit 1
+fi
 [ -f "$engine" ] && [ -f "$watchdog" ] && [ "$(id -u)" = 0 ] || exit 1
 root=""; dir=""; wp=""
 cleanup(){
@@ -40,6 +45,7 @@ for scenario in restore apply-fail corrupt unlisted drift symlink hardlink timeo
   mkdir -p "$root/etc/config" "$root/etc/vless-node-curator" "$root/usr/lib/lua/luci/passwall2"
   printf image-package >"$root/usr/lib/lua/luci/passwall2/xvcore.lua"
   printf old >"$root/etc/config/passwall2"; chmod 640 "$root/etc/config/passwall2"; chown 123:456 "$root/etc/config/passwall2"
+  printf old-xvcore >"$root/etc/config/xvcore"
   printf old-mdns >"$root/etc/config/mdns_repeater"
   printf old-uhttpd >"$root/etc/config/uhttpd"
   printf old-curator-config >"$root/etc/config/vless-node-curator"
@@ -50,6 +56,7 @@ for scenario in restore apply-fail corrupt unlisted drift symlink hardlink timeo
   printf untouched >"$root/outside"
   cat >"$dir/plan" <<EOF
 F etc/config/passwall2
+F etc/config/xvcore
 F etc/config/mdns_repeater
 F etc/config/uhttpd
 F etc/config/vless-node-curator
@@ -60,6 +67,7 @@ R etc/vless-node-curator
 EOF
   mkdir -p "$dir/payload/etc/config" "$dir/payload/etc" "$dir/payload/etc/vless-node-curator"
   printf new >"$dir/payload/etc/config/passwall2"
+  printf new-xvcore >"$dir/payload/etc/config/xvcore"
   printf new-mdns >"$dir/payload/etc/config/mdns_repeater"
   printf new-uhttpd >"$dir/payload/etc/config/uhttpd"
   printf new-curator-config >"$dir/payload/etc/config/vless-node-curator"
@@ -87,6 +95,7 @@ stop)
 start-new)
   printf new-state >"$2/etc/vless-node-curator/state.tsv"
   printf added >"$2/etc/vless-node-curator/new.tsv"
+  mkdir -p "$2/tmp/.uci"
   printf delta >"$2/tmp/.uci/passwall2"
   [ "$(cat "$3/service-baseline")" != apply-fail ];;
 *) exit 1;;
@@ -117,6 +126,7 @@ EOF
             if [ "$scenario" = partial-payload ]; then [ -f "$dir/partial-observed" ]; fi
           else
             sh "$watchdog" write "$dir"; [ "$(cat "$root/etc/config/passwall2")" = new ]
+            [ "$(cat "$root/etc/config/xvcore")" = new-xvcore ]
             [ "$(cat "$root/etc/config/mdns_repeater")" = new-mdns ]
             [ "$(cat "$root/etc/config/uhttpd")" = new-uhttpd ]
             [ "$(cat "$root/etc/config/vless-node-curator")" = new-curator-config ]
@@ -150,6 +160,7 @@ EOF
           if [ -n "$wp" ]; then wait "$wp"; wp=""; fi
           [ "$(cat "$dir/status")" = restored ]
           [ "$(cat "$root/etc/config/passwall2")" = old ]
+          [ "$(cat "$root/etc/config/xvcore")" = old-xvcore ]
           [ "$(cat "$root/etc/config/mdns_repeater")" = old-mdns ]
           [ "$(cat "$root/etc/config/uhttpd")" = old-uhttpd ]
           [ "$(cat "$root/etc/config/vless-node-curator")" = old-curator-config ]
