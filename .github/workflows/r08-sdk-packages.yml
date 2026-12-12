@@ -185,7 +185,6 @@ jobs:
           make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
           make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
           make package/index
-          make package/index
       - name: Collect APK candidates and provenance
         run: |
           set -euxo pipefail
