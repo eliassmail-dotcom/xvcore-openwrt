@@ -73,7 +73,7 @@ validate_plan(){
     validpath "$path" || fail "invalid plan path"
     # Scope only dedicated application files and state; never broad system dirs.
     case "$path" in
-      etc/config/passwall2|etc/config/vless-node-curator|etc/config/xvcore|etc/config/mdns_repeater|etc/config/uhttpd|etc/config/firewall|etc/uhttpd.crt|etc/uhttpd.key|etc/vless-node-curator|etc/vless-node-curator/*|tmp/.uci/passwall2|tmp/.uci/vless-node-curator|tmp/.uci/xvcore|tmp/vless-node-curator-*|tmp/vless-node-curator.log|usr/libexec/vless-node-curator*|usr/libexec/xvcore-check-probe|usr/lib/lua/vless_curator_policy.lua|usr/lib/lua/luci/controller/vless_node_curator.lua|usr/lib/lua/luci/controller/xvcore.lua|usr/lib/lua/luci/model/cbi/xvcore/settings.lua|usr/lib/lua/luci/passwall2/util_sing-box.lua|usr/lib/lua/luci/passwall2/xvcore.lua|usr/lib/lua/luci/passwall2/xvcore_compat.lua|usr/share/passwall2/subscribe.lua|usr/share/passwall2/clash_subconverter.lua) ;;
+      etc/config/passwall2|etc/config/vless-node-curator|etc/config/xvcore|etc/config/mdns_repeater|etc/config/uhttpd|etc/config/firewall|etc/uhttpd.crt|etc/uhttpd.key|etc/vless-node-curator|etc/vless-node-curator/*) ;;
       *) fail "path outside supported scope: $path";; esac
     case "$mode:$path" in T:etc/vless-node-curator|R:etc/vless-node-curator) ;; T:*) fail "tree outside dedicated state directories";; R:*) fail "replace tree outside persistent Curator state";; esac
     # Explicitly refuse root of state directory as file and protect lock/PID files.
