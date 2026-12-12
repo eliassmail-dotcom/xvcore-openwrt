@@ -157,7 +157,16 @@ jobs:
           # with ALL_KMODS disabled. These are runtime packages from the exact
           # ImageBuilder feed, not build inputs for our userspace APKs.
           sed -i '/^CONFIG_PACKAGE_kmod-[^=]*=/d; /^CONFIG_DEFAULT_kmod-[^=]*=/d' .config
-          if grep -Eq '^CONFIG_PACKAGE_kmod-[^=]*=[my]$|^CONFIG_DEFAULT_kmod-[^=]*=[my]          grep -q 'libblobmsg-json' tmp/.config-package.in
+          if grep -Eq '^CONFIG_PACKAGE_kmod-[^=]*=[my]$' .config; then
+            echo 'Unexpected kernel module selected in userspace-only SDK build' >&2
+            exit 1
+          fi
+          if grep -Eq '^CONFIG_DEFAULT_kmod-[^=]*=[my]$' .config; then
+            echo 'Unexpected default kernel module selected in userspace-only SDK build' >&2
+            exit 1
+          fi
+          grep -q 'libubox' tmp/.config-package.in
+          grep -q 'libblobmsg-json' tmp/.config-package.in
           grep -q 'libuci' tmp/.config-package.in
           grep -q 'libnl-tiny' tmp/.config-package.in
           grep -q 'libmbedtls' tmp/.config-package.in
