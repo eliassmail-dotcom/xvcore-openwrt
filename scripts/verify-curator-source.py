@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Verify the vendored, non-secret Curator R07 source against GLM's pinned manifest."""
-import csv, hashlib, pathlib, re
+import csv, hashlib, pathlib, re, subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 manifest = ROOT / "curator/MANIFEST.tsv"
@@ -48,6 +48,29 @@ for required in (
 for forbidden in ("+xray-core", "+sing-box", "+tailscale", "+v2ray-geoip", "+v2ray-geosite"):
     assert forbidden not in makefile, f"forbidden package dependency: {forbidden}"
 assert "enable" not in makefile and "start" not in makefile, "package must not enable/start Curator"
+
+shell_files = [
+    "etc/init.d/vless-node-curator",
+    "usr/libexec/vless-node-curator",
+    "usr/libexec/vless-node-curator-current-node",
+    "usr/libexec/vless-node-curator-policy",
+    "usr/libexec/vless-node-curator-r07-guard",
+    "usr/libexec/vless-node-curator-reset",
+    "usr/libexec/vless-node-curator-speed-policy",
+    "usr/libexec/vless-node-curator-vless-activity",
+]
+for relative in shell_files:
+    subprocess.run(["sh", "-n", str(files_root / relative)], check=True)
+lua_files = [
+    "usr/libexec/vless-node-curator-r07-topology",
+    "usr/libexec/vless-node-curator-tx",
+    "usr/lib/lua/vless_curator_policy.lua",
+    "usr/lib/lua/vless_curator_tx.lua",
+    "usr/lib/lua/luci/controller/vless_node_curator.lua",
+    "usr/lib/lua/luci/model/cbi/vless-node-curator/settings.lua",
+]
+for relative in lua_files:
+    subprocess.run(["luac5.1", "-p", str(files_root / relative)], check=True)
 print("Curator R07 source manifest: 15/15 SHA256 PASS")
 print("Curator factory config: disabled, private values omitted, version 2.6.2 PASS")
 print("Curator package dependencies: xvcore/PassWall integration; no excluded cores PASS")
