@@ -4,7 +4,8 @@ import pathlib, subprocess, sys
 root=pathlib.Path(sys.argv[1]).resolve()
 project=pathlib.Path(__file__).resolve().parents[1]
 pin="73964c0cc6e7adddfa96a728515c5a7eb936dd0c"
-assert subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()==pin
+actual=subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()
+assert actual==pin, f"PassWall source pin mismatch: {actual}"
 assert not subprocess.check_output(["git","-C",str(root),"status","--porcelain"],text=True).strip()
 for name, args in [
     ("patch-passwall.py", []),
