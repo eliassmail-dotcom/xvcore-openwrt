@@ -37,7 +37,7 @@ cleanup(){
   [ -z "$dir" ] || rm -rf "$dir"
 }
 trap cleanup EXIT
-for scenario in restore apply-fail corrupt unlisted drift symlink hardlink timeout payload-changed payload-missing payload-manifest partial-payload plan-changed driver-changed snapshot-changed engine-changed; do
+for scenario in restore apply-fail corrupt unlisted drift symlink hardlink package-path volatile-path timeout payload-changed payload-missing payload-manifest partial-payload plan-changed driver-changed snapshot-changed engine-changed; do
   id="fixture$$$(echo "$scenario" | tr -d "-")"
   root="/tmp/xvcore-fixture-$id"; dir="/tmp/xvcore-migration-$id"
   [ ! -e "$root" ] && [ ! -e "$dir" ] || exit 1
@@ -104,12 +104,14 @@ EOF
   cp "$engine" "$dir/engine.sh"
   for op in apply restore; do printf '#!/bin/sh\nexec /bin/sh "%s" %s "%s" "%s"\n' "$dir/engine.sh" "$op" "$dir" "$root" >"$dir/$op.sh"; done
   case "$scenario" in
+    package-path) printf 'F usr/lib/lua/luci/passwall2/xvcore.lua\n' >>"$dir/plan";;
+    volatile-path) printf 'T tmp/.uci/passwall2\n' >>"$dir/plan";;
     unlisted) printf bad >"$dir/payload/extra";;
     symlink) rm "$root/etc/vless-node-curator/state.tsv"; ln -s "$root/outside" "$root/etc/vless-node-curator/state.tsv";;
     hardlink) ln "$root/etc/config/passwall2" "$root/hardlink";;
   esac
   case "$scenario" in
-    unlisted|symlink|hardlink) if sh "$dir/engine.sh" prepare "$dir" "$root"; then exit 1; fi;;
+    unlisted|symlink|hardlink|package-path|volatile-path) if sh "$dir/engine.sh" prepare "$dir" "$root"; then exit 1; fi;;
     *)
       sh "$dir/engine.sh" prepare "$dir" "$root"
       case "$scenario" in
@@ -171,6 +173,10 @@ EOF
           [ "$(cat "$root/usr/lib/lua/luci/passwall2/xvcore.lua")" = image-package ]
           [ "$(cat "$root/etc/vless-node-curator/state.tsv")" = old-state ] && [ ! -e "$root/etc/vless-node-curator/new.tsv" ];;
       esac;;
+  esac
+  case "$scenario" in
+    package-path) [ "$(cat "$root/usr/lib/lua/luci/passwall2/xvcore.lua")" = image-package ];;
+    volatile-path) [ ! -e "$root/tmp/.uci/passwall2" ];;
   esac
   [ "$(cat "$root/outside")" = untouched ]
   cleanup; root=""; dir=""; wp=""
