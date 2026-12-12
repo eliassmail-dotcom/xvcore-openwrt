@@ -62,17 +62,19 @@ rule; do not infer or broaden it.
 
 ## Build evidence
 
-Official Image Builder sizing proof #26 completed PASS (run
-`49031944995`, source commit `8e3a3255`):
+Official Image Builder sizing proof #38 completed PASS (run
+`49033044498`, source commit `2ef1a397`):
 - sysupgrade image: 18,882,848 bytes (SHA-256
-  `dc0192bc6080094df6fe78fe4bf9e6d34dc99d342da71c3db491bfdd549d7aa9`);
+  `9b536960a5a4bb10d950fb7d26cd1be2a79e7371a9bc2041aafdc0804c74968a`);
 - kernel payload: 4,351,800 bytes;
 - SquashFS root payload: 14,522,368 bytes (115 LEB);
-- 194 resolved base packages; all 21 `required_base` packages present, including `curl` and `ca-bundle`;
-- mDNS, HTTPS LuCI and Wi-Fi status dependencies present in the final APK
-  database, including `px5g-mbedtls` and ABI-versioned libraries;
-- first-boot guard verified in SquashFS: mDNS and Curator auto-start links are
-  removed before their services can start;
+- 194 resolved base packages; all 21 `required_base` packages present,
+  including `curl` and the default `ca-bundle`;
+- mDNS, HTTPS LuCI, EC certificate defaults and Wi-Fi status dependencies
+  present; `iwinfo` executable is in the rootfs;
+- first-boot guard verified in SquashFS: mDNS, uhttpd and Curator auto-start
+  links are removed before their services can start;
+- no private uhttpd certificate/key is embedded in the image;
 - B107 hash extracted from SquashFS matches the source lock.
 
 This proof deliberately omits PassWall and Curator APKs and is NOT a deployable
