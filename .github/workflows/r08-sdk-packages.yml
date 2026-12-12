@@ -1,0 +1,148 @@
+name: R08 target SDK package candidates
+on:
+  push:
+    branches: [feature/r08-imagebuilder]
+    paths: ['packaging/**', '.github/workflows/r08-sdk-packages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: r08-sdk-package-candidates
+  cancel-in-progress: true
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install SDK prerequisites and test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y build-essential clang flex bison g++ gawk gcc-multilib gettext git libncurses-dev libssl-dev python3 python3-pyelftools python3-setuptools rsync unzip zlib1g-dev file wget zstd swig time xsltproc ecj lua5.1 lua-cjson busybox
+      - name: Fetch and verify exact SDK
+        run: |
+          set -euxo pipefail
+          policy=firmware/package-policy.json
+          name=$(jq -r .sdk.name "$policy")
+          hash=$(jq -r .sdk.sha256 "$policy")
+          base="https://downloads.openwrt.org/releases/$(jq -r .release "$policy")/targets/$(jq -r .target "$policy")"
+          curl -fsSL --retry 3 "$base/$name" -o "$RUNNER_TEMP/sdk.tar.zst"
+          echo "$hash  $RUNNER_TEMP/sdk.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/sdk"
+          tar --zstd -xf "$RUNNER_TEMP/sdk.tar.zst" -C "$RUNNER_TEMP/sdk" --strip-components=1
+          rm "$RUNNER_TEMP/sdk.tar.zst"
+      - name: Rebase all PassWall patches and regression gates
+        run: |
+          set -euxo pipefail
+          pw="$RUNNER_TEMP/pw"
+          git clone --depth 1 --branch 26.12.1-1 https://github.com/Openwrt-Passwall/openwrt-passwall2.git "$pw"
+          python3 packaging/prepare-passwall.py "$pw"
+          sub="$pw/luci-app-passwall2/root/usr/share/passwall2/subscribe.lua"
+          lua5.1 tests/transport.lua
+          lua5.1 tests/node-compat.lua
+          python3 tests/probe.py
+          python3 tests/subscribe-refresh.py "$sub"
+          python3 tests/subscribe-batch.py "$sub"
+          python3 tests/subscribe-rotation.py "$sub"
+          lua5.1 tests/rotation-seed.lua
+          lua5.1 tests/rotation-native-uci.lua
+          python3 tests/rotation-apply.py
+          python3 tests/rotation-subscribe-order.py "$sub"
+          python3 tests/rotation-restart-lock.py "$pw/luci-app-passwall2/root/etc/init.d/passwall2"
+          git -C "$pw" diff --check
+          git show f5750d946fe00212abafbe12d1efb26f78229eff:tests/firewall-r06.py > "$RUNNER_TEMP/firewall-r06.py" || {
+            git fetch --no-tags origin f5750d946fe00212abafbe12d1efb26f78229eff
+            git show f5750d946fe00212abafbe12d1efb26f78229eff:tests/firewall-r06.py > "$RUNNER_TEMP/firewall-r06.py"
+          }
+          python3 "$RUNNER_TEMP/firewall-r06.py" "$pw"
+          mkdir -p dist-sdk
+          git -C "$pw" add -N luci-app-passwall2
+          git -C "$pw" diff > dist-sdk/passwall-source.patch
+      - name: Verify B107 and stage SDK package sources
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/core"
+          gh run download 48980739622 --repo eliassmail-dotcom/sing-box --name xvcore-r08-b107-narrow-no-upx --dir "$RUNNER_TEMP/core"
+          (cd "$RUNNER_TEMP/core" && sha256sum -c ARTIFACT-SHA256.txt && unzip -q xvcore-r08-b107-narrow-no-upx.zip -d inner && cd inner && sha256sum -c SHA256SUMS)
+          binary="$RUNNER_TEMP/core/inner/sing-box"
+          hash=$(jq -r .core.sha256 firmware/package-policy.json)
+          echo "$hash  $binary" | sha256sum -c -
+          sdk="$RUNNER_TEMP/sdk"
+          mkdir -p "$sdk/package/xv"
+          cp -a "$RUNNER_TEMP/pw/luci-app-passwall2" "$sdk/package/xv/"
+          cp -a packaging/xvcore "$sdk/package/xv/"
+          mkdir -p "$sdk/package/xv/xvcore/files"
+          install -m755 "$binary" "$sdk/package/xv/xvcore/files/xvcore"
+          cp -a luci-app-xvcore "$sdk/package/xv/"
+          cp packaging/luci-app-xvcore/Makefile "$sdk/package/xv/luci-app-xvcore/Makefile"
+          # Exact pinned official feeds plus exact third-party package feed.
+          grep '^src-git ' packaging/feeds.lock > "$sdk/feeds.conf"
+          cd "$sdk"
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          for package in geoview tcping chinadns-ng; do
+            ./scripts/feeds install -f -p passwall_packages "$package"
+          done
+          test "$(git -C feeds/passwall_packages rev-parse HEAD)" = 21737c8705fee0f8deaf95acc024fce5038b68cd
+          while read -r kind name spec; do
+            test "$(git -C "feeds/$name" rev-parse HEAD)" = "${spec##*^}"
+          done < feeds.conf
+      - name: Compile real APKs for target SDK
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/sdk"
+          cat >> .config <<'EOF'
+          CONFIG_ALL_NONSHARED=n
+          CONFIG_ALL_KMODS=n
+          CONFIG_ALL=n
+          CONFIG_AUTOREMOVE=n
+          CONFIG_SIGNED_PACKAGES=y
+          CONFIG_LUCI_LANG_ru=y
+          CONFIG_PACKAGE_xvcore=m
+          CONFIG_PACKAGE_luci-app-passwall2=m
+          CONFIG_PACKAGE_luci-app-xvcore=m
+          CONFIG_PACKAGE_geoview=m
+          CONFIG_PACKAGE_tcping=m
+          CONFIG_PACKAGE_chinadns-ng=m
+          EOF
+          make defconfig
+          grep -q '^CONFIG_USE_APK=y' .config
+          for p in xvcore luci-app-passwall2 luci-app-xvcore geoview tcping chinadns-ng; do
+            grep -q "^CONFIG_PACKAGE_$p=[my]" .config
+          done
+          for p in xray-core sing-box tailscale v2ray-geoip v2ray-geosite haproxy; do
+            if grep -q "^CONFIG_PACKAGE_$p=[my]" .config; then echo "Unexpected selection $p"; exit 1; fi
+          done
+          make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile
+          make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
+          make package/index
+      - name: Collect APK candidates and provenance
+        run: |
+          set -euxo pipefail
+          sdk="$RUNNER_TEMP/sdk"
+          mkdir -p dist-sdk/apks
+          for name in xvcore luci-app-passwall2 luci-app-xvcore geoview tcping chinadns-ng; do
+            mapfile -t found < <(find "$sdk/bin" -type f -name "$name-[0-9]*.apk")
+            test "${#found[@]}" = 1
+            cp "${found[0]}" dist-sdk/apks/
+          done
+          find "$sdk/bin" -type f -name 'luci-i18n-passwall2-ru-*.apk' -exec cp {} dist-sdk/apks/ \;
+          test -n "$(find dist-sdk/apks -name 'luci-i18n-passwall2-ru-*.apk' -print -quit)"
+          # Verify the packaged staging tree retains exact candidate bytes.
+          mapfile -t core_files < <(find "$sdk/build_dir" -type f -path '*/xvcore/usr/bin/xvcore')
+          test "${#core_files[@]}" -ge 1
+          hash=$(jq -r .core.sha256 firmware/package-policy.json)
+          for file in "${core_files[@]}"; do echo "$hash  $file" | sha256sum -c -; done
+          cp packaging/feeds.lock firmware/package-policy.json dist-sdk/
+          cp "$sdk/.config" dist-sdk/sdk.config
+          printf '%s\n' 'NON-DEPLOYABLE PACKAGE CANDIDATES: Curator source and live acceptance pending' > dist-sdk/STATUS
+          (cd dist-sdk && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r08-sdk-package-evidence
+          path: dist-sdk/
+          if-no-files-found: warn
