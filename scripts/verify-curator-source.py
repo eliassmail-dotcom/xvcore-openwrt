@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Verify the vendored, non-secret Curator R07 source against GLM's pinned manifest."""
+import csv, hashlib, pathlib, re
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+manifest = ROOT / "curator/MANIFEST.tsv"
+lock = (ROOT / "curator/source.lock").read_text()
+assert "commit=9347872c0f423e48e745c5ce311df3f56ea24f8a" in lock
+assert "private_config_included=false" in lock
+assert "factory_config_enabled=false" in lock
+
+package = ROOT / "packaging/vless-node-curator"
+files_root = package / "files"
+rows = list(csv.DictReader(manifest.open(newline=""), delimiter="\t", quotechar='"'))
+assert len(rows) == 15, f"expected 15 production files, got {len(rows)}"
+seen = set()
+for row in rows:
+    source_path = row["path"].lstrip("/")
+    expected = row["published_sha256"]
+    local = files_root / source_path
+    assert local.is_file(), f"missing packaged source: {source_path}"
+    actual = hashlib.sha256(local.read_bytes()).hexdigest()
+    assert actual == expected, f"Curator source mismatch: {source_path}: {actual} != {expected}"
+    seen.add(source_path)
+assert len(seen) == 15
+
+default = (files_root / "etc/config/vless-node-curator").read_text()
+assert re.search(r"option enabled '0'", default), "factory default must be disabled"
+assert re.search(r"option version '2\.6\.2'", default), "stale live version metadata must be corrected"
+for private_key in ("tv_mac", "upstream_gateway", "exclude_substrings"):
+    assert not re.search(r"^\s*(?:option|list)\s+" + private_key + r"\b", default, re.M), f"private value leaked: {private_key}"
+for secret_marker in ("AA:BB:CC", "example-word-", "GruVPN"):
+    assert secret_marker not in default, f"private placeholder/token present: {secret_marker}"
+
+makefile = (package / "Makefile").read_text()
+for required in (
+    "vless-node-curator-r07-guard",
+    "vless-node-curator-r07-topology",
+    "vless-node-curator-vless-activity",
+    "luci-app-xvcore",
+    "xvcore",
+):
+    assert required in makefile, f"package omits required component/dependency: {required}"
+for forbidden in ("+xray-core", "+sing-box", "+tailscale", "+v2ray-geoip", "+v2ray-geosite"):
+    assert forbidden not in makefile, f"forbidden package dependency: {forbidden}"
+assert "enable" not in makefile and "start" not in makefile, "package must not enable/start Curator"
+print("Curator R07 source manifest: 15/15 SHA256 PASS")
+print("Curator factory config: disabled, private values omitted, version 2.6.2 PASS")
+print("Curator package dependencies: xvcore/PassWall integration; no excluded cores PASS")
