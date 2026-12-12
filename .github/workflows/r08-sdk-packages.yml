@@ -2,7 +2,7 @@ name: R08 target SDK package candidates
 on:
   push:
     branches: [feature/r08-imagebuilder]
-    paths: ['packaging/**', '.github/workflows/r08-sdk-packages.yml']
+    paths: ['packaging/**', 'tests/**', 'scripts/**', 'luci-app-xvcore/**', '.github/workflows/r08-sdk-packages.yml']
   workflow_dispatch:
 permissions:
   contents: read
