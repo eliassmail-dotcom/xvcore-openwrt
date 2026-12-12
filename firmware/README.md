@@ -1,19 +1,69 @@
 # xv. OpenWrt Edition R08
 
-Approved 2026-12-12: exclude Xray, stock sing-box, Tailscale, GeoIP/GeoSite,
-plain dnsmasq, standalone Shadowsocks/SSR, HAProxy, simple-obfs/v2ray-plugin,
-Attended Sysupgrade/owut and unnecessary translations **after dependency checks**.
-Retain GeoView, full dnsmasq, official base networking, recovery, Russian UI.
-Keep rollback firmware/packages off-device. Do not remove anything from the live router.
+Approved 2026-12-12. Build target: official OpenWrt 25.12.6, mediatek/filogic,
+Xiaomi AX3000T stock bootloader/layout. OpenWrt 26 is a later migration target
+only after an official stable release and a separate compatibility review.
 
-This branch starts with a **non-deployable Image Builder sizing proof**, using
-official packages and the verified B107 binary via FILES. It deliberately omits
-PassWall and Curator until their real package sources and dependencies are
-reconciled. A sizing proof is NOT a complete R08 distribution.
-The final distribution requires package-managed APKs and exact accepted runtime
-source, not the sanitized incident worker fixture. The existing R07 inventory
-is partial; ask GLM for complete non-secret package/file inventory and a
-production-safe Curator source with personal defaults moved into private UCI.
-Never commit live configs, credentials or subscription URLs. Do not flash proof.
-Release target is pinned 25.12.6 for initial development; replace lock only
-after review of a new official stable release.
+## Approved package policy
+
+Exclude Xray, stock sing-box, Tailscale, GeoIP/GeoSite, plain dnsmasq,
+standalone Shadowsocks/SSR, HAProxy, simple-obfs/V2Ray-plugin,
+Attended Sysupgrade/owut and unnecessary translations after dependency checks.
+Retain GeoView, dnsmasq-full, official base networking, recovery and Russian UI.
+Keep rollback firmware and private configuration off-device. Never remove
+packages or modify UCI on the live router during this build.
+
+## Verified inputs
+
+- Image Builder and SDK archives are SHA-256 pinned in `package-policy.json`.
+- Core source lock points to B107 narrow no-UPX, source `bf88207`, exact binary
+  SHA-256 `09283e62dcdfe99ae7ed4d0d10a0d69fa0344fc0311192b70db0a5d47cfee1c0`.
+- PassWall2 26.12.1 source is pinned to commit
+  `73964c0cc6e7adddfa96a728515c5a7eb936dd0c`; DNS, subscription, rotation,
+  R06 firewall and node-compatibility gates are run in CI.
+- Curator R07 production sources are pinned to
+  `9347872c0f423e48e745c5ce311df3f56ea24f8a`. All 15 source files are
+  vendored and checked against the published SHA-256 manifest. The package
+  factory config is disabled; private MAC, gateway, filters, credentials and
+  runtime state are not included. The service is not enabled at image build.
+
+## Build evidence
+
+The first official Image Builder sizing proof completed PASS:
+- sysupgrade image: 18,872,608 bytes;
+- kernel payload: 4,351,800 bytes;
+- SquashFS root payload: 14,514,176 bytes (13.84 MiB);
+- 190 resolved base packages; exclusion gate PASS;
+- B107 hash extracted from SquashFS matches the source lock.
+
+This proof deliberately omitted PassWall and Curator and is NOT a deployable
+R08 firmware. The target SDK workflow is building real APK candidates. The
+next image gate must include all packages in `required_final`, verify the
+package manifest, file ownership/modes, disabled factory configuration,
+package signatures, rootfs and UBI sizing.
+
+## UBI and overlay budget — provisional
+
+GLM's read-only live geometry: 624 PEB total, 19 reserved, 605 allocatable,
+LEB 126,976 bytes. Current rootfs/rootfs_data use 38+561=599 LEB, leaving
+6 unallocated. The 14,514,176-byte proof rootfs rounds to 115 LEB. Preserving
+the 6-LEB reserve implies 484 LEB (58.61 MiB) for rootfs_data before restoring
+private configuration. This must be confirmed against the actual sysupgrade
+UBI volume sizing.
+
+B107 no-UPX is 28,442,750 bytes (27.1 MiB). If Core OTA replaces the SquashFS
+binary with an overlay copy, the provisional remaining space after that copy
+is about 31.5 MiB before private restore, or 21.5 MiB above the mandatory
+10 MiB floor. This is only a capacity calculation; GLM must confirm the actual
+update method, private backup size, package metadata and post-restore margin.
+
+## Release gate
+
+No flash, sysupgrade, package installation, UCI change or service restart on
+the live router is authorized. The final image remains non-deployable until:
+1. all real APKs compile and a complete Image Builder image passes;
+2. package/signature/manifest and UBI size checks pass;
+3. GLM completes B107 runtime compatibility and resource gates;
+4. selective private configuration restore and full rollback are independently
+   verified, with at least 10 MiB overlay free at every persistent-write stage;
+5. the owner gives a separate GO for device migration.
