@@ -34,7 +34,10 @@ if [ "$SCENARIO" = restart-busy-once ]; then
  n=$(cat "$ATTEMPTS" 2>/dev/null || echo 0); n=$((n+1)); echo "$n" >"$ATTEMPTS"
  [ "$n" -eq 1 ] && exit 75
 fi
-if [ "$SCENARIO" = restart-busy-timeout ]; then exit 75; fi
+if [ "$SCENARIO" = restart-busy-timeout ]; then
+ n=$(cat "$ATTEMPTS" 2>/dev/null || echo 0); n=$((n+1)); echo "$n" >"$ATTEMPTS"
+ exit 75
+fi
 echo restart >>"$EVENTS"
 if [ "$SCENARIO" = external-edit ]; then echo external >"$LIVEFILE"; exit 1; fi
 if [ "$SCENARIO" = restore-fail ]; then exit 1; fi
@@ -46,6 +49,9 @@ if [ "$(cat "$LIVEFILE")" = old ]; then printf 'MemAvailable: 81920 kB\\n' >"$ME
 exit 0''')
         # Substitute paths in test copy only. Production is hardwired to live paths.
         script=src.replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin",f"PATH={bin}:/usr/bin:/bin").replace("/usr/libexec/vless-node-curator",str(bin/"worker")).replace("/etc/config/",str(live)+"/").replace("/etc/vless-node-curator/tx-pending",str(base/"pending")).replace("/tmp/run/rpcd/",str(rpc)+"/").replace("/proc/meminfo",str(base/"mem")).replace("/etc/init.d/passwall2",str(bin/"restart")).replace("/tmp/xvcore-refresh.*",str(base)+"/xvcore-refresh.*")
+        # These are control-flow tests, not backoff-duration tests: remove sleeps
+        # from the isolated wrapper so the 60-attempt busy-lock case is deterministic.
+        script=script.replace("sleep 1",":").replace("sleep 2",":")
         f=base/"wrapper";f.write_text(script)
         env={**os.environ,"XVCORE_REFRESH_DIR":str(stage),"SCENARIO":scenario,"LIVEFILE":str(live/"passwall2"),"EVENTS":str(base/"events"),"MEMFILE":str(base/"mem"),"ATTEMPTS":str(base/"attempts")}
         r=subprocess.run(["busybox","sh",str(f),"apply",str(stage),"metadata" if scenario=="metadata" else "restart"],env=env,capture_output=True,text=True,timeout=30)
@@ -66,6 +72,7 @@ exit 0''')
             assert r.returncode==2 and current=="new" and (stage/"apply-started").exists(),(scenario,r)
             assert not (stage/"apply-complete").exists() and not (stage/"restored").exists(),(scenario,r)
             assert not (base/"events").exists(),(scenario,r)
+            assert (base/"attempts").read_text().strip()=="60",(scenario,(base/"attempts").read_text(),r)
         else:
             assert r.returncode==2 and current=="external" and (stage/"apply-started").exists(),(scenario,r)
         assert (live/"passwall2").stat().st_mode&0o777==0o600
