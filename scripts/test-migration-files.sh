@@ -19,16 +19,30 @@ for scenario in restore apply-fail corrupt unlisted drift symlink hardlink timeo
   mkdir -m 700 "$root" "$dir"
   mkdir -p "$root/etc/config" "$root/etc/vless-node-curator" "$root/usr/lib/lua/luci/passwall2" "$root/tmp/.uci"
   printf old >"$root/etc/config/passwall2"; chmod 640 "$root/etc/config/passwall2"; chown 123:456 "$root/etc/config/passwall2"
+  printf old-mdns >"$root/etc/config/mdns_repeater"
+  printf old-uhttpd >"$root/etc/config/uhttpd"
+  printf old-cert >"$root/etc/uhttpd.crt"
+  printf old-key >"$root/etc/uhttpd.key"
+  printf old-firewall >"$root/etc/config/firewall"
   printf old-state >"$root/etc/vless-node-curator/state.tsv"; chmod 600 "$root/etc/vless-node-curator/state.tsv"
   printf untouched >"$root/outside"
   cat >"$dir/plan" <<EOF
 F etc/config/passwall2
+F etc/config/mdns_repeater
+F etc/config/uhttpd
+F etc/uhttpd.crt
+F etc/uhttpd.key
+S etc/config/firewall
 F usr/lib/lua/luci/passwall2/xvcore.lua
 S tmp/.uci/passwall2
 T etc/vless-node-curator
 EOF
-  mkdir -p "$dir/payload/etc/config" "$dir/payload/usr/lib/lua/luci/passwall2"
+  mkdir -p "$dir/payload/etc/config" "$dir/payload/etc" "$dir/payload/usr/lib/lua/luci/passwall2"
   printf new >"$dir/payload/etc/config/passwall2"
+  printf new-mdns >"$dir/payload/etc/config/mdns_repeater"
+  printf new-uhttpd >"$dir/payload/etc/config/uhttpd"
+  printf new-cert >"$dir/payload/etc/uhttpd.crt"
+  printf new-key >"$dir/payload/etc/uhttpd.key"
   printf module >"$dir/payload/usr/lib/lua/luci/passwall2/xvcore.lua"
   printf "%s\n" "$scenario" >"$dir/service-baseline"
   cat >"$dir/services.sh" <<'EOF'
@@ -80,6 +94,11 @@ EOF
             if [ "$scenario" = partial-payload ]; then [ -f "$dir/partial-observed" ]; fi
           else
             sh "$watchdog" write "$dir"; [ "$(cat "$root/etc/config/passwall2")" = new ]
+            [ "$(cat "$root/etc/config/mdns_repeater")" = new-mdns ]
+            [ "$(cat "$root/etc/config/uhttpd")" = new-uhttpd ]
+            [ "$(cat "$root/etc/uhttpd.crt")" = new-cert ]
+            [ "$(cat "$root/etc/uhttpd.key")" = new-key ]
+            [ "$(cat "$root/etc/config/firewall")" = old-firewall ]
             case "$scenario" in
               payload-changed) printf damaged >"$dir/payload/etc/config/passwall2";;
               payload-missing) rm -rf "$dir/payload";;
@@ -105,6 +124,11 @@ EOF
           if [ -n "$wp" ]; then wait "$wp"; wp=""; fi
           [ "$(cat "$dir/status")" = restored ]
           [ "$(cat "$root/etc/config/passwall2")" = old ]
+          [ "$(cat "$root/etc/config/mdns_repeater")" = old-mdns ]
+          [ "$(cat "$root/etc/config/uhttpd")" = old-uhttpd ]
+          [ "$(cat "$root/etc/uhttpd.crt")" = old-cert ]
+          [ "$(cat "$root/etc/uhttpd.key")" = old-key ]
+          [ "$(cat "$root/etc/config/firewall")" = old-firewall ]
           [ "$(ls -ldn "$root/etc/config/passwall2" | awk '{print $1 ":" $3 ":" $4}')" = "-rw-r-----:123:456" ]
           [ ! -e "$root/usr/lib/lua/luci/passwall2/xvcore.lua" ] && [ ! -e "$root/tmp/.uci/passwall2" ]
           [ "$(cat "$root/etc/vless-node-curator/state.tsv")" = old-state ] && [ ! -e "$root/etc/vless-node-curator/new.tsv" ];;
