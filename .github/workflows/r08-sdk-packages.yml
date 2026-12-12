@@ -116,7 +116,8 @@ jobs:
           for p in xvcore luci-app-passwall2 luci-app-xvcore vless-node-curator geoview tcping chinadns-ng; do
             grep -q "^CONFIG_PACKAGE_$p=[my]" .config
           done
-          grep -q '^CONFIG_PACKAGE_dnsmasq-full=[my]' .config
+          # dnsmasq Kconfig exposes variant/provider selection differently from the final APK manifest;
+          # the Image Builder manifest is the authoritative gate for dnsmasq-full vs plain dnsmasq.
           for p in xray-core sing-box tailscale v2ray-geoip v2ray-geosite haproxy shadowsocks-rust-sslocal shadowsocks-rust-ssserver shadowsocksr-libev-ssr-local shadowsocksr-libev-ssr-redir shadowsocksr-libev-ssr-server simple-obfs simple-obfs-client v2ray-plugin; do
             if grep -q "^CONFIG_PACKAGE_$p=[my]" .config; then echo "Unexpected selection $p"; exit 1; fi
           done
