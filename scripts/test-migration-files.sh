@@ -7,6 +7,7 @@ engine="$base/migration-files.sh"; watchdog="$base/migration-watchdog.sh"
 for required in \
   "F etc/config/mdns_repeater" \
   "F etc/config/uhttpd" \
+  "F etc/config/vless-node-curator" \
   "F etc/uhttpd.crt" \
   "F etc/uhttpd.key" \
   "S etc/config/firewall"; do
@@ -31,6 +32,7 @@ for scenario in restore apply-fail corrupt unlisted drift symlink hardlink timeo
   printf old >"$root/etc/config/passwall2"; chmod 640 "$root/etc/config/passwall2"; chown 123:456 "$root/etc/config/passwall2"
   printf old-mdns >"$root/etc/config/mdns_repeater"
   printf old-uhttpd >"$root/etc/config/uhttpd"
+  printf old-curator-config >"$root/etc/config/vless-node-curator"
   printf old-cert >"$root/etc/uhttpd.crt"
   printf old-key >"$root/etc/uhttpd.key"
   printf old-firewall >"$root/etc/config/firewall"
@@ -40,6 +42,7 @@ for scenario in restore apply-fail corrupt unlisted drift symlink hardlink timeo
 F etc/config/passwall2
 F etc/config/mdns_repeater
 F etc/config/uhttpd
+F etc/config/vless-node-curator
 F etc/uhttpd.crt
 F etc/uhttpd.key
 S etc/config/firewall
@@ -51,6 +54,7 @@ EOF
   printf new >"$dir/payload/etc/config/passwall2"
   printf new-mdns >"$dir/payload/etc/config/mdns_repeater"
   printf new-uhttpd >"$dir/payload/etc/config/uhttpd"
+  printf new-curator-config >"$dir/payload/etc/config/vless-node-curator"
   printf new-cert >"$dir/payload/etc/uhttpd.crt"
   printf new-key >"$dir/payload/etc/uhttpd.key"
   printf module >"$dir/payload/usr/lib/lua/luci/passwall2/xvcore.lua"
@@ -106,6 +110,7 @@ EOF
             sh "$watchdog" write "$dir"; [ "$(cat "$root/etc/config/passwall2")" = new ]
             [ "$(cat "$root/etc/config/mdns_repeater")" = new-mdns ]
             [ "$(cat "$root/etc/config/uhttpd")" = new-uhttpd ]
+            [ "$(cat "$root/etc/config/vless-node-curator")" = new-curator-config ]
             [ "$(cat "$root/etc/uhttpd.crt")" = new-cert ]
             [ "$(cat "$root/etc/uhttpd.key")" = new-key ]
             [ "$(cat "$root/etc/config/firewall")" = old-firewall ]
@@ -136,6 +141,7 @@ EOF
           [ "$(cat "$root/etc/config/passwall2")" = old ]
           [ "$(cat "$root/etc/config/mdns_repeater")" = old-mdns ]
           [ "$(cat "$root/etc/config/uhttpd")" = old-uhttpd ]
+          [ "$(cat "$root/etc/config/vless-node-curator")" = old-curator-config ]
           [ "$(cat "$root/etc/uhttpd.crt")" = old-cert ]
           [ "$(cat "$root/etc/uhttpd.key")" = old-key ]
           [ "$(cat "$root/etc/config/firewall")" = old-firewall ]
