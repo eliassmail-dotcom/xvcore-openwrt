@@ -97,13 +97,14 @@ jobs:
           core_src="$RUNNER_TEMP/openwrt-core"
           git clone --filter=blob:none --no-checkout --depth 1 --branch v25.12.6 https://github.com/openwrt/openwrt.git "$core_src"
           git -C "$core_src" sparse-checkout init --cone
-          git -C "$core_src" sparse-checkout set package/utils/lua package/utils/ucode package/libs/libmd package/libs/libjson-c package/libs/libubox package/system/uci package/system/ubus
+          git -C "$core_src" sparse-checkout set package/utils/lua package/utils/ucode package/libs/libmd package/libs/libjson-c package/libs/libnl-tiny package/libs/libubox package/system/uci package/system/ubus
           git -C "$core_src" checkout --detach 64900e756efa667774214f9c6b17c113222e01f7
           test "$(git -C "$core_src" rev-parse HEAD)" = 64900e756efa667774214f9c6b17c113222e01f7
           mkdir -p "$sdk/package/utils" "$sdk/package/libs"
           cp -a "$core_src/package/utils/lua" "$sdk/package/utils/"
           cp -a "$core_src/package/utils/ucode" "$sdk/package/utils/"
           cp -a "$core_src/package/libs/libmd" "$sdk/package/libs/"
+          cp -a "$core_src/package/libs/libnl-tiny" "$sdk/package/libs/"
           cp -a "$core_src/package/libs/libjson-c" "$sdk/package/libs/"
           cp -a "$core_src/package/libs/libubox" "$sdk/package/libs/"
           mkdir -p "$sdk/package/system"
@@ -121,6 +122,7 @@ jobs:
           CONFIG_PACKAGE_libucode=y
           CONFIG_PACKAGE_libmd=m
           CONFIG_PACKAGE_libjson-c=y
+          CONFIG_PACKAGE_libnl-tiny=y
           CONFIG_PACKAGE_libubus=y
           CONFIG_PACKAGE_ubus=y
           CONFIG_PACKAGE_ubusd=y
@@ -153,6 +155,7 @@ jobs:
           grep -q 'libubox' tmp/.config-package.in
           grep -q 'libblobmsg-json' tmp/.config-package.in
           grep -q 'libuci' tmp/.config-package.in
+          grep -q 'libnl-tiny' tmp/.config-package.in
           grep -q '^CONFIG_USE_APK=y' .config
           for sym in ALL_NONSHARED ALL_KMODS ALL; do
             grep -q "^# CONFIG_${sym} is not set$" .config
@@ -203,6 +206,7 @@ jobs:
           grep -q "^CONFIG_PACKAGE_libucode=y" .config
           grep -q "^CONFIG_PACKAGE_libmd=m" .config
           grep -q "^CONFIG_PACKAGE_libjson-c=y" .config
+          grep -q "^CONFIG_PACKAGE_libnl-tiny=y" .config
           grep -q "^CONFIG_PACKAGE_libubox=y" .config
           grep -q "^CONFIG_PACKAGE_libblobmsg-json=y" .config
           grep -q "^CONFIG_PACKAGE_libuci=y" .config
@@ -256,6 +260,22 @@ jobs:
           test -f "$target_staging/usr/include/uci.h"
           test -f "$target_staging/usr/include/uci_config.h"
           test -f "$target_staging/usr/lib/libuci.so"
+          # ucode's NL80211/RTNL modules require the pinned libnl-tiny headers/library.
+          python3 - "$sdk/package/libs/libnl-tiny/Makefile" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          assert "PKG_SOURCE_VERSION:=40493a655d8caa2ccf5206dde1e733abe2920432" in s
+          assert "PKG_MIRROR_HASH:=b45c72c26961fa6eafc14f73693c2fe463912c4cb0488ccea232d61b425c60d5" in s
+          old = "$(PROJECT_GIT)/project/libnl-tiny.git"
+          assert old in s, "unexpected libnl-tiny source URL in pinned 25.12.6 recipe"
+          p.write_text(s.replace(old, "https://github.com/openwrt/libnl-tiny.git"))
+          PY
+          make -j2 V=s package/libs/libnl-tiny/compile
+          test -d "$target_staging/usr/include/libnl-tiny"
+          test -n "$(find "$target_staging/usr/include/libnl-tiny" -name '*.h' -print -quit)"
+          test -f "$target_staging/usr/lib/libnl-tiny.so"
+          test -f "$target_staging/usr/lib/pkgconfig/libnl-tiny.pc"
           # Build the release-pinned ubus package. Its CMake InstallDev target
           # stages libubus headers and the shared library into target_staging;
           # build_dir/ipkg-install is cleaned after the successful package build.
