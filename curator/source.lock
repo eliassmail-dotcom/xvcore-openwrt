@@ -3,6 +3,7 @@ branch=curator/r07-production-sources
 commit=9347872c0f423e48e745c5ce311df3f56ea24f8a
 source_version=2.6.2+R07
 manifest=curator/MANIFEST.tsv
+manifest_blob_sha=e9d4797c9803b75e682279b5f1df4a3b97a78953
 file_count=15
 private_config_included=false
 factory_config_enabled=false
