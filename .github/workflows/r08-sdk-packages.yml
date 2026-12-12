@@ -55,6 +55,7 @@ jobs:
           git -C "$pw" diff --check
           python3 scripts/verify-curator-source.py
           python3 tests/firewall-r06.py "$pw"
+          sudo sh scripts/test-migration-files.sh
           mkdir -p dist-sdk
           git -C "$pw" add -N luci-app-passwall2
           git -C "$pw" diff > dist-sdk/passwall-source.patch
