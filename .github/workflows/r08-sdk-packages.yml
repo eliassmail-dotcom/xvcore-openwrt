@@ -89,18 +89,20 @@ jobs:
           while read -r kind name spec; do
             test "$(git -C "feeds/$name" rev-parse HEAD)" = "${spec##*^}"
           done < feeds.conf
-          # The stripped SDK omits core package/utils/lua, while LuCI's
-          # ucode-mod-lua recipe compiles against target lua.h and liblua.
-          # Restore only that recipe from the exact signed OpenWrt 25.12.6
+          # The stripped SDK omits core Lua/ucode/libmd recipes, while LuCI's
+          # ucode-mod-lua compile needs lua.h, ucode/module.h and both libraries.
+          # Restore only these pinned recipes from the signed OpenWrt 25.12.6
           # release commit; do not clone or build the full OpenWrt tree.
           core_src="$RUNNER_TEMP/openwrt-core"
           git clone --filter=blob:none --no-checkout --depth 1 --branch v25.12.6 https://github.com/openwrt/openwrt.git "$core_src"
           git -C "$core_src" sparse-checkout init --cone
-          git -C "$core_src" sparse-checkout set package/utils/lua
+          git -C "$core_src" sparse-checkout set package/utils/lua package/utils/ucode package/libs/libmd
           git -C "$core_src" checkout --detach 64900e756efa667774214f9c6b17c113222e01f7
           test "$(git -C "$core_src" rev-parse HEAD)" = 64900e756efa667774214f9c6b17c113222e01f7
-          mkdir -p "$sdk/package/utils"
+          mkdir -p "$sdk/package/utils" "$sdk/package/libs"
           cp -a "$core_src/package/utils/lua" "$sdk/package/utils/"
+          cp -a "$core_src/package/utils/ucode" "$sdk/package/utils/"
+          cp -a "$core_src/package/libs/libmd" "$sdk/package/libs/"
       - name: Compile real APKs for target SDK
         run: |
           set -euxo pipefail
@@ -110,6 +112,8 @@ jobs:
           CONFIG_SIGNED_PACKAGES=y
           CONFIG_LUCI_LANG_ru=y
           CONFIG_PACKAGE_liblua=m
+          CONFIG_PACKAGE_libucode=m
+          CONFIG_PACKAGE_libmd=m
           CONFIG_PACKAGE_xvcore=m
           CONFIG_PACKAGE_luci-app-passwall2=m
           CONFIG_PACKAGE_luci-app-xvcore=m
@@ -143,9 +147,9 @@ jobs:
           for p in xvcore luci-app-passwall2 luci-app-xvcore vless-node-curator geoview tcping chinadns-ng; do
             grep -q "^CONFIG_PACKAGE_$p=[my]" .config
           done
-          # Runtime Lua is still resolved from the official Image Builder repo.
-          # Select liblua only as a target build prerequisite so its exact 25.12.6
-          # recipe stages headers for ucode-mod-lua; it is not collected as a candidate.
+          # Runtime Lua/ucode/libmd are still resolved from official Image Builder feeds.
+          # Select the three libraries only as target build prerequisites so their exact
+          # 25.12.6 recipes stage headers for ucode-mod-lua; none is a custom candidate.
           for p in luci-base luci-compat luci-lib-jsonc luci-lua-runtime ucode-mod-lua lua libuci-lua lyaml; do
             sed -i "/^CONFIG_PACKAGE_$p=/d; /^# CONFIG_PACKAGE_$p is not set$/d" .config
             printf '# CONFIG_PACKAGE_%s is not set\n' "$p" >> .config
@@ -175,12 +179,16 @@ jobs:
           test -x "$hostpkg/bin/luac"
           test -f "$hostpkg/include/lua5.1/lua.h"
           test -f "$hostpkg/lib/liblua.so"
-          grep -q "^CONFIG_PACKAGE_liblua=m" .config
-          # Build pinned target liblua so the SDK stages target headers and libraries.
+          for p in liblua libucode libmd; do grep -q "^CONFIG_PACKAGE_$p=m" .config; done
+          # Stage the target development interfaces needed by LuCI's ucode-mod-lua.
+          make -j2 V=s package/libs/libmd/compile
           make -j2 V=s package/utils/lua/compile
+          make -j2 V=s package/utils/ucode/compile
           target_staging="$sdk/staging_dir/target-aarch64_cortex-a53_musl"
           test -f "$target_staging/usr/include/lua.h"
           test -f "$target_staging/usr/lib/liblua.so"
+          test -f "$target_staging/usr/include/ucode/module.h"
+          test -f "$target_staging/usr/lib/libucode.so"
           make -j2 V=s package/feeds/luci/ucode-mod-lua/compile
           # Remaining target runtime dependencies come from official Image Builder feeds.
           make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
