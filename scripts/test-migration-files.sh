@@ -4,6 +4,16 @@ set -eu
 umask 077
 base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 engine="$base/migration-files.sh"; watchdog="$base/migration-watchdog.sh"
+for required in \
+  "F etc/config/mdns_repeater" \
+  "F etc/config/uhttpd" \
+  "F etc/uhttpd.crt" \
+  "F etc/uhttpd.key" \
+  "S etc/config/firewall"; do
+  grep -Fxq "$required" "$base/migration-plan.example" || {
+    echo "migration-plan.example missing: $required" >&2; exit 1;
+  }
+done
 [ -f "$engine" ] && [ -f "$watchdog" ] && [ "$(id -u)" = 0 ] || exit 1
 root=""; dir=""; wp=""
 cleanup(){
