@@ -1,0 +1,63 @@
+#!/bin/sh
+# Identify the VLESS endpoint used by one new YouTube connection.
+set -u
+umask 077
+pkg=passwall2
+map=/tmp/vnc-current-map.$$
+base=/tmp/vnc-current-base.$$
+hits=/tmp/vnc-current-hits.$$
+cpid=''
+cleanup() {
+  [ -z "$cpid" ] || kill "$cpid" 2>/dev/null || true
+  rm -f "$map" "$base" "$hits"
+}
+trap cleanup EXIT HUP INT TERM
+
+flock -n /var/run/vless-node-curator.flock true || { echo 'busy'; exit 75; }
+: >"$map"; : >"$hits"
+group=$(uci -q get vless-node-curator.main.node_group); group=${group:-Nodes}
+match=$(uci -q get vless-node-curator.main.name_match); match=${match:-YouTube}
+exclude=$(uci -q get vless-node-curator.main.fallback_exclude_regex); exclude=${exclude:-'Россия|выбор|остал|список|белый список|белые списки|трафик|резерв'}
+section=$(uci -q get vless-node-curator.main.pool_section); section=${section:-youtube_leastload}
+mode=$(uci -q get "$pkg.$section.node_add_mode")
+ids=''
+field=balancing_node
+[ "$(uci -q get "$pkg.$section.protocol")" != _urltest ] || field=urltest_node
+[ "$mode" = manual ] && ids=$(uci -q get "$pkg.$section.$field")
+[ -n "$ids" ] || ids=$(uci show "$pkg" | sed -n "s/^$pkg\.\([^.=]*\)\.protocol='vless'$/\1/p")
+for s in $ids; do
+  [ "$(uci -q get "$pkg.$s.protocol")" = vless ] || continue
+  [ "$(uci -q get "$pkg.$s.group")" = "$group" ] || continue
+  remark=$(uci -q get "$pkg.$s.remarks")
+  /usr/libexec/vless-node-curator-policy excluded "$remark" && continue
+  if [ "$mode" != manual ]; then echo "$remark" | grep -qi -- "$match" || continue; fi
+  host=$(uci -q get "$pkg.$s.address"); port=$(uci -q get "$pkg.$s.port")
+  for ip in $(resolveip -4 -t 3 "$host" 2>/dev/null); do
+    printf '%s|%s|%s\n' "$ip" "$port" "$remark" >>"$map"
+  done
+done
+
+counts() { netstat -nt 2>/dev/null | awk '$6=="ESTABLISHED"{print $5}' | sort | uniq -c; }
+counts >"$base"
+curl -4 -L -sS --limit-rate 1024 --connect-timeout 8 --max-time 14 -o /dev/null https://www.youtube.com/ >/dev/null 2>&1 &
+cpid=$!
+sleep 2
+i=1
+while [ "$i" -le 9 ]; do
+  current=$(counts)
+  while IFS='|' read -r ip port remark; do
+    endpoint="$ip:$port"
+    before=$(awk -v e="$endpoint" '$2==e{print $1}' "$base"); before=${before:-0}
+    now=$(printf '%s\n' "$current" | awk -v e="$endpoint" '$2==e{print $1}'); now=${now:-0}
+    [ "$now" -le "$before" ] || printf '%s\n' "$remark" >>"$hits"
+  done <"$map"
+  sleep 1; i=$((i+1))
+done
+wait "$cpid" 2>/dev/null || true; cpid=''
+if [ "$(sort -u "$hits" | wc -l)" -gt 1 ]; then
+  echo ambiguous
+elif [ -s "$hits" ]; then
+  sort "$hits" | uniq -c | sort -nr | head -n1 | awk '{n=$1;$1="";sub(/^ /,"");printf "ok\t%s\t%d/9\n",$0,n}'
+else
+  echo 'not_determined'
+fi
