@@ -58,6 +58,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/dist"
           policy="$GITHUB_WORKSPACE/firmware/package-policy.json"
+          curator_init="$GITHUB_WORKSPACE/packaging/vless-node-curator/files/etc/init.d/vless-node-curator"
+          curator_config="$GITHUB_WORKSPACE/packaging/vless-node-curator/files/etc/config/vless-node-curator"
+          grep -q '^START=99$' "$curator_init"
+          grep -q '^STOP=10$' "$curator_init"
+          grep -q "option enabled '0'" "$curator_config"
+          ! grep -Eq '^[[:space:]]*option (tv_mac|upstream_gateway|exclude_substrings)' "$curator_config"
           packages=$(jq -r '(.add_official + [.remove_default[] | "-"+.]) | join(" ")' "$policy")
           profile=$(jq -r .profile "$policy")
           cd "$RUNNER_TEMP/ib"
