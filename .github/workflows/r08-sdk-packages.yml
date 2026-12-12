@@ -96,8 +96,6 @@ jobs:
           cat >> .config <<'EOF'
           CONFIG_SIGNED_PACKAGES=y
           CONFIG_LUCI_LANG_ru=y
-          CONFIG_PACKAGE_liblua=m
-          CONFIG_PACKAGE_lua=m
           CONFIG_PACKAGE_xvcore=m
           CONFIG_PACKAGE_luci-app-passwall2=m
           CONFIG_PACKAGE_luci-app-xvcore=m
@@ -134,7 +132,7 @@ jobs:
           # The stripped SDK cannot rebuild OpenWrt's Lua runtime source tree.
           # These are runtime dependencies resolved from the official Image Builder
           # package repository; do not select/build them as target APKs here.
-          for p in luci-base luci-compat luci-lib-jsonc luci-lua-runtime ucode-mod-lua; do
+          for p in luci-base luci-compat luci-lib-jsonc luci-lua-runtime ucode-mod-lua lua liblua libuci-lua lyaml; do
             sed -i "/^CONFIG_PACKAGE_$p=/d; /^# CONFIG_PACKAGE_$p is not set$/d" .config
             printf '# CONFIG_PACKAGE_%s is not set\n' "$p" >> .config
           done
@@ -163,21 +161,8 @@ jobs:
           test -x "$hostpkg/bin/luac"
           test -f "$hostpkg/include/lua5.1/lua.h"
           test -f "$hostpkg/lib/liblua.so"
-          # LuCI's ucode-mod-lua links against target liblua; build and stage
-          # target headers/libraries before compiling luci-lua-runtime.
-          make -j2 V=s package/utils/lua/compile
-          target_staging=$(find "$sdk/staging_dir" -maxdepth 1 -type d -name 'target-*musl' -print -quit)
-          test -f "$target_staging/usr/include/lua.h"
-          test -f "$target_staging/usr/lib/liblua.so"
-          # LuCI 25.12.6 ucode-mod-lua compiles against lua.h and -llua,
-          # but its Makefile declares liblua only as a runtime dependency.
-          # Build the target Lua package first so Build/InstallDev stages
-          # target headers and libraries before ucode-mod-lua is compiled.
-          make -j2 V=s package/utils/lua/compile
-          target_staging="$sdk/staging_dir/target-aarch64_cortex-a53_musl"
-          test -f "$target_staging/usr/include/lua.h"
-          test -f "$target_staging/usr/lib/liblua.so"
-          make -j2 V=s package/feeds/luci/ucode-mod-lua/compile
+          # Target Lua/LuCI runtime libraries are installed from the official
+          # Image Builder repository; compile only our custom packages here.
           make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
           make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
           make package/index
