@@ -1,0 +1,208 @@
+name: R08 final AX3000T firmware candidate
+on:
+  push:
+    branches: [feature/r08-imagebuilder]
+    paths:
+      - 'firmware/**'
+      - 'curator/**'
+      - 'packaging/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'luci-app-xvcore/**'
+      - '.github/workflows/r08-sdk-packages.yml'
+      - '.github/workflows/r08-imagebuilder-final.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: r08-final-image
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Wait for the matching successful SDK package run
+        id: sdk
+        run: |
+          set -euo pipefail
+          expected_sha=""
+          changed_files="$(jq -r '.commits[]? | ((.added // []) + (.modified // []) + (.removed // []))[]' "$GITHUB_EVENT_PATH")"
+          if printf '%s\n' "$changed_files" | grep -Eq '^(firmware/|curator/|packaging/|scripts/|tests/|luci-app-xvcore/|\.github/workflows/r08-sdk-packages\.yml$)'; then
+            expected_sha="$GITHUB_SHA"
+          fi
+          for attempt in $(seq 1 180); do
+            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=feature%2Fr08-imagebuilder&per_page=100")"
+            if [ -n "$expected_sha" ]; then
+              run="$(jq -c --arg sha "$expected_sha" '[.workflow_runs[] | select(.head_sha == $sha and .name == "R08 target SDK package candidates")] | sort_by(.created_at) | last // empty' <<< "$runs")"
+            else
+              run="$(jq -c '[.workflow_runs[] | select(.name == "R08 target SDK package candidates")] | sort_by(.created_at) | last // empty' <<< "$runs")"
+            fi
+            if [ -z "$run" ] || [ "$run" = "null" ]; then
+              sleep 20
+              continue
+            fi
+            status="$(jq -r '.status' <<< "$run")"
+            conclusion="$(jq -r '.conclusion // ""' <<< "$run")"
+            run_id="$(jq -r '.id' <<< "$run")"
+            if [ "$status" = completed ]; then
+              if [ "$conclusion" = success ]; then
+                echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+                echo "head_sha=$(jq -r '.head_sha' <<< "$run")" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "SDK run $run_id completed with conclusion=$conclusion" >&2
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "Timed out waiting for a successful R08 SDK package run" >&2
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: r08-sdk-package-evidence
+          path: ${{ runner.temp }}/sdk-artifact
+          run-id: ${{ steps.sdk.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify SDK artifact and exact local APK candidates
+        run: |
+          set -euo pipefail
+          artifact="$RUNNER_TEMP/sdk-artifact"
+          (cd "$artifact" && sha256sum -c SHA256SUMS)
+          cmp -s "$artifact/package-policy.json" firmware/package-policy.json
+          cmp -s "$artifact/feeds.lock" packaging/feeds.lock
+          cmp -s "$artifact/source.lock" curator/source.lock
+          cmp -s "$artifact/MANIFEST.tsv" curator/MANIFEST.tsv
+          for name in xvcore luci-app-passwall2 luci-app-xvcore vless-node-curator geoview tcping chinadns-ng; do
+            mapfile -t found < <(find "$artifact/apks" -maxdepth 1 -type f -name "$name-[0-9]*.apk")
+            test "${#found[@]}" = 1
+          done
+          mapfile -t translations < <(find "$artifact/apks" -maxdepth 1 -type f -name 'luci-i18n-passwall2-ru-*.apk')
+          test "${#translations[@]}" = 1
+          test "$(find "$artifact/apks" -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 8
+          grep -q 'NON-DEPLOYABLE PACKAGE CANDIDATES' "$artifact/STATUS"
+      - name: Install host tools and fetch pinned Image Builder
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y build-essential gawk gettext libncurses-dev zlib1g-dev zstd rsync unzip file squashfs-tools python3 binutils
+          name="$(jq -r .imagebuilder.name firmware/package-policy.json)"
+          hash="$(jq -r .imagebuilder.sha256 firmware/package-policy.json)"
+          release="$(jq -r .release firmware/package-policy.json)"
+          target="$(jq -r .target firmware/package-policy.json)"
+          curl -fL --retry 3 "https://downloads.openwrt.org/releases/$release/targets/$target/$name" -o "$RUNNER_TEMP/ib.tar.zst"
+          echo "$hash  $RUNNER_TEMP/ib.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/ib"
+          tar --zstd -xf "$RUNNER_TEMP/ib.tar.zst" -C "$RUNNER_TEMP/ib" --strip-components=1
+          rm "$RUNNER_TEMP/ib.tar.zst"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$RUNNER_TEMP/sdk-artifact/SHA256SUMS" dist/sdk-artifact-SHA256SUMS
+          cp "$RUNNER_TEMP/sdk-artifact/STATUS" dist/sdk-artifact-STATUS
+      - name: Download and verify B107 narrow core
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/core" "$RUNNER_TEMP/files/usr/bin" "$RUNNER_TEMP/files/etc/uci-defaults"
+          gh run download 48980739622 --repo eliassmail-dotcom/sing-box --name xvcore-r08-b107-narrow-no-upx --dir "$RUNNER_TEMP/core"
+          (cd "$RUNNER_TEMP/core" && sha256sum -c ARTIFACT-SHA256.txt && unzip -q xvcore-r08-b107-narrow-no-upx.zip -d inner && cd inner && sha256sum -c SHA256SUMS)
+          binary="$RUNNER_TEMP/core/inner/sing-box"
+          hash="$(jq -r .core.sha256 firmware/package-policy.json)"
+          echo "$hash  $binary" | sha256sum -c -
+          test "$(stat -c %s "$binary")" = "$(jq -r .core.bytes firmware/package-policy.json)"
+          install -m755 "$binary" "$RUNNER_TEMP/files/usr/bin/xvcore"
+          cat > "$RUNNER_TEMP/files/etc/uci-defaults/98-r08-disable-private-services" <<'SH'
+          rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator
+          exit 0
+          SH
+          chmod 0755 "$RUNNER_TEMP/files/etc/uci-defaults/98-r08-disable-private-services"
+      - name: Resolve final package policy and build flash candidate
+        run: |
+          set -euo pipefail
+          policy="$GITHUB_WORKSPACE/firmware/package-policy.json"
+          ib="$RUNNER_TEMP/ib"
+          profile="$(jq -r .profile "$policy")"
+          official="$(jq -r '(.add_official + [.remove_default[] | "-"+.]) | join(" ")' "$policy")"
+          custom="xvcore luci-app-passwall2 luci-app-xvcore luci-i18n-passwall2-ru vless-node-curator geoview tcping chinadns-ng"
+          packages="$official $custom"
+          cp "$RUNNER_TEMP/sdk-artifact"/apks/*.apk "$ib/packages/"
+          cd "$ib"
+          make info > "$GITHUB_WORKSPACE/dist/profiles.txt"
+          make manifest PROFILE="$profile" PACKAGES="$packages" > "$GITHUB_WORKSPACE/dist/final.manifest"
+          python3 - "$policy" "$GITHUB_WORKSPACE/dist/final.manifest" <<'PY'
+          import json,re,sys,pathlib
+          p=json.load(open(sys.argv[1]))
+          names={line.split()[0] for line in pathlib.Path(sys.argv[2]).read_text().splitlines() if ' - ' in line}
+          assert names, 'empty final package manifest'
+          bad=sorted(n for n in names if any(re.search(q,n) for q in p['deny_patterns']))
+          assert not bad, f'forbidden packages: {bad}'
+          missing=sorted(set(p['required_final'])-names)
+          assert not missing, f'required final packages missing: {missing}'
+          assert {'xvcore','luci-app-passwall2','luci-app-xvcore','luci-i18n-passwall2-ru','vless-node-curator','geoview','tcping','chinadns-ng'} <= names
+          print('Final package manifest PASS:',len(names),'packages;',len(p['required_final']),'required')
+          PY
+          make image PROFILE="$profile" PACKAGES="$packages" FILES="$RUNNER_TEMP/files" BIN_DIR="$RUNNER_TEMP/output"
+          mapfile -t images < <(find "$RUNNER_TEMP/output" -maxdepth 1 -type f -name '*xiaomi_mi-router-ax3000t-squashfs-sysupgrade.bin')
+          test "${#images[@]}" = 1
+          img="${images[0]}"
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          tar -xf "$img" -C "$RUNNER_TEMP/unpacked"
+          root="$(find "$RUNNER_TEMP/unpacked" -type f -name root)"
+          kernel="$(find "$RUNNER_TEMP/unpacked" -type f -name kernel)"
+          test -f "$root" && test -f "$kernel"
+          unsquashfs -s "$root" | tee "$GITHUB_WORKSPACE/dist/squashfs.txt"
+          unsquashfs -ll "$root" > "$GITHUB_WORKSPACE/dist/squashfs-files.txt"
+          unsquashfs -cat "$root" lib/apk/db/installed > "$GITHUB_WORKSPACE/dist/image-installed.apkdb"
+          python3 - "$policy" "$GITHUB_WORKSPACE/dist/image-installed.apkdb" <<'PY'
+          import json,re,sys,pathlib
+          p=json.load(open(sys.argv[1]))
+          db=pathlib.Path(sys.argv[2]).read_text()
+          installed=set(re.findall(r'^P:(.+)$',db,re.M))
+          missing=sorted(set(p['required_final'])-installed)
+          assert not missing, f'final image APK database missing required packages: {missing}'
+          bad=sorted(n for n in installed if any(re.search(q,n) for q in p['deny_patterns']))
+          assert not bad, f'forbidden packages installed: {bad}'
+          print('Final image APK database PASS:',len(installed),'packages;',len(p['required_final']),'required')
+          PY
+          unsquashfs -cat "$root" usr/bin/xvcore | sha256sum | tee "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256"
+          test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
+          unsquashfs -cat "$root" etc/init.d/boot > "$GITHUB_WORKSPACE/dist/boot-init.sh"
+          grep -q '^START=10$' "$GITHUB_WORKSPACE/dist/boot-init.sh"
+          unsquashfs -cat "$root" etc/init.d/mdns-repeater > "$GITHUB_WORKSPACE/dist/mdns-init.sh"
+          grep -q '^START=50$' "$GITHUB_WORKSPACE/dist/mdns-init.sh"
+          unsquashfs -cat "$root" etc/init.d/uhttpd > "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
+          grep -q '^START=50$' "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
+          unsquashfs -cat "$root" etc/init.d/vless-node-curator > "$GITHUB_WORKSPACE/dist/curator-init.sh"
+          grep -q '^START=99$' "$GITHUB_WORKSPACE/dist/curator-init.sh"
+          grep -q '^STOP=10$' "$GITHUB_WORKSPACE/dist/curator-init.sh"
+          unsquashfs -cat "$root" etc/config/vless-node-curator > "$GITHUB_WORKSPACE/dist/curator-default-config"
+          grep -q "option enabled '0'" "$GITHUB_WORKSPACE/dist/curator-default-config"
+          ! grep -Eq '^[[:space:]]*option (tv_mac|upstream_gateway|exclude_substrings)' "$GITHUB_WORKSPACE/dist/curator-default-config"
+          unsquashfs -cat "$root" etc/config/passwall2 > "$GITHUB_WORKSPACE/dist/passwall-default-config"
+          grep -q "option enabled '0'" "$GITHUB_WORKSPACE/dist/passwall-default-config"
+          grep -q "option start_daemon '0'" "$GITHUB_WORKSPACE/dist/passwall-default-config"
+          grep -q "option sing_box_file '/usr/bin/xvcore'" "$GITHUB_WORKSPACE/dist/passwall-default-config"
+          unsquashfs -cat "$root" etc/uci-defaults/98-r08-disable-private-services > "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          grep -q 'rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator' "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          if unsquashfs -cat "$root" etc/uhttpd.crt >/dev/null 2>&1; then echo "Unexpected private certificate in image"; exit 1; fi
+          if unsquashfs -cat "$root" etc/uhttpd.key >/dev/null 2>&1; then echo "Unexpected private key in image"; exit 1; fi
+          {
+            echo "status=FLASH_CANDIDATE_PENDING_GLM_AND_OWNER_GO"
+            echo "image_bytes=$(stat -c %s "$img")"
+            echo "root_payload_bytes=$(stat -c %s "$root")"
+            echo "kernel_payload_bytes=$(stat -c %s "$kernel")"
+            echo "image_sha256=$(sha256sum "$img" | cut -d' ' -f1)"
+            echo "sdk_run_id=${{ steps.sdk.outputs.run_id }}"
+            echo "sdk_head_sha=${{ steps.sdk.outputs.head_sha }}"
+          } | tee "$GITHUB_WORKSPACE/dist/size-report.txt"
+          cp "$img" "$GITHUB_WORKSPACE/dist/"
+          cp "$policy" "$GITHUB_WORKSPACE/dist/"
+          cp "$RUNNER_TEMP/core/ARTIFACT-SHA256.txt" "$GITHUB_WORKSPACE/dist/core-artifact-SHA256.txt"
+          cat "$GITHUB_WORKSPACE/dist/size-report.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r08-final-imagebuilder-candidate
+          path: dist/
+          if-no-files-found: warn
