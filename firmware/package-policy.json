@@ -83,5 +83,17 @@
     "file_count": 15,
     "private_config_included": false,
     "factory_enabled": false
+  },
+  "ubi": {
+    "status": "GLM_READ_ONLY_PROVISIONAL",
+    "peb_total": 624,
+    "bad_block_reserve_pebs": 19,
+    "leb_bytes": 126976,
+    "current_rootfs_lebs": 38,
+    "current_rootfs_data_lebs": 561,
+    "unallocated_reserve_lebs": 6,
+    "minimum_overlay_free_bytes": 10485760,
+    "core_ota_overlay_bytes": 28442750,
+    "private_restore_bytes": null
   }
 }
