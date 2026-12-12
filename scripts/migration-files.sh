@@ -164,10 +164,10 @@ assert_driver(){ [ -f "$dir/services.sh" ] && [ ! -L "$dir/services.sh" ] && [ -
 validate_plan; assert_driver
 if [ "$root" = / ]; then
   # Required paths from the confirmed R0.4.1 installed-source manifest + overlay.
-  for path in etc/config/passwall2 etc/config/xvcore etc/config/mdns_repeater etc/config/uhttpd etc/uhttpd.crt etc/uhttpd.key usr/lib/lua/luci/passwall2/util_sing-box.lua usr/libexec/vless-node-curator usr/libexec/vless-node-curator-current-node usr/libexec/vless-node-curator-reset usr/lib/lua/luci/controller/vless_node_curator.lua usr/lib/lua/vless_curator_policy.lua usr/libexec/vless-node-curator-policy usr/share/passwall2/subscribe.lua usr/share/passwall2/clash_subconverter.lua usr/lib/lua/luci/passwall2/xvcore.lua usr/lib/lua/luci/passwall2/xvcore_compat.lua usr/libexec/xvcore-check-probe usr/lib/lua/luci/controller/xvcore.lua usr/lib/lua/luci/model/cbi/xvcore/settings.lua; do
+  for path in etc/config/passwall2 etc/config/xvcore etc/config/mdns_repeater etc/config/vless-node-curator etc/config/uhttpd etc/uhttpd.crt etc/uhttpd.key usr/lib/lua/luci/passwall2/util_sing-box.lua usr/libexec/vless-node-curator usr/libexec/vless-node-curator-current-node usr/libexec/vless-node-curator-reset usr/lib/lua/luci/controller/vless_node_curator.lua usr/lib/lua/vless_curator_policy.lua usr/libexec/vless-node-curator-policy usr/share/passwall2/subscribe.lua usr/share/passwall2/clash_subconverter.lua usr/lib/lua/luci/passwall2/xvcore.lua usr/lib/lua/luci/passwall2/xvcore_compat.lua usr/libexec/xvcore-check-probe usr/lib/lua/luci/controller/xvcore.lua usr/lib/lua/luci/model/cbi/xvcore/settings.lua; do
     grep -Fxq "F $path" "$dir/plan" || fail "required replacement absent: $path"
   done
-  for path in etc/config/vless-node-curator etc/config/firewall tmp/.uci/passwall2 tmp/.uci/vless-node-curator tmp/.uci/xvcore; do
+  for path in etc/config/firewall tmp/.uci/passwall2 tmp/.uci/vless-node-curator tmp/.uci/xvcore; do
     grep -Fxq "S $path" "$dir/plan" || fail "required snapshot absent: $path"
   done
   grep -Fxq "T etc/vless-node-curator" "$dir/plan" || fail "Curator state snapshot absent"
