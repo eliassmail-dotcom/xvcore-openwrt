@@ -189,15 +189,26 @@ jobs:
           make -j2 V=s package/libs/libmd/compile
           make -j2 V=s package/libs/libjson-c/compile
           make -j2 V=s package/utils/lua/compile
-          make -j2 V=s package/utils/ucode/compile
           target_staging="$sdk/staging_dir/target-aarch64_cortex-a53_musl"
           test -f "$target_staging/usr/include/lua.h"
           test -f "$target_staging/usr/lib/liblua.so"
-          test -f "$target_staging/usr/include/ucode/module.h"
-          test -f "$target_staging/usr/lib/libucode.so"
           test -f "$target_staging/usr/include/json-c/json.h"
           test -f "$target_staging/usr/lib/pkgconfig/json-c.pc"
           test -f "$target_staging/usr/lib/libjson-c.so"
+          # ucode also needs libubus public headers. The SDK retains the
+          # matching runtime library but omits these development headers.
+          ubus_src="$RUNNER_TEMP/openwrt-ubus"
+          git init "$ubus_src"
+          git -C "$ubus_src" remote add origin https://github.com/openwrt/ubus.git
+          git -C "$ubus_src" fetch --depth 1 origin 24864e7840b3a02a9ef76284a373f6b2f00b8a9b
+          git -C "$ubus_src" checkout --detach FETCH_HEAD
+          test "$(git -C "$ubus_src" rev-parse HEAD)" = 24864e7840b3a02a9ef76284a373f6b2f00b8a9b
+          test -f "$target_staging/usr/lib/libubus.so"
+          cp "$ubus_src/libubus.h" "$ubus_src/ubus_common.h" "$ubus_src/ubusmsg.h" "$target_staging/usr/include/"
+          test -f "$target_staging/usr/include/libubus.h"
+          make -j2 V=s package/utils/ucode/compile
+          test -f "$target_staging/usr/include/ucode/module.h"
+          test -f "$target_staging/usr/lib/libucode.so"
           make -j2 V=s package/feeds/luci/ucode-mod-lua/compile
           # Remaining target runtime dependencies come from official Image Builder feeds.
           make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
