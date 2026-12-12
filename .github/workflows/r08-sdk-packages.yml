@@ -96,7 +96,7 @@ jobs:
           core_src="$RUNNER_TEMP/openwrt-core"
           git clone --filter=blob:none --no-checkout --depth 1 --branch v25.12.6 https://github.com/openwrt/openwrt.git "$core_src"
           git -C "$core_src" sparse-checkout init --cone
-          git -C "$core_src" sparse-checkout set package/utils/lua package/utils/ucode package/libs/libmd package/libs/libjson-c
+          git -C "$core_src" sparse-checkout set package/utils/lua package/utils/ucode package/libs/libmd package/libs/libjson-c package/system/ubus
           git -C "$core_src" checkout --detach 64900e756efa667774214f9c6b17c113222e01f7
           test "$(git -C "$core_src" rev-parse HEAD)" = 64900e756efa667774214f9c6b17c113222e01f7
           mkdir -p "$sdk/package/utils" "$sdk/package/libs"
@@ -104,6 +104,8 @@ jobs:
           cp -a "$core_src/package/utils/ucode" "$sdk/package/utils/"
           cp -a "$core_src/package/libs/libmd" "$sdk/package/libs/"
           cp -a "$core_src/package/libs/libjson-c" "$sdk/package/libs/"
+          mkdir -p "$sdk/package/system"
+          cp -a "$core_src/package/system/ubus" "$sdk/package/system/"
       - name: Compile real APKs for target SDK
         run: |
           set -euxo pipefail
@@ -116,6 +118,8 @@ jobs:
           CONFIG_PACKAGE_libucode=y
           CONFIG_PACKAGE_libmd=m
           CONFIG_PACKAGE_libjson-c=y
+          CONFIG_PACKAGE_libubus=y
+          CONFIG_PACKAGE_ubus=y
           CONFIG_PACKAGE_xvcore=m
           CONFIG_PACKAGE_luci-app-passwall2=m
           CONFIG_PACKAGE_luci-app-xvcore=m
@@ -195,17 +199,30 @@ jobs:
           test -f "$target_staging/usr/include/json-c/json.h"
           test -f "$target_staging/usr/lib/pkgconfig/json-c.pc"
           test -f "$target_staging/usr/lib/libjson-c.so"
-          # ucode also needs libubus public headers. The SDK retains the
-          # matching runtime library but omits these development headers.
+          # ucode needs libubus headers and link library. The stripped SDK
+          # omits both, so build the exact release-pinned libubus package.
           ubus_src="$RUNNER_TEMP/openwrt-ubus"
           git init "$ubus_src"
           git -C "$ubus_src" remote add origin https://github.com/openwrt/ubus.git
           git -C "$ubus_src" fetch --depth 1 origin 24864e7840b3a02a9ef76284a373f6b2f00b8a9b
           git -C "$ubus_src" checkout --detach FETCH_HEAD
           test "$(git -C "$ubus_src" rev-parse HEAD)" = 24864e7840b3a02a9ef76284a373f6b2f00b8a9b
-          test -f "$target_staging/usr/lib/libubus.so"
+          # Use the same pinned upstream source for the SDK package build.
+          python3 - "$sdk/package/system/ubus/Makefile" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          old = "$(PROJECT_GIT)/project/ubus.git"
+          assert old in s, "unexpected ubus source URL in pinned 25.12.6 recipe"
+          p.write_text(s.replace(old, "https://github.com/openwrt/ubus.git"))
+          PY
+          make -j2 V=s package/system/ubus/compile
+          ubus_lib=$(find "$sdk/build_dir/target-aarch64_cortex-a53_musl" -path '*/ipkg-install/usr/lib/libubus.so*' -print -quit)
+          test -n "$ubus_lib"
+          cp -a "$(dirname "$ubus_lib")"/libubus.so* "$target_staging/usr/lib/"
           cp "$ubus_src/libubus.h" "$ubus_src/ubus_common.h" "$ubus_src/ubusmsg.h" "$target_staging/usr/include/"
           test -f "$target_staging/usr/include/libubus.h"
+          test -f "$target_staging/usr/lib/libubus.so"
           make -j2 V=s package/utils/ucode/compile
           test -f "$target_staging/usr/include/ucode/module.h"
           test -f "$target_staging/usr/lib/libucode.so"
