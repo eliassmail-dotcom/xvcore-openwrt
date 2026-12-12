@@ -182,4 +182,4 @@ EOF
   cleanup; root=""; dir=""; wp=""
   printf "PASS %s\n" "$scenario"
 done
-echo "16 portable callback fixture cases passed"
+echo "18 portable callback fixture cases passed"
