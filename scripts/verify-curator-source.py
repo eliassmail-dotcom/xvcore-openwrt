@@ -6,6 +6,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 manifest = ROOT / "curator/MANIFEST.tsv"
 lock = (ROOT / "curator/source.lock").read_text()
 assert "commit=9347872c0f423e48e745c5ce311df3f56ea24f8a" in lock
+expected_blob = re.search(r"^manifest_blob_sha=([0-9a-f]{40})$", lock, re.M).group(1)
+manifest_bytes = manifest.read_bytes()
+git_blob = hashlib.sha1(b"blob " + str(len(manifest_bytes)).encode() + b"\\0" + manifest_bytes).hexdigest()
+assert git_blob == expected_blob, f"Curator manifest blob mismatch: {git_blob}"
 assert "private_config_included=false" in lock
 assert "factory_config_enabled=false" in lock
 
