@@ -93,7 +93,6 @@ jobs:
           set -euxo pipefail
           cd "$RUNNER_TEMP/sdk"
           cat >> .config <<'EOF'
-          CONFIG_AUTOREMOVE=y
           CONFIG_SIGNED_PACKAGES=y
           CONFIG_LUCI_LANG_ru=y
           CONFIG_PACKAGE_xvcore=m
