@@ -62,8 +62,11 @@ jobs:
           assert names, 'empty package manifest'
           bad=sorted(n for n in names if any(re.search(q,n) for q in p['deny_patterns']))
           assert not bad, f'forbidden packages: {bad}'
+          required=set(p['required_final'])
+          missing=sorted(required-names)
+          assert not missing, f'required packages missing: {missing}'
           assert {'dnsmasq-full','firewall4','dropbear','luci','apk-mbedtls'} <= names, names
-          print('Resolved package exclusion gate PASS:',len(names))
+          print('Resolved package policy PASS:',len(names),'packages;',len(required),'required')
           PY
       - name: Assemble proof and inspect image
         run: |
@@ -83,6 +86,37 @@ jobs:
           test -f "$root" && test -f "$kernel"
           unsquashfs -s "$root" | tee "$GITHUB_WORKSPACE/dist/squashfs.txt"
           unsquashfs -ll "$root" > "$GITHUB_WORKSPACE/dist/squashfs-files.txt"
+          unsquashfs -cat "$root" lib/apk/db/installed > "$GITHUB_WORKSPACE/dist/image-installed.apkdb"
+          python3 - "$policy" "$GITHUB_WORKSPACE/dist/image-installed.apkdb" <<'PY'
+          import json,re,sys,pathlib
+          p=json.load(open(sys.argv[1]))
+          db=pathlib.Path(sys.argv[2]).read_text()
+          installed=set(re.findall(r'^P:(.+)
+          test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
+          {
+            echo "status=NON_DEPLOYABLE_SIZING_PROOF"
+            echo "image_bytes=$(stat -c %s "$img")"
+            echo "root_payload_bytes=$(stat -c %s "$root")"
+            echo "kernel_payload_bytes=$(stat -c %s "$kernel")"
+            echo "image_sha256=$(sha256sum "$img" | cut -d' ' -f1)"
+          } | tee "$GITHUB_WORKSPACE/dist/size-report.txt"
+          cp "$policy" "$GITHUB_WORKSPACE/dist/"
+          cat "$GITHUB_WORKSPACE/dist/size-report.txt" >> "$GITHUB_STEP_SUMMARY"
+          # Deliberately do not publish a flashable incomplete firmware.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r08-imagebuilder-sizing-evidence
+          path: dist/
+          if-no-files-found: warn
+,db,re.M))
+          missing=sorted(set(p['required_final'])-installed)
+          assert not missing, f'image APK database missing required packages: {missing}'
+          print('Final rootfs APK database PASS:',len(installed),'packages;',len(p['required_final']),'required')
+          PY
+          unsquashfs -cat "$root" usr/sbin/mdns-repeater >/dev/null
+          unsquashfs -cat "$root" etc/init.d/mdns-repeater >/dev/null
+          unsquashfs -cat "$root" etc/config/mdns_repeater >/dev/null
           unsquashfs -cat "$root" usr/bin/xvcore | sha256sum | tee "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256"
           test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
           {
