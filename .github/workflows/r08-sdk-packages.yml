@@ -93,10 +93,7 @@ jobs:
           set -euxo pipefail
           cd "$RUNNER_TEMP/sdk"
           cat >> .config <<'EOF'
-          CONFIG_ALL_NONSHARED=n
-          CONFIG_ALL_KMODS=n
-          CONFIG_ALL=n
-          CONFIG_AUTOREMOVE=n
+          CONFIG_AUTOREMOVE=y
           CONFIG_SIGNED_PACKAGES=y
           CONFIG_LUCI_LANG_ru=y
           CONFIG_PACKAGE_xvcore=m
@@ -107,8 +104,15 @@ jobs:
           CONFIG_PACKAGE_tcping=m
           CONFIG_PACKAGE_chinadns-ng=m
           EOF
+          # SDK's seed config may select the full kernel-module catalog. Disable
+          # those meta-options with scripts/config (Kconfig n is a comment, not '=n').
+          ./scripts/config --disable ALL_NONSHARED --disable ALL_KMODS --disable ALL
           make defconfig
           grep -q '^CONFIG_USE_APK=y' .config
+          grep -q '^# CONFIG_ALL_KMODS is not set' .config
+          kmod_count=$(grep -c '^CONFIG_PACKAGE_kmod-' .config || true)
+          echo "Selected kmod package symbols after defconfig: $kmod_count"
+          test "$kmod_count" -le 80
           echo '--- selected custom package symbols ---'
           grep -E '^CONFIG_PACKAGE_(xvcore|luci-app-passwall2|luci-app-xvcore|geoview|tcping|chinadns-ng|dnsmasq|dnsmasq-full)=' .config || true
           echo '--- LuCI package registration ---'
