@@ -96,7 +96,9 @@
     "libiwinfo-data",
     "rpcd-mod-iwinfo",
     "libnl-tiny1",
-    "luci-mod-status"
+    "luci-mod-status",
+    "curl",
+    "ca-bundle"
   ],
   "overlay_floor_kib": 10240,
   "ram_early_stop_kib": 51200,
@@ -142,6 +144,8 @@
     "libiwinfo-data",
     "rpcd-mod-iwinfo",
     "libnl-tiny1",
-    "luci-mod-status"
+    "luci-mod-status",
+    "curl",
+    "ca-bundle"
   ]
 }
