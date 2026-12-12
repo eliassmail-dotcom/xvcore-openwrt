@@ -96,6 +96,8 @@ jobs:
           cat >> .config <<'EOF'
           CONFIG_SIGNED_PACKAGES=y
           CONFIG_LUCI_LANG_ru=y
+          CONFIG_PACKAGE_liblua=m
+          CONFIG_PACKAGE_lua=m
           CONFIG_PACKAGE_xvcore=m
           CONFIG_PACKAGE_luci-app-passwall2=m
           CONFIG_PACKAGE_luci-app-xvcore=m
@@ -154,6 +156,12 @@ jobs:
           test -x "$hostpkg/bin/luac"
           test -f "$hostpkg/include/lua5.1/lua.h"
           test -f "$hostpkg/lib/liblua.so"
+          # LuCI's ucode-mod-lua links against target liblua; build and stage
+          # target headers/libraries before compiling luci-lua-runtime.
+          make -j2 V=s package/utils/lua/compile
+          target_staging=$(find "$sdk/staging_dir" -maxdepth 1 -type d -name 'target-*musl' -print -quit)
+          test -f "$target_staging/usr/include/lua.h"
+          test -f "$target_staging/usr/lib/liblua.so"
           make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
           make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
           make package/index
