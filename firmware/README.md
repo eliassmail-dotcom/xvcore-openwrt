@@ -27,6 +27,12 @@ The approved image explicitly retains:
 The package-policy manifest separately gates the transitive HTTPS/Wi-Fi
 dependencies in the resolved package list and the final SquashFS APK database.
 
+The sanitized Curator factory config is also not the live config: the private
+`/etc/config/vless-node-curator` must be restored as an `F` replacement (not a
+snapshot-only `S` entry), together with the private state tree. Keep the payload
+off GitHub. The first-boot guard keeps Curator disabled until this restore is
+complete; then explicitly enable/start it.
+
 The stock `mdns_repeater` config is only a package default and must NOT
 replace the private live config. During migration, restore the backed-up
 `/etc/config/mdns_repeater` (the approved interface pair is
@@ -105,7 +111,7 @@ the live router is authorized. The final image remains non-deployable until:
 2. package/signature/manifest and UBI size checks pass;
 3. GLM completes B107 runtime compatibility and resource gates;
 4. selective private configuration restore and full rollback are independently
-   verified, including mDNS/AirPlay, HTTPS certificate/config and the reviewed
+   verified, including private Curator config/state, mDNS/AirPlay, HTTPS certificate/config and the reviewed
    first-router Admin firewall rule, with at least 10 MiB overlay free at every
    persistent-write stage;
 5. the owner gives a separate GO for device migration.
