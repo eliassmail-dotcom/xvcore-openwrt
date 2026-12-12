@@ -241,7 +241,7 @@ jobs:
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
           assert "PKG_SOURCE_VERSION:=24864e7840b3a02a9ef76284a373f6b2f00b8a9b" in s
-          assert "PKG_MIRROR_HASH:=33072c12e6d9a1fd59e3774f029575df61393b5a465486726ff59314b8a84" in s
+          assert "PKG_MIRROR_HASH:=33072c12e6d9a1fd59e3774f029575df61393b5a465486726609ff59314b8a84" in s
           old = "$(PROJECT_GIT)/project/ubus.git"
           assert old in s, "unexpected ubus source URL in pinned 25.12.6 recipe"
           p.write_text(s.replace(old, "https://github.com/openwrt/ubus.git"))
