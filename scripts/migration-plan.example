@@ -1,5 +1,10 @@
 F etc/config/passwall2
 F etc/config/xvcore
+F etc/config/mdns_repeater
+F etc/config/uhttpd
+F etc/uhttpd.crt
+F etc/uhttpd.key
+S etc/config/firewall
 S etc/config/vless-node-curator
 S tmp/.uci/passwall2
 S tmp/.uci/vless-node-curator
