@@ -145,6 +145,8 @@ jobs:
           # Rebuild package metadata after restoring release-pinned core recipes.
           # Otherwise the stripped SDK's stale package index treats libubox as absent.
           make package/metadata
+          grep -q 'libubox' tmp/.config-package.in
+          grep -q 'libblobmsg-json' tmp/.config-package.in
           make defconfig
           grep -q '^CONFIG_USE_APK=y' .config
           for sym in ALL_NONSHARED ALL_KMODS ALL; do
@@ -210,18 +212,26 @@ jobs:
           test -f "$target_staging/usr/include/json-c/json.h"
           test -f "$target_staging/usr/lib/pkgconfig/json-c.pc"
           test -f "$target_staging/usr/lib/libjson-c.so"
-          # libubus and ucode require libubox headers and shared libraries.
-          # The stripped SDK omits these development files; rebuild from the
-          # exact OpenWrt 25.12.6 package recipe and stage its install tree.
+          # Build the release-pinned libubox and blobmsg-json libraries from the
+          # restored OpenWrt 25.12.6 recipe, then stage its real headers and .so files.
+          python3 - "$sdk/package/libs/libubox/Makefile" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          assert "PKG_SOURCE_VERSION:=7dd127841e82eb1cfb61185da37dde7b9bd9ba6d" in s
+          assert "PKG_MIRROR_HASH:=82f1a83069c0636722fc1c57d567a21f8b14d14904c8bf10059d2a467edd2a10" in s
+          old = "$(PROJECT_GIT)/project/libubox.git"
+          assert old in s, "unexpected libubox source URL in pinned 25.12.6 recipe"
+          p.write_text(s.replace(old, "https://github.com/openwrt/libubox.git"))
+          PY
           make -j2 V=s package/libs/libubox/compile
-          ubox_src="$RUNNER_TEMP/openwrt-libubox"
-          git init "$ubox_src"
-          git -C "$ubox_src" remote add origin https://github.com/openwrt/libubox.git
-          git -C "$ubox_src" fetch --depth 1 origin 7dd127841e82eb1cfb61185da37dde7b9bd9ba6d
-          git -C "$ubox_src" checkout --detach FETCH_HEAD
-          test "$(git -C "$ubox_src" rev-parse HEAD)" = 7dd127841e82eb1cfb61185da37dde7b9bd9ba6d
-          mkdir -p "$target_staging/usr/include/libubox"
-          find "$ubox_src" -maxdepth 1 -type f -name '*.h' -exec cp {} "$target_staging/usr/include/libubox/" \;
+          ubox_include=$(find "$sdk/build_dir/target-aarch64_cortex-a53_musl" -type d -path '*/ipkg-install/usr/include/libubox' -print -quit)
+          test -n "$ubox_include"
+          ubox_root="${ubox_include%/usr/include/libubox}"
+          mkdir -p "$target_staging/usr/include" "$target_staging/usr/lib"
+          cp -a "$ubox_include" "$target_staging/usr/include/"
+          cp -a "$ubox_root"/usr/lib/libubox.so* "$target_staging/usr/lib/"
+          cp -a "$ubox_root"/usr/lib/libblobmsg_json.so* "$target_staging/usr/lib/"
           test -f "$target_staging/usr/include/libubox/blob.h"
           test -f "$target_staging/usr/include/libubox/blobmsg.h"
           test -f "$target_staging/usr/include/libubox/usock.h"
