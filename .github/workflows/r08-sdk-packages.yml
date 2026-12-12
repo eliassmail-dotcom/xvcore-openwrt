@@ -107,13 +107,14 @@ jobs:
           make defconfig
           grep -q '^CONFIG_USE_APK=y' .config
           echo '--- selected custom package symbols ---'
-          grep -E '^CONFIG_PACKAGE_(xvcore|luci-app-passwall2|luci-app-xvcore|geoview|tcping|chinadns-ng)=' .config || true
+          grep -E '^CONFIG_PACKAGE_(xvcore|luci-app-passwall2|luci-app-xvcore|geoview|tcping|chinadns-ng|dnsmasq|dnsmasq-full)=' .config || true
           echo '--- LuCI package registration ---'
           grep -n 'luci-app-xvcore' tmp/.config-package.in || true
           for p in xvcore luci-app-passwall2 luci-app-xvcore geoview tcping chinadns-ng; do
             grep -q "^CONFIG_PACKAGE_$p=[my]" .config
           done
-          for p in xray-core sing-box tailscale v2ray-geoip v2ray-geosite haproxy dnsmasq shadowsocks-rust-sslocal shadowsocks-rust-ssserver shadowsocksr-libev-ssr-local shadowsocksr-libev-ssr-redir shadowsocksr-libev-ssr-server simple-obfs simple-obfs-client v2ray-plugin; do
+          grep -q '^CONFIG_PACKAGE_dnsmasq-full=[my]' .config
+          for p in xray-core sing-box tailscale v2ray-geoip v2ray-geosite haproxy shadowsocks-rust-sslocal shadowsocks-rust-ssserver shadowsocksr-libev-ssr-local shadowsocksr-libev-ssr-redir shadowsocksr-libev-ssr-server simple-obfs simple-obfs-client v2ray-plugin; do
             if grep -q "^CONFIG_PACKAGE_$p=[my]" .config; then echo "Unexpected selection $p"; exit 1; fi
           done
           make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile
