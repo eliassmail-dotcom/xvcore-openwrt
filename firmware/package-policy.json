@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "profile": "xiaomi_mi-router-ax3000t",
+  "target": "mediatek/filogic",
+  "architecture": "aarch64_cortex-a53",
+  "bootloader": "stock",
+  "release": "25.12.6",
+  "imagebuilder": {
+    "name": "openwrt-imagebuilder-25.12.6-mediatek-filogic.Linux-x86_64.tar.zst",
+    "sha256": "8ce0da1e2fb3d0454ebeb1e3df5705f2145e09ffe6f00d5077c18369719daf83"
+  },
+  "sdk": {
+    "name": "openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst",
+    "sha256": "1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e"
+  },
+  "core": {
+    "source": "bf88207acf85273619c367de2d5433f6079e026f",
+    "sha256": "09283e62dcdfe99ae7ed4d0d10a0d69fa0344fc0311192b70db0a5d47cfee1c0",
+    "bytes": 28442750,
+    "artifact": 16619636457
+  },
+  "add_official": [
+    "luci",
+    "luci-i18n-base-ru",
+    "dnsmasq-full",
+    "ip-full",
+    "curl",
+    "resolveip",
+    "coreutils",
+    "coreutils-base64",
+    "coreutils-nohup",
+    "coreutils-timeout",
+    "kmod-nft-tproxy",
+    "kmod-nft-socket",
+    "kmod-nft-nat",
+    "lua",
+    "libuci-lua",
+    "luci-compat",
+    "luci-lib-jsonc",
+    "lyaml",
+    "unzip"
+  ],
+  "remove_default": [
+    "dnsmasq",
+    "luci-app-attendedsysupgrade",
+    "owut"
+  ],
+  "deny_patterns": [
+    "^xray(?:-core)?$",
+    "^sing-box$",
+    "^tailscale(?:d|-.*)?$",
+    "^luci-app-tailscale$",
+    "^v2ray-geo(?:ip|site)$",
+    "^dnsmasq$",
+    "^shadowsocks",
+    "^shadowsocksr",
+    "^haproxy$",
+    "^simple-obfs",
+    "^v2ray-plugin$",
+    "^luci-app-attendedsysupgrade$",
+    "^owut$",
+    "^luci-i18n-.*-(?!ru$|en$)[a-z]{2}(?:[-_][a-zA-Z]+)?$"
+  ],
+  "required_final": [
+    "xvcore",
+    "luci-app-passwall2",
+    "luci-app-xvcore",
+    "vless-node-curator",
+    "geoview",
+    "tcping",
+    "chinadns-ng"
+  ],
+  "overlay_floor_kib": 10240,
+  "ram_early_stop_kib": 51200,
+  "ram_floor_kib": 40960
+}
