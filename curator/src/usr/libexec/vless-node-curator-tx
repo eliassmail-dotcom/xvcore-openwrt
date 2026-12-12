@@ -1,0 +1,20 @@
+#!/usr/bin/lua
+local fs=require "nixio.fs"
+local tx=require "vless_curator_tx"
+local function pending()
+  -- Lua 5.1 popen:close does not reliably expose the child exit status.
+  -- Emit a sentinel only after successful UCI and rpcd-delta checks.
+  local f=assert(io.popen("uci -q changes passwall2 && for p in /tmp/run/rpcd/uci-*/passwall2; do [ ! -s \"$p\" ] || exit 1; done && printf '\\nR07_UCI_OK\\n'", "r"))
+  local s=f:read("*a"); f:close(); return s:match("^%s*R07_UCI_OK%s*$")==nil
+end
+local obj=tx.new("/etc/config/passwall2", "/etc/vless-node-curator/tx-pending", pending)
+local ok, err=pcall(function()
+  if arg[1]=="cleanup" then tx.cleanup("/etc/config/passwall2", "/etc/vless-node-curator/tx-pending")
+  elseif arg[1]=="prepare" then obj:prepare(assert(arg[2]), assert(arg[3]), assert(arg[4]), assert(arg[5]))
+  elseif arg[1]=="phase" then obj:phase(assert(arg[2]), assert(arg[3]), assert(arg[4]))
+  elseif arg[1]=="apply" then obj:apply()
+  elseif arg[1]=="recover" then obj:recover()
+  elseif arg[1]=="clear" then obj:clear(assert(arg[2]))
+  else error("usage: tx prepare BEFORE AFTER | apply | recover | clear committed|rolled-back") end
+end)
+if not ok then io.stderr:write("curator transaction: ", tostring(err), "\n"); os.exit(1) end

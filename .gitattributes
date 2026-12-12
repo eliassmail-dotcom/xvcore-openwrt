@@ -1,0 +1,4 @@
+# Curator production sources must stay byte-exact (LF, no re-encoding).
+curator/src/** text=auto eol=lf
+curator/config/** text=auto eol=lf
+curator/MANIFEST.tsv text=auto eol=lf
