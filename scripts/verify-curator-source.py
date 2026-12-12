@@ -53,7 +53,6 @@ shell_files = [
     "etc/init.d/vless-node-curator",
     "usr/libexec/vless-node-curator",
     "usr/libexec/vless-node-curator-current-node",
-    "usr/libexec/vless-node-curator-policy",
     "usr/libexec/vless-node-curator-r07-guard",
     "usr/libexec/vless-node-curator-reset",
     "usr/libexec/vless-node-curator-speed-policy",
@@ -62,6 +61,7 @@ shell_files = [
 for relative in shell_files:
     subprocess.run(["sh", "-n", str(files_root / relative)], check=True)
 lua_files = [
+    "usr/libexec/vless-node-curator-policy",
     "usr/libexec/vless-node-curator-r07-topology",
     "usr/libexec/vless-node-curator-tx",
     "usr/lib/lua/vless_curator_policy.lua",
