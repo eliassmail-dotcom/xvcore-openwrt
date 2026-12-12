@@ -59,12 +59,13 @@
     "^v2ray-plugin$",
     "^luci-app-attendedsysupgrade$",
     "^owut$",
-    "^luci-i18n-.*-(?!ru$|en$)[a-z]{2}(?:[-_][a-zA-Z]+)?$"
+    "^luci-i18n-.*-(?!ru$)[a-z]{2}(?:[-_][a-zA-Z]+)?$"
   ],
   "required_final": [
     "xvcore",
     "luci-app-passwall2",
     "luci-app-xvcore",
+    "luci-i18n-passwall2-ru",
     "vless-node-curator",
     "geoview",
     "tcping",
