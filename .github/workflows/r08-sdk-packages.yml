@@ -309,7 +309,9 @@ jobs:
           # Remaining target runtime dependencies come from official Image Builder feeds.
           make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
           make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
-          make package/index
+          # Do not run package/index in the stripped SDK: its recursive index target
+          # expands the full target package catalogue (including unrelated kmods).
+          # The final ImageBuilder builds its own local APK index from the 8 candidates.
       - name: Collect APK candidates and provenance
         run: |
           set -euxo pipefail
