@@ -61,26 +61,31 @@ rule; do not infer or broaden it.
 
 ## Build evidence
 
-The first official Image Builder sizing proof completed PASS:
-- sysupgrade image: 18,872,608 bytes;
+Official Image Builder sizing proof #26 completed PASS (run
+`49031944995`, source commit `8e3a3255`):
+- sysupgrade image: 18,882,848 bytes (SHA-256
+  `dc0192bc6080094df6fe78fe4bf9e6d34dc99d342da71c3db491bfdd549d7aa9`);
 - kernel payload: 4,351,800 bytes;
-- SquashFS root payload: 14,514,176 bytes (13.84 MiB);
-- 190 resolved base packages; exclusion gate PASS;
+- SquashFS root payload: 14,522,368 bytes (115 LEB);
+- 194 resolved base packages; all 19 `required_base` packages present;
+- mDNS, HTTPS LuCI and Wi-Fi status dependencies present in the final APK
+  database, including `px5g-mbedtls` and ABI-versioned libraries;
+- first-boot guard verified in SquashFS: mDNS and Curator auto-start links are
+  removed before their services can start;
 - B107 hash extracted from SquashFS matches the source lock.
 
-This proof deliberately omitted PassWall and Curator and is NOT a deployable
+This proof deliberately omits PassWall and Curator APKs and is NOT a deployable
 R08 firmware. The target SDK workflow is building real APK candidates. The
-next image gate must include all packages in `required_final`, verify the
-package manifest, file ownership/modes, disabled factory configuration,
-package signatures, rootfs and UBI sizing.
+final image gate must include all packages in `required_final`, verify package
+signatures, ownership/modes, factory configuration, rootfs and UBI sizing.
 
 ## UBI and overlay budget — provisional
 
 GLM's read-only live geometry: 624 PEB total, 19 reserved, 605 allocatable,
 LEB 126,976 bytes. Current rootfs/rootfs_data use 38+561=599 LEB, leaving
-6 unallocated. The 14,514,176-byte proof rootfs rounds to 115 LEB. Preserving
-the 6-LEB reserve implies 484 LEB (58.61 MiB) for rootfs_data before restoring
-private configuration. This must be confirmed against the actual sysupgrade
+6 unallocated. The 14,522,368-byte proof rootfs rounds to 115 LEB. Preserving
+the 6-LEB reserve implies 484 LEB (58.61 MiB; 61,456,384 bytes) for rootfs_data
+before restoring private configuration. This must be confirmed against the actual sysupgrade
 UBI volume sizing.
 
 B107 no-UPX is 28,442,750 bytes (27.1 MiB). If Core OTA replaces the SquashFS
