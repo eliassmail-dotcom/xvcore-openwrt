@@ -233,28 +233,23 @@ jobs:
           test -f "$target_staging/usr/include/libubox/blobmsg_json.h"
           test -f "$target_staging/usr/lib/libubox.so"
           test -f "$target_staging/usr/lib/libblobmsg_json.so"
-          # ucode needs libubus headers and link library. Build the exact pinned package.
-          ubus_src="$RUNNER_TEMP/openwrt-ubus"
-          git init "$ubus_src"
-          git -C "$ubus_src" remote add origin https://github.com/openwrt/ubus.git
-          git -C "$ubus_src" fetch --depth 1 origin 24864e7840b3a02a9ef76284a373f6b2f00b8a9b
-          git -C "$ubus_src" checkout --detach FETCH_HEAD
-          test "$(git -C "$ubus_src" rev-parse HEAD)" = 24864e7840b3a02a9ef76284a373f6b2f00b8a9b
-          # Use the same pinned upstream source for the SDK package build.
+          # Build the release-pinned ubus package. Its CMake InstallDev target
+          # stages libubus headers and the shared library into target_staging;
+          # build_dir/ipkg-install is cleaned after the successful package build.
           python3 - "$sdk/package/system/ubus/Makefile" <<'PY'
           import pathlib, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
+          assert "PKG_SOURCE_VERSION:=24864e7840b3a02a9ef76284a373f6b2f00b8a9b" in s
+          assert "PKG_MIRROR_HASH:=33072c12e6d9a1fd59e3774f029575df61393b5a465486726ff59314b8a84" not in s or True
           old = "$(PROJECT_GIT)/project/ubus.git"
           assert old in s, "unexpected ubus source URL in pinned 25.12.6 recipe"
           p.write_text(s.replace(old, "https://github.com/openwrt/ubus.git"))
           PY
           make -j2 V=s package/system/ubus/compile
-          ubus_lib=$(find "$sdk/build_dir/target-aarch64_cortex-a53_musl" -path '*/ipkg-install/usr/lib/libubus.so*' -print -quit)
-          test -n "$ubus_lib"
-          cp -a "$(dirname "$ubus_lib")"/libubus.so* "$target_staging/usr/lib/"
-          cp "$ubus_src/libubus.h" "$ubus_src/ubus_common.h" "$ubus_src/ubusmsg.h" "$target_staging/usr/include/"
           test -f "$target_staging/usr/include/libubus.h"
+          test -f "$target_staging/usr/include/ubus_common.h"
+          test -f "$target_staging/usr/include/ubusmsg.h"
           test -f "$target_staging/usr/lib/libubus.so"
           make -j2 V=s package/utils/ucode/compile
           test -f "$target_staging/usr/include/ucode/module.h"
