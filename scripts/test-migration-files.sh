@@ -42,8 +42,9 @@ for scenario in restore apply-fail corrupt unlisted drift symlink hardlink packa
   root="/tmp/xvcore-fixture-$id"; dir="/tmp/xvcore-migration-$id"
   [ ! -e "$root" ] && [ ! -e "$dir" ] || exit 1
   mkdir -m 700 "$root" "$dir"
-  mkdir -p "$root/etc/config" "$root/etc/vless-node-curator" "$root/usr/lib/lua/luci/passwall2"
+  mkdir -p "$root/etc/config" "$root/etc/vless-node-curator" "$root/usr/lib/lua/luci/passwall2" "$root/tmp/.uci/passwall2"
   printf image-package >"$root/usr/lib/lua/luci/passwall2/xvcore.lua"
+  printf volatile-runtime >"$root/tmp/.uci/passwall2/marker"
   printf old >"$root/etc/config/passwall2"; chmod 640 "$root/etc/config/passwall2"; chown 123:456 "$root/etc/config/passwall2"
   printf old-xvcore >"$root/etc/config/xvcore"
   printf old-mdns >"$root/etc/config/mdns_repeater"
@@ -104,7 +105,11 @@ EOF
   cp "$engine" "$dir/engine.sh"
   for op in apply restore; do printf '#!/bin/sh\nexec /bin/sh "%s" %s "%s" "%s"\n' "$dir/engine.sh" "$op" "$dir" "$root" >"$dir/$op.sh"; done
   case "$scenario" in
-    package-path) printf 'F usr/lib/lua/luci/passwall2/xvcore.lua\n' >>"$dir/plan";;
+    package-path)
+      # Fully populate both roots so rejection can only come from validate_plan scope.
+      mkdir -p "$dir/payload/usr/lib/lua/luci/passwall2"
+      printf payload-package >"$dir/payload/usr/lib/lua/luci/passwall2/xvcore.lua"
+      printf 'F usr/lib/lua/luci/passwall2/xvcore.lua\n' >>"$dir/plan";;
     volatile-path) printf 'T tmp/.uci/passwall2\n' >>"$dir/plan";;
     unlisted) printf bad >"$dir/payload/extra";;
     symlink) rm "$root/etc/vless-node-curator/state.tsv"; ln -s "$root/outside" "$root/etc/vless-node-curator/state.tsv";;
@@ -176,7 +181,7 @@ EOF
   esac
   case "$scenario" in
     package-path) [ "$(cat "$root/usr/lib/lua/luci/passwall2/xvcore.lua")" = image-package ];;
-    volatile-path) [ ! -e "$root/tmp/.uci/passwall2" ];;
+    volatile-path) [ "$(cat "$root/tmp/.uci/passwall2/marker")" = volatile-runtime ];;
   esac
   [ "$(cat "$root/outside")" = untouched ]
   cleanup; root=""; dir=""; wp=""
