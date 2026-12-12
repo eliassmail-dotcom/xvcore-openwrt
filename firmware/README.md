@@ -33,6 +33,18 @@ replace the private live config. During migration, restore the backed-up
 `/etc/init.d/mdns-repeater`. Validate AirPlay discovery and playback on the
 TV and soundbar after the bridge is active.
 
+HTTPS administration is also a preserved live function. Restore the private
+`/etc/config/uhttpd`, `/etc/uhttpd.crt` and `/etc/uhttpd.key` from the
+off-device backup; the live config uses HTTPS on `0.0.0.0:443` and EC
+certificate defaults. Never place the certificate private key in GitHub or
+the firmware image. The migration plan snapshots the existing firewall file
+but does not blindly replace the 25.12 firewall4 defaults with the old 24.10
+file. Reapply the reviewed `Admin` rule from the private backup as a
+rule-level merge: first-router source network `192.168.1.0/24`, TCP ports
+`22, 80, 443`. Verify HTTPS LuCI and SSH/HTTP(S) reachability from the first
+router after migration. Keep the exact source-zone/interface from the live
+rule; do not infer or broaden it.
+
 ## Verified inputs
 
 - Image Builder and SDK archives are SHA-256 pinned in `package-policy.json`.
@@ -85,6 +97,7 @@ the live router is authorized. The final image remains non-deployable until:
 2. package/signature/manifest and UBI size checks pass;
 3. GLM completes B107 runtime compatibility and resource gates;
 4. selective private configuration restore and full rollback are independently
-   verified, including the private mDNS bridge config and AirPlay discovery,
-   with at least 10 MiB overlay free at every persistent-write stage;
+   verified, including mDNS/AirPlay, HTTPS certificate/config and the reviewed
+   first-router Admin firewall rule, with at least 10 MiB overlay free at every
+   persistent-write stage;
 5. the owner gives a separate GO for device migration.
