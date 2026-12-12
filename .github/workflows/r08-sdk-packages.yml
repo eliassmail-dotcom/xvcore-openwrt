@@ -89,6 +89,18 @@ jobs:
           while read -r kind name spec; do
             test "$(git -C "feeds/$name" rev-parse HEAD)" = "${spec##*^}"
           done < feeds.conf
+          # The stripped SDK omits core package/utils/lua, while LuCI's
+          # ucode-mod-lua recipe compiles against target lua.h and liblua.
+          # Restore only that recipe from the exact signed OpenWrt 25.12.6
+          # release commit; do not clone or build the full OpenWrt tree.
+          core_src="$RUNNER_TEMP/openwrt-core"
+          git clone --filter=blob:none --no-checkout --depth 1 --branch v25.12.6 https://github.com/openwrt/openwrt.git "$core_src"
+          git -C "$core_src" sparse-checkout init --cone
+          git -C "$core_src" sparse-checkout set package/utils/lua
+          git -C "$core_src" checkout --detach 64900e756efa667774214f9c6b17c113222e01f7
+          test "$(git -C "$core_src" rev-parse HEAD)" = 64900e756efa667774214f9c6b17c113222e01f7
+          mkdir -p "$sdk/package/utils"
+          cp -a "$core_src/package/utils/lua" "$sdk/package/utils/"
       - name: Compile real APKs for target SDK
         run: |
           set -euxo pipefail
@@ -96,6 +108,7 @@ jobs:
           cat >> .config <<'EOF'
           CONFIG_SIGNED_PACKAGES=y
           CONFIG_LUCI_LANG_ru=y
+          CONFIG_PACKAGE_liblua=m
           CONFIG_PACKAGE_xvcore=m
           CONFIG_PACKAGE_luci-app-passwall2=m
           CONFIG_PACKAGE_luci-app-xvcore=m
@@ -129,10 +142,10 @@ jobs:
           for p in xvcore luci-app-passwall2 luci-app-xvcore vless-node-curator geoview tcping chinadns-ng; do
             grep -q "^CONFIG_PACKAGE_$p=[my]" .config
           done
-          # The stripped SDK cannot rebuild OpenWrt's Lua runtime source tree.
-          # These are runtime dependencies resolved from the official Image Builder
-          # package repository; do not select/build them as target APKs here.
-          for p in luci-base luci-compat luci-lib-jsonc luci-lua-runtime ucode-mod-lua lua liblua libuci-lua lyaml; do
+          # Runtime Lua is still resolved from the official Image Builder repo.
+          # Select liblua only as a target build prerequisite so its exact 25.12.6
+          # recipe stages headers for ucode-mod-lua; it is not collected as a candidate.
+          for p in luci-base luci-compat luci-lib-jsonc luci-lua-runtime ucode-mod-lua lua libuci-lua lyaml; do
             sed -i "/^CONFIG_PACKAGE_$p=/d; /^# CONFIG_PACKAGE_$p is not set$/d" .config
             printf '# CONFIG_PACKAGE_%s is not set\n' "$p" >> .config
           done
@@ -161,8 +174,44 @@ jobs:
           test -x "$hostpkg/bin/luac"
           test -f "$hostpkg/include/lua5.1/lua.h"
           test -f "$hostpkg/lib/liblua.so"
-          # Target Lua/LuCI runtime libraries are installed from the official
-          # Image Builder repository; compile only our custom packages here.
+          grep -q '^CONFIG_PACKAGE_liblua=m package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
+          make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
+          make package/index
+      - name: Collect APK candidates and provenance
+        run: |
+          set -euxo pipefail
+          sdk="$RUNNER_TEMP/sdk"
+          mkdir -p dist-sdk/apks
+          for name in xvcore luci-app-passwall2 luci-app-xvcore vless-node-curator geoview tcping chinadns-ng; do
+            mapfile -t found < <(find "$sdk/bin" -type f -name "$name-[0-9]*.apk")
+            test "${#found[@]}" = 1
+            cp "${found[0]}" dist-sdk/apks/
+          done
+          find "$sdk/bin" -type f -name 'luci-i18n-passwall2-ru-*.apk' -exec cp {} dist-sdk/apks/ \;
+          test -n "$(find dist-sdk/apks -name 'luci-i18n-passwall2-ru-*.apk' -print -quit)"
+          # Verify the packaged staging tree retains exact candidate bytes.
+          mapfile -t core_files < <(find "$sdk/build_dir" -type f -path '*/xvcore/usr/bin/xvcore')
+          test "${#core_files[@]}" -ge 1
+          hash=$(jq -r .core.sha256 firmware/package-policy.json)
+          for file in "${core_files[@]}"; do echo "$hash  $file" | sha256sum -c -; done
+          cp packaging/feeds.lock firmware/package-policy.json curator/source.lock curator/MANIFEST.tsv dist-sdk/
+          cp "$sdk/.config" dist-sdk/sdk.config
+          printf '%s\n' 'NON-DEPLOYABLE PACKAGE CANDIDATES: Curator source pinned and packaged; private config restore and live acceptance pending' > dist-sdk/STATUS
+          (cd dist-sdk && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r08-sdk-package-evidence
+          path: dist-sdk/
+          if-no-files-found: warn
+ .config
+          # Build the pinned target liblua recipe to stage target headers/libs.
+          make -j2 V=s package/utils/lua/compile
+          target_staging="$sdk/staging_dir/target-aarch64_cortex-a53_musl"
+          test -f "$target_staging/usr/include/lua.h"
+          test -f "$target_staging/usr/lib/liblua.so"
+          make -j2 V=s package/feeds/luci/ucode-mod-lua/compile
+          # Other target runtime dependencies are resolved from official Image Builder feeds.
           make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
           make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
           make package/index
