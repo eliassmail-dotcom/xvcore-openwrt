@@ -142,12 +142,12 @@ jobs:
           # kmod; clear those inherited entries so defconfig re-adds only true
           # dependencies of the selected userspace packages.
           sed -i '/^CONFIG_PACKAGE_kmod-[^=]*=/d; /^CONFIG_DEFAULT_kmod-[^=]*=/d' .config
-          # Rebuild package metadata after restoring release-pinned core recipes.
-          # Otherwise the stripped SDK's stale package index treats libubox as absent.
-          make package/metadata
+          # The SDK ships a cached package index from before the core recipes
+          # were restored. Force prepare-tmpinfo to rescan the pinned package trees.
+          rm -f tmp/.packageinfo tmp/.config-package.in
+          make defconfig
           grep -q 'libubox' tmp/.config-package.in
           grep -q 'libblobmsg-json' tmp/.config-package.in
-          make defconfig
           grep -q '^CONFIG_USE_APK=y' .config
           for sym in ALL_NONSHARED ALL_KMODS ALL; do
             grep -q "^# CONFIG_${sym} is not set$" .config
