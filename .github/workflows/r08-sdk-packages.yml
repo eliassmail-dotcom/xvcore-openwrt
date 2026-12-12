@@ -2,7 +2,7 @@ name: R08 target SDK package candidates
 on:
   push:
     branches: [feature/r08-imagebuilder]
-    paths: ['packaging/**', 'tests/**', 'scripts/**', 'luci-app-xvcore/**', '.github/workflows/r08-sdk-packages.yml']
+    paths: ['firmware/**', 'curator/**', 'packaging/**', 'tests/**', 'scripts/**', 'luci-app-xvcore/**', '.github/workflows/r08-sdk-packages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -169,6 +169,15 @@ jobs:
           target_staging=$(find "$sdk/staging_dir" -maxdepth 1 -type d -name 'target-*musl' -print -quit)
           test -f "$target_staging/usr/include/lua.h"
           test -f "$target_staging/usr/lib/liblua.so"
+          # LuCI 25.12.6 ucode-mod-lua compiles against lua.h and -llua,
+          # but its Makefile declares liblua only as a runtime dependency.
+          # Build the target Lua package first so Build/InstallDev stages
+          # target headers and libraries before ucode-mod-lua is compiled.
+          make -j2 V=s package/utils/lua/compile
+          target_staging="$sdk/staging_dir/target-aarch64_cortex-a53_musl"
+          test -f "$target_staging/usr/include/lua.h"
+          test -f "$target_staging/usr/lib/liblua.so"
+          make -j2 V=s package/feeds/luci/ucode-mod-lua/compile
           make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
           make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
           make package/index
