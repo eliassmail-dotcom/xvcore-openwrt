@@ -111,6 +111,7 @@ EOF
       printf payload-package >"$dir/payload/usr/lib/lua/luci/passwall2/xvcore.lua"
       printf 'F usr/lib/lua/luci/passwall2/xvcore.lua\n' >>"$dir/plan";;
     volatile-path)
+      # Use F: T is independently forbidden outside the Curator state tree.
       mkdir -p "$dir/payload/tmp/.uci"
       printf payload-volatile >"$dir/payload/tmp/.uci/passwall2"
       printf 'F tmp/.uci/passwall2\n' >>"$dir/plan";;
