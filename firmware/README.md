@@ -19,6 +19,7 @@ The approved image explicitly retains:
 - `luci-ssl` for HTTPS LuCI, including its `px5g-mbedtls`,
   `libustream-mbedtls` and package-manager dependencies;
 - `iwinfo` and the LuCI status dependencies for wireless status;
+- `curl` plus the default `ca-bundle` for subscription HTTPS/TLS;
 - `wpad-basic-mbedtls` (SAE/WPA3) and the nftables modules used by PassWall:
   `kmod-nft-core`, `kmod-nft-fib`, `kmod-nft-nat`, `kmod-nft-offload`,
   `kmod-nft-socket` and `kmod-nft-tproxy`.
@@ -67,7 +68,7 @@ Official Image Builder sizing proof #26 completed PASS (run
   `dc0192bc6080094df6fe78fe4bf9e6d34dc99d342da71c3db491bfdd549d7aa9`);
 - kernel payload: 4,351,800 bytes;
 - SquashFS root payload: 14,522,368 bytes (115 LEB);
-- 194 resolved base packages; all 19 `required_base` packages present;
+- 194 resolved base packages; all 21 `required_base` packages present, including `curl` and `ca-bundle`;
 - mDNS, HTTPS LuCI and Wi-Fi status dependencies present in the final APK
   database, including `px5g-mbedtls` and ABI-versioned libraries;
 - first-boot guard verified in SquashFS: mDNS and Curator auto-start links are
