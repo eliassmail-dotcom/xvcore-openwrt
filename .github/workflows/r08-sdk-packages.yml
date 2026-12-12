@@ -104,7 +104,8 @@ jobs:
       - name: Compile real APKs for target SDK
         run: |
           set -euxo pipefail
-          cd "$RUNNER_TEMP/sdk"
+          sdk="$RUNNER_TEMP/sdk"
+          cd "$sdk"
           cat >> .config <<'EOF'
           CONFIG_SIGNED_PACKAGES=y
           CONFIG_LUCI_LANG_ru=y
