@@ -131,7 +131,9 @@ jobs:
           install -m755 /usr/bin/luac5.1 "$hostpkg/bin/luac5.1"
           ln -sf luac5.1 "$hostpkg/bin/luac"
           cp -a /usr/include/lua5.1/. "$hostpkg/include/lua5.1/"
+          cp -a /usr/include/lua5.1/. "$hostpkg/include/"
           cp -a /usr/lib/x86_64-linux-gnu/liblua5.1.so* "$hostpkg/lib/"
+          if [ -f /usr/lib/x86_64-linux-gnu/liblua5.1.a ]; then cp -a /usr/lib/x86_64-linux-gnu/liblua5.1.a "$hostpkg/lib/"; fi
           ln -sf liblua5.1.so "$hostpkg/lib/liblua.so"
           sed -e "s|^prefix=.*|prefix=$hostpkg|" -e "s|^libdir=.*|libdir=$hostpkg/lib|" -e "s|^includedir=.*|includedir=$hostpkg/include/lua5.1|" /usr/lib/x86_64-linux-gnu/pkgconfig/lua5.1.pc > "$hostpkg/lib/pkgconfig/lua5.1.pc"
           ln -sf lua5.1.pc "$hostpkg/lib/pkgconfig/lua.pc"
