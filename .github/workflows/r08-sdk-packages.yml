@@ -97,7 +97,7 @@ jobs:
           core_src="$RUNNER_TEMP/openwrt-core"
           git clone --filter=blob:none --no-checkout --depth 1 --branch v25.12.6 https://github.com/openwrt/openwrt.git "$core_src"
           git -C "$core_src" sparse-checkout init --cone
-          git -C "$core_src" sparse-checkout set package/utils/lua package/utils/ucode package/libs/libmd package/libs/libjson-c package/libs/libnl-tiny package/libs/libubox package/system/uci package/system/ubus
+          git -C "$core_src" sparse-checkout set package/utils/lua package/utils/ucode package/libs/libmd package/libs/libjson-c package/libs/libnl-tiny package/libs/mbedtls package/libs/libubox package/system/uci package/system/ubus
           git -C "$core_src" checkout --detach 64900e756efa667774214f9c6b17c113222e01f7
           test "$(git -C "$core_src" rev-parse HEAD)" = 64900e756efa667774214f9c6b17c113222e01f7
           mkdir -p "$sdk/package/utils" "$sdk/package/libs"
@@ -105,6 +105,7 @@ jobs:
           cp -a "$core_src/package/utils/ucode" "$sdk/package/utils/"
           cp -a "$core_src/package/libs/libmd" "$sdk/package/libs/"
           cp -a "$core_src/package/libs/libnl-tiny" "$sdk/package/libs/"
+          cp -a "$core_src/package/libs/mbedtls" "$sdk/package/libs/"
           cp -a "$core_src/package/libs/libjson-c" "$sdk/package/libs/"
           cp -a "$core_src/package/libs/libubox" "$sdk/package/libs/"
           mkdir -p "$sdk/package/system"
@@ -156,6 +157,7 @@ jobs:
           grep -q 'libblobmsg-json' tmp/.config-package.in
           grep -q 'libuci' tmp/.config-package.in
           grep -q 'libnl-tiny' tmp/.config-package.in
+          grep -q 'libmbedtls' tmp/.config-package.in
           grep -q '^CONFIG_USE_APK=y' .config
           for sym in ALL_NONSHARED ALL_KMODS ALL; do
             grep -q "^# CONFIG_${sym} is not set$" .config
@@ -207,6 +209,7 @@ jobs:
           grep -q "^CONFIG_PACKAGE_libmd=m" .config
           grep -q "^CONFIG_PACKAGE_libjson-c=y" .config
           grep -q "^CONFIG_PACKAGE_libnl-tiny=y" .config
+          grep -Eq "^CONFIG_PACKAGE_libmbedtls=[my]$" .config
           grep -q "^CONFIG_PACKAGE_libubox=y" .config
           grep -q "^CONFIG_PACKAGE_libblobmsg-json=y" .config
           grep -q "^CONFIG_PACKAGE_libuci=y" .config
@@ -276,6 +279,11 @@ jobs:
           test -n "$(find "$target_staging/usr/include/libnl-tiny" -name '*.h' -print -quit)"
           test -f "$target_staging/usr/lib/libnl-tiny.so"
           test -f "$target_staging/usr/lib/pkgconfig/libnl-tiny.pc"
+          # curl is a runtime dependency of Curator; restore and build the exact
+          # 25.12.6 mbedTLS recipe because the published SDK omits this core package.
+          make -j2 V=s package/libs/mbedtls/compile
+          test -f "$target_staging/usr/include/mbedtls/ssl.h"
+          test -e "$target_staging/usr/lib/libmbedtls.so"
           # Build the release-pinned ubus package. Its CMake InstallDev target
           # stages libubus headers and the shared library into target_staging;
           # build_dir/ipkg-install is cleaned after the successful package build.
