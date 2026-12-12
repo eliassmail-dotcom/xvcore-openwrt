@@ -110,5 +110,16 @@
     "minimum_overlay_free_bytes": 10485760,
     "core_ota_overlay_bytes": 28442750,
     "private_restore_bytes": null
-  }
+  },
+  "required_base": [
+    "dnsmasq-full",
+    "mdns-repeater",
+    "wpad-basic-mbedtls",
+    "kmod-nft-core",
+    "kmod-nft-fib",
+    "kmod-nft-offload",
+    "kmod-nft-nat",
+    "kmod-nft-socket",
+    "kmod-nft-tproxy"
+  ]
 }
