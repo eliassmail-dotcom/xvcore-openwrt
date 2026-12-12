@@ -115,7 +115,7 @@ jobs:
           unsquashfs -cat "$root" etc/uci-defaults/98-r08-disable-mdns-repeater > "$GITHUB_WORKSPACE/dist/mdns-firstboot-disable.sh"
           grep -q 'rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater' "$GITHUB_WORKSPACE/dist/mdns-firstboot-disable.sh"
           unsquashfs -cat "$root" usr/bin/xvcore | sha256sum | tee "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256"
-test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
+          test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
           {
             echo "status=NON_DEPLOYABLE_SIZING_PROOF"
             echo "image_bytes=$(stat -c %s "$img")"
