@@ -53,6 +53,7 @@ jobs:
           python3 tests/rotation-subscribe-order.py "$sub"
           python3 tests/rotation-restart-lock.py "$pw/luci-app-passwall2/root/etc/init.d/passwall2"
           git -C "$pw" diff --check
+          python3 scripts/verify-curator-source.py
           python3 tests/firewall-r06.py "$pw"
           mkdir -p dist-sdk
           git -C "$pw" add -N luci-app-passwall2
@@ -70,6 +71,7 @@ jobs:
           mkdir -p "$sdk/package/xv"
           cp -a "$RUNNER_TEMP/pw/luci-app-passwall2" "$sdk/package/xv/"
           cp -a packaging/xvcore "$sdk/package/xv/"
+          cp -a packaging/vless-node-curator "$sdk/package/xv/"
           mkdir -p "$sdk/package/xv/xvcore/files"
           install -m755 "$binary" "$sdk/package/xv/xvcore/files/xvcore"
           cp -a luci-app-xvcore "$sdk/package/xv/"
@@ -100,6 +102,7 @@ jobs:
           CONFIG_PACKAGE_xvcore=m
           CONFIG_PACKAGE_luci-app-passwall2=m
           CONFIG_PACKAGE_luci-app-xvcore=m
+          CONFIG_PACKAGE_vless-node-curator=m
           CONFIG_PACKAGE_geoview=m
           CONFIG_PACKAGE_tcping=m
           CONFIG_PACKAGE_chinadns-ng=m
@@ -110,14 +113,14 @@ jobs:
           grep -E '^CONFIG_PACKAGE_(xvcore|luci-app-passwall2|luci-app-xvcore|geoview|tcping|chinadns-ng|dnsmasq|dnsmasq-full)=' .config || true
           echo '--- LuCI package registration ---'
           grep -n 'luci-app-xvcore' tmp/.config-package.in || true
-          for p in xvcore luci-app-passwall2 luci-app-xvcore geoview tcping chinadns-ng; do
+          for p in xvcore luci-app-passwall2 luci-app-xvcore vless-node-curator geoview tcping chinadns-ng; do
             grep -q "^CONFIG_PACKAGE_$p=[my]" .config
           done
           grep -q '^CONFIG_PACKAGE_dnsmasq-full=[my]' .config
           for p in xray-core sing-box tailscale v2ray-geoip v2ray-geosite haproxy shadowsocks-rust-sslocal shadowsocks-rust-ssserver shadowsocksr-libev-ssr-local shadowsocksr-libev-ssr-redir shadowsocksr-libev-ssr-server simple-obfs simple-obfs-client v2ray-plugin; do
             if grep -q "^CONFIG_PACKAGE_$p=[my]" .config; then echo "Unexpected selection $p"; exit 1; fi
           done
-          make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile
+          make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
           make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
           make package/index
       - name: Collect APK candidates and provenance
@@ -125,7 +128,7 @@ jobs:
           set -euxo pipefail
           sdk="$RUNNER_TEMP/sdk"
           mkdir -p dist-sdk/apks
-          for name in xvcore luci-app-passwall2 luci-app-xvcore geoview tcping chinadns-ng; do
+          for name in xvcore luci-app-passwall2 luci-app-xvcore vless-node-curator geoview tcping chinadns-ng; do
             mapfile -t found < <(find "$sdk/bin" -type f -name "$name-[0-9]*.apk")
             test "${#found[@]}" = 1
             cp "${found[0]}" dist-sdk/apks/
@@ -137,9 +140,9 @@ jobs:
           test "${#core_files[@]}" -ge 1
           hash=$(jq -r .core.sha256 firmware/package-policy.json)
           for file in "${core_files[@]}"; do echo "$hash  $file" | sha256sum -c -; done
-          cp packaging/feeds.lock firmware/package-policy.json dist-sdk/
+          cp packaging/feeds.lock firmware/package-policy.json curator/source.lock curator/MANIFEST.tsv dist-sdk/
           cp "$sdk/.config" dist-sdk/sdk.config
-          printf '%s\n' 'NON-DEPLOYABLE PACKAGE CANDIDATES: Curator source and live acceptance pending' > dist-sdk/STATUS
+          printf '%s\n' 'NON-DEPLOYABLE PACKAGE CANDIDATES: Curator source pinned and packaged; private config restore and live acceptance pending' > dist-sdk/STATUS
           (cd dist-sdk && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
