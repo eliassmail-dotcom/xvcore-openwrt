@@ -103,12 +103,17 @@ jobs:
           CONFIG_PACKAGE_tcping=m
           CONFIG_PACKAGE_chinadns-ng=m
           EOF
-          # SDK's seed config may select the full kernel-module catalog. Disable
-          # those meta-options with scripts/config (Kconfig n is a comment, not '=n').
-          ./scripts/config --disable ALL_NONSHARED --disable ALL_KMODS --disable ALL
+          # Kconfig represents disabled bools as comments, not '=n'. Remove
+          # any seed values and write canonical disabled entries before defconfig.
+          for sym in ALL_NONSHARED ALL_KMODS ALL; do
+            sed -i "/^CONFIG_${sym}=/d; /^# CONFIG_${sym} is not set$/d" .config
+            printf '# CONFIG_%s is not set\n' "$sym" >> .config
+          done
           make defconfig
           grep -q '^CONFIG_USE_APK=y' .config
-          grep -q '^# CONFIG_ALL_KMODS is not set' .config
+          for sym in ALL_NONSHARED ALL_KMODS ALL; do
+            grep -q "^# CONFIG_${sym} is not set$" .config
+          done
           kmod_count=$(grep -c '^CONFIG_PACKAGE_kmod-' .config || true)
           echo "Selected kmod package symbols after defconfig: $kmod_count"
           test "$kmod_count" -le 80
