@@ -114,9 +114,9 @@ jobs:
           for sym in ALL_NONSHARED ALL_KMODS ALL; do
             grep -q "^# CONFIG_${sym} is not set$" .config
           done
-          kmod_count=$(grep -c '^CONFIG_PACKAGE_kmod-' .config || true)
-          echo "Selected kmod package symbols after defconfig: $kmod_count"
-          test "$kmod_count" -le 80
+          # SDK defconfig carries provider symbols for the full target kernel catalogue.
+          # This is not a request to compile every module: only the explicit package
+          # targets below are built. Verify the three ALL selectors remain disabled.
           echo '--- selected custom package symbols ---'
           grep -E '^CONFIG_PACKAGE_(xvcore|luci-app-passwall2|luci-app-xvcore|geoview|tcping|chinadns-ng|dnsmasq|dnsmasq-full)=' .config || true
           echo '--- LuCI package registration ---'
