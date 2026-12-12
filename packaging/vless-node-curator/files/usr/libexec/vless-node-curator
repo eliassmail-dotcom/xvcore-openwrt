@@ -1,0 +1,1452 @@
+#!/bin/sh
+# VLESS Node Curator v2.6.2: prefer freshly reachable nodes with fingerprint-matched, recent successful speed measurements in emergency recovery.
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+CFG='vless-node-curator'
+TAG='vless-node-curator'
+LOCK=/var/run/vless-node-curator.flock
+LOG_LOCK=/var/run/vless-node-curator-log.flock
+POLICY=/usr/libexec/vless-node-curator-policy
+ROLE="${1:-}"
+TXCTL=/usr/libexec/vless-node-curator-tx
+TX_PENDING=/etc/vless-node-curator/tx-pending
+OOKLA_CACHE=/etc/vless-node-curator/ookla-servers-fallback
+SPEED_POLICY=/usr/libexec/vless-node-curator-speed-policy
+TV_CACHE=/tmp/vless-node-curator-tv
+VLESS_ACTIVITY=/usr/libexec/vless-node-curator-vless-activity
+RUN_DIR=""; CPIDS=""; MEASURE_RESULT=""; OOKLA_FB=0
+WORKER_PID=/var/run/vless-node-curator-worker.pid
+PHASE=/var/run/vless-node-curator-phase
+RECOVERY=/tmp/vless-node-curator-recovery-until
+TEST_PID=''; TEST_CFG=''; TEST_LOG=''; TEST_PREFIX=''
+SLEEP_PID=''
+. /usr/libexec/vless-node-curator-r07-guard || exit 1
+
+# ash defers traps during a foreground sleep; wait on a child is interruptible.
+daemon_sleep() {
+  sleep "$1" & SLEEP_PID=$!
+  wait "$SLEEP_PID"; local rc=$?
+  SLEEP_PID=''
+  return "$rc"
+}
+stop_sleep() {
+  [ -z "$SLEEP_PID" ] || { kill "$SLEEP_PID" 2>/dev/null || true; wait "$SLEEP_PID" 2>/dev/null || true; SLEEP_PID=''; }
+}
+
+getcfg() { local v; v=$(uci -q get "$CFG.main.$1"); echo "${v:-$2}"; }
+log() (
+  flock -x 8 || exit 1
+  local msg="$*" file now
+  logger -t "$TAG" -- "$msg"
+  file=$(getcfg log_file /tmp/vless-node-curator.log)
+  now=$(date +%s)
+  printf '%s\t%s\t%s\n' "$now" "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$msg" >>"$file"
+  chmod 600 "$file" 2>/dev/null || true
+) 8>"$LOG_LOCK"
+
+# Called once at the start of each locked worker/emergency cycle, never per line.
+prune_log() (
+  flock -x 8 || exit 1
+  local file keep cutoff tmp
+  file=$(getcfg log_file /tmp/vless-node-curator.log)
+  [ -f "$file" ] || exit 0
+  keep=$(getcfg log_retention 86400); cutoff=$(( $(date +%s)-keep ))
+  tmp="$file.prune.$$"
+  trap 'rm -f "$tmp"' EXIT HUP INT TERM
+  awk -F '\t' -v c="$cutoff" '$1>=c' "$file" >"$tmp" && chmod 600 "$tmp" && mv -f "$tmp" "$file"
+) 8>"$LOG_LOCK"
+
+recovery_until() {
+  # Reject malformed/multiline timestamps; normalize leading zeroes for ash arithmetic.
+  awk 'NR==1 && /^[0-9]+$/ && $0>0 && $0<=9999999999 {v=$0;ok=1}
+    END{if(NR!=1||!ok)exit 1; printf "%.0f\n",v}' "$RECOVERY" 2>/dev/null
+}
+
+set_pool_status() {
+  local mode=$1 scope=$2 count=$3 file dir
+  file=$(getcfg pool_status_file /etc/vless-node-curator/pool-status.tsv)
+  dir=$(dirname "$file"); mkdir -p "$dir"; chmod 700 "$dir"
+  printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$mode" "$scope" "$count" >"$file"
+  chmod 600 "$file"
+}
+
+cleanup_test() {
+  local p
+  for p in $CPIDS; do kill "$p" 2>/dev/null || true; done
+  CPIDS=''
+  if [ -n "$TEST_PID" ] && [ -n "$TEST_CFG" ] && tr '\0' ' ' <"/proc/$TEST_PID/cmdline" 2>/dev/null | grep -Fq -- "$TEST_CFG"; then
+    kill "$TEST_PID" 2>/dev/null || true
+    sleep 1
+    if tr '\0' ' ' <"/proc/$TEST_PID/cmdline" 2>/dev/null | grep -Fq -- "$TEST_CFG"; then kill -9 "$TEST_PID" 2>/dev/null || true; fi
+  fi
+  [ -z "$TEST_CFG" ] || rm -f "$TEST_CFG"
+  [ -z "$TEST_LOG" ] || rm -f "$TEST_LOG"
+  [ -z "$TEST_PREFIX" ] || rm -f "$TEST_PREFIX".*
+  TEST_PID=''; TEST_CFG=''; TEST_LOG=''; TEST_PREFIX=''
+}
+cleanup_all() {
+  cleanup_test
+  if [ "${TX_ACTIVE:-0}" = 1 ] && [ -f "$TX_PENDING" ]; then TX_ACTIVE=0; log 'R07 interrupted transaction retained; separate recovery required'; fi
+  [ -z "$RUN_DIR" ] || rm -rf "$RUN_DIR"
+  [ "$(cat "$WORKER_PID" 2>/dev/null)" != "$$" ] || rm -f "$WORKER_PID" "$PHASE"
+}
+acquire_lock() {
+  exec 9>"$LOCK"
+  flock -n 9 || { exec 9>&-; return 1; }
+  RUN_DIR=$(mktemp -d /tmp/vnc-run.XXXXXX) || { exec 9>&-; return 1; }
+  trap 'cleanup_all' EXIT
+  trap 'exit 143' HUP INT TERM
+}
+atomic_write() {
+  local source=$1 target=$2 tmp
+  mkdir -p "$(dirname "$target")" || return 1
+  tmp="$target.tmp.$$"
+  cat "$source" >"$tmp" && chmod 600 "$tmp" && mv -f "$tmp" "$target"
+}
+node_fingerprint() {
+  {
+    uci -q show "passwall2.$1" | sed "s/^passwall2\.$1\.//" | grep -v -E '^remarks=|^passwall2\.'
+    if [ "$(uci -q get "passwall2.$1.type")" = sing-box ]; then
+      uci -q show xvcore
+      sha256sum /usr/bin/xvcore 2>/dev/null || :
+    fi
+  } | LC_ALL=C sort | sha256sum | cut -d ' ' -f1
+}
+reconcile_state() {
+  local all=$1 old=$2 out=$3 id remark hash
+  : >"$RUN_DIR/identities"
+  while IFS='|' read -r id remark; do
+    hash=$(node_fingerprint "$id")
+    printf '%s\t%s\n' "$id" "$hash" >>"$RUN_DIR/identities"
+  done <"$all"
+  awk -F '\t' -v OFS='\t' 'NR==FNR{ids[$2]=$1;next} NF>=9 && ($9 in ids){$1=ids[$9]; if(!seen[$1]++)print}' "$RUN_DIR/identities" "$old" >"$out" 2>/dev/null || :
+}
+
+resource_ok() {
+  local minmem maxtemp mem temp
+  minmem=$(getcfg min_mem_kb 51200); maxtemp=$(getcfg max_temp_millic 75000)
+  mem=$(awk '/MemAvailable/{print $2;exit}' /proc/meminfo); mem=${mem:-0}
+  temp=$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null); temp=${temp:-0}
+  [ "$mem" -ge "$minmem" ] && { [ "$temp" -eq 0 ] || [ "$temp" -lt "$maxtemp" ]; }
+}
+
+# station_bytes contract: 0 + integer = measured, 1 = confirmed absent, 2 = unknown/error.
+station_bytes() {
+  local iface mac dump
+  iface=$(getcfg tv_iface phy1-ap0); mac=$(getcfg tv_mac AA:BB:CC:DD:EE:01)
+  dump=$(LC_ALL=C iw dev "$iface" station dump 2>/dev/null) || return 2
+  printf '%s\n' "$dump" | LC_ALL=C awk -v target="$mac" -v iface="$iface" '
+    function valid_mac(s, parts,n,i) {
+      n=split(s,parts,":"); if(n!=6)return 0
+      for(i=1;i<=n;i++)if(parts[i]!~/^[[:xdigit:]][[:xdigit:]]$/)return 0
+      return 1
+    }
+    BEGIN { target=tolower(target); if(!valid_mac(target))bad=1 }
+    /^[[:space:]]*$/ { next }
+    $1=="Station" {
+      if(!valid_mac($2)||NF!=4||$3!="(on"||$4!=iface ")")bad=1
+      headers++; selected=(tolower($2)==target)
+      if(selected)matches++
+      next
+    }
+    !headers { bad=1 }
+    selected && $1=="rx" && $2=="bytes:" {
+      if(NF!=3||$3!~/^[0-9]+$/)bad=1
+      rx=$3; nrx++
+    }
+    selected && $1=="tx" && $2=="bytes:" {
+      if(NF!=3||$3!~/^[0-9]+$/)bad=1
+      tx=$3; ntx++
+    }
+    END {
+      if(bad)exit 2
+      if(!matches)exit 1
+      if(matches!=1||nrx!=1||ntx!=1||rx+tx>9007199254740991)exit 2
+      printf "%.0f\n",rx+tx
+    }'
+}
+
+monotonic_now() { cut -d. -f1 /proc/uptime; }
+tv_interval() {
+  local sec
+  sec=$(getcfg tv_sample_seconds 5)
+  case "$sec" in ''|*[!0-9]*|0*|????*) sec=5;; esac
+  [ "$sec" -ge 1 ] && [ "$sec" -le 60 ] || sec=5
+  echo "$sec"
+}
+tv_cache_write() {
+  local stamp=$1 kbps=$2 status=$3 tmp="$TV_CACHE.tmp.$$"
+  if printf '%s\t%s\t%s\n' "$stamp" "$kbps" "$status" >"$tmp" && mv -f "$tmp" "$TV_CACHE"; then
+    return 0
+  fi
+  rm -f "$tmp"; return 1
+}
+# Sustained-quiet marker for the Wi-Fi traffic guard: monotonic timestamp of
+# the last sample that confirmed TV traffic at or above tv_active_kbps.
+# Persistent path on purpose: RUN_DIR is per-job and removed by cleanup_all.
+TV_LAST_ACTIVE=/tmp/vless-node-curator-tv-last-active
+tv_active_mark() {
+  local tmp="$TV_LAST_ACTIVE.tmp.$$"
+  printf '%s\n' "$(monotonic_now)" >"$tmp" && mv -f "$tmp" "$TV_LAST_ACTIVE"
+}
+tv_active_last() {
+  local v
+  v=$(cat "$TV_LAST_ACTIVE" 2>/dev/null) || return 1
+  case "$v" in ''|*[!0-9]*) return 1;; esac
+  echo "$v"
+}
+tv_idle_hold() {
+  local sec
+  sec=$(getcfg tv_idle_hold 30)
+  case "$sec" in ''|*[!0-9]*) sec=30;; esac
+  [ "$sec" -le 300 ] || sec=300
+  echo "$sec"
+}
+tv_sample_direct() {
+  local sec a b start end delta rc kbps
+  sec=$(tv_interval); start=$(monotonic_now)
+  a=$(station_bytes); rc=$?
+  case "$rc" in
+    1) tv_cache_write "$start" 0 absent; rm -f "$TV_LAST_ACTIVE"; return;;
+    0) :;;
+    *) tv_cache_write "$start" 0 error; return;;
+  esac
+  sleep "$sec" || { tv_cache_write "$(monotonic_now)" 0 error; return; }
+  b=$(station_bytes); rc=$?; end=$(monotonic_now)
+  case "$rc" in
+    1) tv_cache_write "$end" 0 absent; rm -f "$TV_LAST_ACTIVE"; return;;
+    0) :;;
+    *) tv_cache_write "$end" 0 error; return;;
+  esac
+  delta=$((b-a)); sec=$((end-start))
+  if [ "$delta" -lt 0 ] || [ "$sec" -le 0 ]; then
+    tv_cache_write "$end" 0 error; return
+  fi
+  kbps=$((delta*8/sec/1000))
+  tv_cache_write "$end" "$kbps" ok
+  # Track sustained activity for the idle hold: every confirmed active sample
+  # refreshes the marker, so the scheduler sees recent watching even between
+  # its rare guard evaluations.
+  [ "$kbps" -ge "$(getcfg tv_active_kbps 1000)" ] && tv_active_mark || :
+}
+tv_cached_state() {
+  LC_ALL=C awk -v now="$(monotonic_now)" -v ttl="$(( $(tv_interval)*2 ))" '
+    NR!=1 || NF!=3 { bad=1 }
+    NR==1 {
+      if($1!~/^[0-9]+$/||$2!~/^[0-9]+$/||$1>now||now-$1>ttl)bad=1
+      if($3!="ok"&&$3!="absent"&&$3!="error")bad=1
+      if($3!="ok"&&$2!=0)bad=1
+      rate=$2; status=$3
+    }
+    END { if(NR!=1||bad)exit 1; print rate,status }' "$TV_CACHE" 2>/dev/null
+}
+tv_active_wifi() {
+  local sample kbps status limit hold last
+  if [ "${1:-}" = fresh ]; then
+    tv_sample_direct || { log 'deferred: TV telemetry unavailable'; return 0; }
+  fi
+  sample=$(tv_cached_state) || {
+    tv_sample_direct || { log 'deferred: TV telemetry unavailable'; return 0; }
+    sample=$(tv_cached_state) || { log 'deferred: TV telemetry unavailable'; return 0; }
+  }
+  kbps=${sample%% *}; status=${sample#* }
+  case "$status" in
+    absent) rm -f "$TV_LAST_ACTIVE"; return 1;;
+    error) log 'deferred: TV telemetry unavailable'; return 0;;
+    ok) :;;
+    *) log 'deferred: TV telemetry unavailable'; return 0;;
+  esac
+  limit=$(getcfg tv_active_kbps 1000)
+  if [ "$kbps" -ge "$limit" ]; then
+    tv_active_mark
+    log "deferred: LG TV traffic ${kbps} kbps"; return 0
+  fi
+  # Traffic below the limit does not prove the TV is idle: the player may be
+  # draining its buffer. Require sustained quiet since the last confirmed
+  # active sample (tv_idle_hold) before allowing scheduled optimisation.
+  # A missing or corrupt marker never confirms idle: start observing quiet now.
+  hold=$(tv_idle_hold)
+  last=$(tv_active_last) || { tv_active_mark; log 'deferred: TV quiet-period observation starting'; return 0; }
+  [ $(( $(monotonic_now) - last )) -ge "$hold" ] || { log "deferred: TV buffering grace ${kbps} kbps"; return 0; }
+  return 1
+}
+# Current installation uses PassWall2 only for YouTube on the television.
+# Counters are a read-only proxy activity SIGNAL (not video bitrate).
+# Return 0=protect active, 1=confirmed idle, unknown=>existing Wi-Fi fallback.
+tv_active() {
+  local backend rc
+  [ "$(getcfg tv_guard_enabled 1)" = 1 ] || return 1
+  backend=$(getcfg traffic_guard_backend wifi)
+  if [ "$backend" = nft ]; then
+    "$VLESS_ACTIVITY" active "${1:-}" >/dev/null 2>&1
+    rc=$?
+    case "$rc" in
+      0) return 0;;
+      1) return 1;;
+      *) log 'VLESS counter unknown/reset; using conservative Wi-Fi guard' ;;
+    esac
+  fi
+  tv_active_wifi "${1:-}"
+}
+tv_daemon() {
+  if [ "$(getcfg traffic_guard_backend wifi)" = nft ]; then
+    exec "$VLESS_ACTIVITY" daemon
+  fi
+  local start elapsed remaining sec
+  trap 'stop_sleep; rm -f "$TV_CACHE.tmp.$$"; exit 0' HUP INT TERM
+  while :; do
+    sec=$(tv_interval); start=$(monotonic_now)
+    tv_sample_direct || :
+    elapsed=$(( $(monotonic_now)-start )); remaining=$((sec-elapsed))
+    # Empty station lists and read failures must not create a busy loop.
+    [ "$remaining" -le 0 ] || daemon_sleep "$remaining"
+  done
+}
+
+is_technical_remark() { "$POLICY" excluded "$1"; }
+primary_file() { "$POLICY" list primary >"$1"; }
+fallback_file() { "$POLICY" list fallback >"$1"; }
+
+free_port() {
+  local p=49300
+  while [ "$p" -le 49450 ]; do
+    netstat -lnt 2>/dev/null | grep -q ":$p " || { echo "$p"; return; }
+    p=$((p+1))
+  done
+  return 1
+}
+
+
+# Select the existing PassWall backend; do not change ranking or policy.
+xvcore_pool_field() {
+  case "$(uci -q get "passwall2.$1.protocol")" in
+    _urltest) printf '%s' urltest_node;;
+    _balancing) printf '%s' balancing_node;;
+    *) return 1;;
+  esac
+}
+xvcore_pool_members() {
+  local field
+  field=$(xvcore_pool_field "$1") || return 1
+  uci -q get "passwall2.$1.$field"
+}
+xvcore_test_pid() {
+  local p
+  p=$(netstat -nlpt 2>/dev/null | awk -v port="127.0.0.1:$1" '$4==port && $7~/^[0-9]+\/(xray|sing-box|xvcore)$/ {split($7,a,"/");print a[1];exit}')
+  [ -n "$p" ] && tr '\0' ' ' <"/proc/$p/cmdline" 2>/dev/null | grep -Fq -- "$TEST_CFG" || return 1
+  printf '%s' "$p"
+}
+xvcore_test_mark() {
+  case "$(uci -q get "passwall2.$1.type")" in
+    Xray|xray) jsonfilter -q -i "$TEST_CFG" -e '@.outbounds[*].streamSettings.sockopt.mark' 2>/dev/null | grep -qx 255;;
+    sing-box) lua /usr/libexec/xvcore-check-probe "$TEST_CFG" "$2";;
+    *) return 1;;
+  esac
+}
+
+probe_node_youtube() {
+  local node=$1 port flag i ok n
+  r07_same || return 2
+  port=$(free_port) || return 2
+  flag="vnc_health_${node}_$$"; TEST_CFG="/tmp/etc/passwall2/$flag.json"
+  TEST_LOG="/tmp/etc/passwall2/$flag.log"; TEST_PREFIX="$RUN_DIR/$flag"
+  XRAY_LOCATION_ASSET=/usr/share/v2ray/ V2RAY_LOCATION_ASSET=/usr/share/v2ray/ \
+    ENABLE_DEPRECATED_GEOSITE=true ENABLE_DEPRECATED_GEOIP=true NO_REC_PROCESS=1 \
+    /usr/share/passwall2/app.sh run_socks flag="$flag" node="$node" bind=127.0.0.1 \
+    socks_port="$port" config_file="$flag.json" log_file="$flag.log" 9>&- >/dev/null 2>&1 || true
+  i=1
+  while [ "$i" -le 15 ]; do
+    TEST_PID=$(xvcore_test_pid "$port")
+    [ -n "$TEST_PID" ] && break
+    sleep 1; i=$((i+1))
+  done
+  [ -n "$TEST_PID" ] || { cleanup_test; return 2; }
+  xvcore_test_mark "$node" "$port" || { cleanup_test; return 2; }
+  ok=0; n=1
+  while [ "$n" -le 2 ]; do
+    [ "$(curl -4 -L -sS --noproxy "" --socks5-hostname "127.0.0.1:$port" --connect-timeout 5 --max-time 8 \
+      -o /dev/null -w '%{http_code}' https://www.youtube.com/generate_204 2>/dev/null)" = 204 ] && ok=$((ok+1))
+    n=$((n+1))
+  done
+  cleanup_test
+  [ "$ok" -eq 2 ]
+}
+
+mark_probe_unavailable() {
+  # Emergency probes give fresh negative reachability evidence: reflect it in state.tsv
+  # (status/yt/avail_streak/updated) so the UI does not show a dead node as healthy.
+  # Speed value, speed streak and speed_time are preserved: a light probe is not a measurement.
+  local id=$1 state now tmp
+  state=$(getcfg state_file /etc/vless-node-curator/state.tsv)
+  [ -s "$state" ] || return 0
+  now=$(date +%s); tmp="$RUN_DIR/state-probe"
+  awk -F '\t' -v OFS='\t' -v x="$id" -v n="$now" '$1==x{$2="unavailable";$5=n;$6=0;$7=0}1' "$state" >"$tmp" \
+    && atomic_write "$tmp" "$state" || log "state mark failed for $id"
+}
+
+upstream_ok() {
+  local iface gateway up ip
+  iface=$(getcfg upstream_interface wwan); gateway=$(getcfg upstream_gateway 192.168.0.1)
+  up=$(ubus call "network.interface.$iface" status 2>/dev/null | jsonfilter -q -e '@.up' 2>/dev/null)
+  [ "$up" = true ] || return 1
+  ping -c 1 -W 2 "$gateway" >/dev/null 2>&1 || return 1
+  for ip in 1.1.1.1 8.8.8.8; do ping -c 1 -W 2 "$ip" >/dev/null 2>&1 && return 0; done
+  return 1
+}
+
+route_youtube_ok() {
+  local tries required ok n code
+  tries=${1:-$(getcfg health_attempts 3)}; required=${2:-$(getcfg health_success_required 2)}
+  ok=0; n=1
+  while [ "$n" -le "$tries" ]; do
+    code=$(curl -4 -L -sS --connect-timeout 8 --max-time "${3:-8}" -o /dev/null -w '%{http_code}' \
+      https://www.youtube.com/generate_204 2>/dev/null || true)
+    [ "$code" = 204 ] && ok=$((ok+1))
+    n=$((n+1))
+  done
+  [ "$ok" -ge "$required" ]
+}
+
+activate_emergency() {
+  local chosen=$1 scope=$2 selected current old new fallback
+  r07_same || return 75
+  selected=$(wc -l <"$chosen")
+  [ "$selected" -gt 0 ] || return 1
+  current=$(xvcore_pool_members "$(getcfg pool_section youtube_leastload)")
+  old=$(for id in $current; do echo "$id"; done | sort | tr '\n' ' ')
+  new=$(cut -d '|' -f2 "$chosen" | sort | tr '\n' ' ')
+  if [ "$old" = "$new" ] && pool_policy_ok; then
+    route_youtube_ok || return 1
+  else
+    apply_pool "$chosen" "$scope" || return 1
+  fi
+  selected=$(wc -l <"$chosen")
+  set_pool_status emergency "$scope" "$selected"
+  echo $(( $(date +%s) + $(getcfg recovery_hold 1800) )) >"$RECOVERY"
+  log "emergency pool activated: scope=$scope nodes=$selected"
+  # Success marker: the full emergency cooldown counts from a confirmed
+  # recovery only. Clear any failed-attempt marker.
+  date +%s >/tmp/vless-node-curator-emergency-last
+  rm -f /tmp/vless-node-curator-emergency-fail
+}
+
+# Prefer current, fingerprint-matched full speed results, with a fresh light
+# YouTube probe. This path never starts an Ookla measurement. Search is bounded
+# between probes; an individual in-flight probe may finish after the deadline.
+# Return 0 on validated recovery, 1 to try the legacy availability fallback,
+# 2 if a transaction journal remains and no further changes are safe.
+emergency_fast_first() {
+  local primary=$1 fallback=$2 poolsize=$3 now threshold age state fastlist chosen
+  local scope id speed rc count start elapsed result single
+  state="$RUN_DIR/emergency-speed-state"; fastlist="$RUN_DIR/emergency-speed-list"
+  chosen="$RUN_DIR/emergency-speed-chosen"
+  cat "$primary" "$fallback" >"$RUN_DIR/emergency-all" || return 1
+  reconcile_state "$RUN_DIR/emergency-all" "$(getcfg state_file /etc/vless-node-curator/state.tsv)" "$state"
+  now=$(date +%s); threshold=$(getcfg threshold_mbps 30); age=$(getcfg speed_max_age 86400)
+  cut -d '|' -f1 "$primary" >"$RUN_DIR/emergency-primary-ids"
+  cut -d '|' -f1 "$fallback" >"$RUN_DIR/emergency-fallback-ids"
+  "$SPEED_POLICY" emergency-fast "$state" "$RUN_DIR/emergency-primary-ids" "$now" "$threshold" "$age" >"$fastlist" || return 1
+  "$SPEED_POLICY" emergency-fast "$state" "$RUN_DIR/emergency-fallback-ids" "$now" "$threshold" "$age" >>"$fastlist" || return 1
+  : >"$chosen"; count=0; scope=youtube; start=$(monotonic_now)
+  while IFS='|' read -r speed id; do
+    [ -n "$id" ] || continue
+    r07_same || return 2
+    elapsed=$(( $(monotonic_now) - start ))
+    if [ "$elapsed" -ge 90 ]; then log 'emergency speed search timed out; candidate search incomplete'; break; fi
+    probe_node_youtube "$id"; rc=$?
+    case "$rc" in
+      0)
+        printf '%s|%s\n' "$speed" "$id" >>"$chosen"
+        if grep -qxF "$id" "$RUN_DIR/emergency-fallback-ids"; then scope=all-fast; fi
+        count=$((count+1)); [ "$count" -lt "$poolsize" ] || break;;
+      1) mark_probe_unavailable "$id"; log 'emergency speed candidate failed YouTube probe';;
+      *) log 'emergency speed candidate probe infrastructure error; state preserved';;
+    esac
+  done <"$fastlist"
+  [ "$count" -gt 0 ] || { log 'emergency speed search found no verified fast candidate; trying availability fallback'; return 1; }
+  log "emergency speed search: $count fast candidate(s) passed fresh probe; applying validated pool"
+  if activate_emergency "$chosen" "$scope"; then
+    log "emergency speed-qualified pool active: nodes=$count"
+    [ "$count" -ge "$poolsize" ] || touch /tmp/vless-node-curator-needs-confirm
+    return 0
+  fi
+  [ ! -e "$TX_PENDING" ] || return 2
+  # A bad combination does not prove that every individually probed fast node
+  # fails the actual route. Try each singleton before the unqualified fallback.
+  if [ "$count" -gt 1 ]; then
+    while IFS='|' read -r speed id; do
+      [ -n "$id" ] || continue
+      r07_same || return 2
+      single="$RUN_DIR/emergency-speed-single"; printf '%s|%s\n' "$speed" "$id" >"$single"
+      result=youtube; grep -qxF "$id" "$RUN_DIR/emergency-fallback-ids" && result=all-fast
+      if activate_emergency "$single" "$result"; then
+        log 'emergency speed-qualified singleton active after group validation failure'
+        touch /tmp/vless-node-curator-needs-confirm
+        return 0
+      fi
+      [ ! -e "$TX_PENDING" ] || return 2
+    done <"$chosen"
+  fi
+  log 'emergency speed-qualified candidates failed route validation; trying availability fallback'
+  return 1
+}
+
+emergency_scan() {
+  local primary fallback available chosen now last cooldown poolsize id remark count current probe_rc fast_rc fail
+  acquire_lock || return 75
+  r07_begin EMERGENCY || { release_lock; return 75; }
+  prune_log || logger -t "$TAG" 'log retention cleanup failed'
+  resource_ok || { log 'emergency scan deferred: resource guard'; release_lock; return 75; }
+  now=$(date +%s); cooldown=$(getcfg emergency_cooldown 900)
+  last=$(cat /tmp/vless-node-curator-emergency-last 2>/dev/null); last=${last:-0}
+  # Suppression is a defer, not a success: rc contract is 0=restored,
+  # 1=failed, 2=stopped on unresolved TX journal, 75=deferred (incl. cooldown).
+  [ $((now-last)) -ge "$cooldown" ] || { log 'emergency scan suppressed by cooldown'; release_lock; return 75; }
+  fail=$(cat /tmp/vless-node-curator-emergency-fail 2>/dev/null); fail=${fail:-0}
+  [ $((now-fail)) -ge 1800 ] || { release_lock; return 75; }
+  primary="$RUN_DIR/emergency-primary"; fallback="$RUN_DIR/emergency-fallback"
+  available="$RUN_DIR/emergency-available"; chosen="$RUN_DIR/emergency-chosen"
+  poolsize=$(getcfg pool_size 3); primary_file "$primary"; fallback_file "$fallback"; : >"$available"
+  if [ "$(getcfg selection_strategy youtube_fast_else_all_fast)" != youtube_any ]; then
+    emergency_fast_first "$primary" "$fallback" "$poolsize"; fast_rc=$?
+    case "$fast_rc" in
+      0) release_lock; return 0;;
+      2) log 'emergency recovery stopped: unresolved transaction journal'; release_lock; return 2;;
+    esac
+  fi
+  r07_same || { release_lock; return 75; }
+  log 'emergency availability fallback: speed qualification is not guaranteed'
+  while IFS='|' read -r id remark; do
+    [ -n "$id" ] || continue
+    r07_same || { release_lock; return 75; }
+    probe_node_youtube "$id"; probe_rc=$?
+    case "$probe_rc" in
+      0) printf '0|%s\n' "$id" >>"$available"; log "emergency probe: $remark available";;
+      1) mark_probe_unavailable "$id"; log "emergency probe: $remark unavailable";;
+      *) log "emergency probe: $remark diagnostic error; last reliable state preserved";;
+    esac
+  done <"$primary"
+  head -n "$poolsize" "$available" >"$chosen"
+  if activate_emergency "$chosen" youtube; then release_lock; return 0; fi
+  r07_same || { release_lock; return 75; }
+  log 'primary emergency pool unavailable or failed route validation; trying allowed fallback nodes'
+  fallback_file "$fallback" "$primary"
+  current=$(xvcore_pool_members "$(getcfg pool_section youtube_leastload)")
+  # Prefer permitted members of the previously working pool, then other candidates.
+  awk -F '|' -v ids=" $current " 'index(ids," "$1" "){print}' "$fallback" >"$RUN_DIR/fallback-ordered"
+  awk -F '|' -v ids=" $current " '!index(ids," "$1" "){print}' "$fallback" >>"$RUN_DIR/fallback-ordered"
+  : >"$available"; count=0
+  while IFS='|' read -r id remark; do
+    [ -n "$id" ] || continue
+    r07_same || { release_lock; return 75; }
+    probe_node_youtube "$id"; probe_rc=$?
+    case "$probe_rc" in
+      0)
+        printf '0|%s\n' "$id" >>"$available"; log "emergency fallback probe: $remark available"
+        count=$((count+1)); [ "$count" -lt "$poolsize" ] || break;;
+      1) mark_probe_unavailable "$id"; log "emergency fallback probe: $remark unavailable";;
+      *) log "emergency fallback probe: $remark diagnostic error; last reliable state preserved";;
+    esac
+  done <"$RUN_DIR/fallback-ordered"
+  cp "$available" "$chosen"
+  if activate_emergency "$chosen" all-fast; then release_lock; return 0; fi
+  # An unresolved transaction journal is a stop, not a failed search: do not
+  # arm the short retry window while a recovery decision is pending.
+  [ ! -e "$TX_PENDING" ] || { log 'emergency recovery stopped: unresolved transaction journal'; release_lock; return 2; }
+  log 'emergency recovery failed; previous pool preserved'
+  # Short retry window marker: a total failure must not lock retries out for
+  # the full emergency cooldown.
+  date +%s >/tmp/vless-node-curator-emergency-fail
+  release_lock; return 1
+}
+
+health_monitor() {
+  local delay health_context
+  r07_gate quiet || return 75
+  [ "$R07_HEALTH" = yes ] || return 75
+  health_context=$R07_NOW
+  route_youtube_ok && { printf '%s\tok\n' "$(date +%s)" >/tmp/vless-node-curator-health; return 0; }
+  log 'YouTube route check failed; confirming outage'
+  delay=$(getcfg health_recheck_delay 30); sleep "$delay"
+  r07_gate quiet && [ "$R07_NOW" = "$health_context" ] || return 75
+  if route_youtube_ok; then
+    log 'YouTube route recovered during confirmation window'; printf '%s\trecovered\n' "$(date +%s)" >/tmp/vless-node-curator-health; return 0
+  fi
+  if ! upstream_ok; then
+    log 'YouTube unavailable because upstream/wwan is not healthy; emergency node scan skipped'
+    printf '%s\tupstream\n' "$(date +%s)" >/tmp/vless-node-curator-health
+    return 3
+  fi
+  r07_gate quiet && [ "$R07_HEALTH" = yes ] && [ "$R07_NOW" = "$health_context" ] || return 75
+  log 'YouTube route outage confirmed; starting emergency reachability scan'
+  printf '%s\toutage\n' "$(date +%s)" >/tmp/vless-node-curator-health
+  interrupt_benchmark
+  # Reflect a genuinely confirmed recovery immediately; a defer (75), a
+  # failed scan (1) or a TX stop (2) keeps the honest outage status.
+  if emergency_scan; then
+    printf '%s\trecovered\n' "$(date +%s)" >/tmp/vless-node-curator-health
+  fi
+  return 2
+}
+
+ookla_endpoint() {
+  local socks_port=$1 json urls url base q code bytes n fresh
+  json="$TEST_PREFIX.ookla.json"; urls="$TEST_PREFIX.ookla.urls"
+  OOKLA_FB=0; fresh=1
+  curl -4 -fsSL --noproxy "" --socks5-hostname "127.0.0.1:$socks_port" --connect-timeout 10 --max-time 30 \
+    -o "$json" 'https://www.speedtest.net/api/js/servers?engine=js&https_functional=true&limit=15' || fresh=0
+  [ "$fresh" = 1 ] && jsonfilter -q -i "$json" -e '@[*].url' >"$urls" 2>/dev/null || fresh=0
+  grep -q . "$urls" 2>/dev/null || fresh=0
+  if [ "$fresh" = 1 ]; then
+    # Remember the last fresh advertisement for exits Ookla cannot geolocate.
+    sed 's|/upload.php||' "$urls" >"$OOKLA_CACHE.tmp.$$" && mv -f "$OOKLA_CACHE.tmp.$$" "$OOKLA_CACHE"
+  else
+    # Empty list or API unreachable: reuse the last known good servers.
+    [ -s "$OOKLA_CACHE" ] || return 1
+    cp -f "$OOKLA_CACHE" "$urls"
+    OOKLA_FB=1
+  fi
+  n=0
+  while IFS= read -r url; do
+    [ -n "$url" ] || continue; n=$((n+1)); [ "$n" -le 15 ] || break
+    base=${url%/upload.php}
+    q=$(curl -4 -sSL --max-redirs 3 --noproxy "" --socks5-hostname "127.0.0.1:$socks_port" --connect-timeout 8 --max-time 12 \
+      -o /dev/null -w '%{http_code} %{size_download}' "$base/latency.txt" 2>/dev/null || true)
+    code=${q%% *}; bytes=${q#* }
+    [ "$code" = 200 ] && [ "${bytes:-0}" -ge 5 ] && { printf '%s|%s\n' "$OOKLA_FB" "$base"; return 0; }
+  done <"$urls"
+  return 1
+}
+
+measure_node() {
+  local node=$1 port flag i probe flows min_bytes timeout start end p n cpids result base file
+  if [ -z "${ROTATION_CFG:-}" ]; then r07_same || { MEASURE_RESULT='error|0|0'; return 75; }; fi
+  if [ -n "${ROTATION_CFG:-}" ]; then port="$ROTATION_PORT"; else
+    port=$(free_port) || { MEASURE_RESULT='error|0|0'; return; }
+  fi
+  flag="vnc_${node}_$$"; TEST_CFG="/tmp/etc/passwall2/$flag.json"
+  TEST_LOG="/tmp/etc/passwall2/$flag.log"; TEST_PREFIX="$RUN_DIR/$flag"
+  flows=$(getcfg flows 4); min_bytes=$(getcfg ookla_min_bytes 3500000); timeout=$(getcfg flow_timeout 60)
+  file=$(getcfg ookla_file random1500x1500.jpg)
+  if [ -n "${ROTATION_CFG:-}" ]; then
+    TEST_CFG="$RUN_DIR/probe.json"; TEST_LOG="$RUN_DIR/probe.log"
+    [ -r "$ROTATION_CFG" ] && cp "$ROTATION_CFG" "$TEST_CFG" || return 2
+    lua /usr/libexec/xvcore-check-probe "$TEST_CFG" "$port" || return 2
+    rotation_resources || return 75
+    /usr/bin/xvcore check -c "$TEST_CFG" >"$TEST_LOG" 2>&1 || return 2
+    rotation_resources || return 75
+    /usr/bin/xvcore run -c "$TEST_CFG" >>"$TEST_LOG" 2>&1 8>&- 9>&- &
+    TEST_PID=$!
+    ROTATION_PID=$TEST_PID
+    printf '%s\n' "$TEST_PID" >"$RUN_DIR/core.pid"
+  else
+  XRAY_LOCATION_ASSET=/usr/share/v2ray/ V2RAY_LOCATION_ASSET=/usr/share/v2ray/ \
+    ENABLE_DEPRECATED_GEOSITE=true ENABLE_DEPRECATED_GEOIP=true NO_REC_PROCESS=1 \
+    /usr/share/passwall2/app.sh run_socks flag="$flag" node="$node" bind=127.0.0.1 \
+    socks_port="$port" config_file="$flag.json" log_file="$flag.log" 9>&- >/dev/null 2>&1 || true
+  fi
+  i=1
+  while [ "$i" -le 15 ]; do
+    if [ -n "${ROTATION_CFG:-}" ]; then
+      rotation_resources || return 75
+      [ "$(xvcore_test_pid "$port")" = "$ROTATION_PID" ] && break
+    else
+      TEST_PID=$(xvcore_test_pid "$port")
+    fi
+    [ -z "${ROTATION_CFG:-}" ] && [ -n "$TEST_PID" ] && break
+    sleep 1; i=$((i+1))
+  done
+  [ -n "$TEST_PID" ] || { cleanup_test; MEASURE_RESULT='error|0|0'; return; }
+  if [ -n "${ROTATION_CFG:-}" ]; then
+    [ "$(xvcore_test_pid "$port")" = "$ROTATION_PID" ] || return 2
+    [ "$(readlink "/proc/$ROTATION_PID/exe")" = /usr/bin/xvcore ] || return 2
+    lua /usr/libexec/xvcore-check-probe "$TEST_CFG" "$port" || return 2
+  else
+    xvcore_test_mark "$node" "$port" || { cleanup_test; MEASURE_RESULT='error|0|0'; return; }
+  fi
+  probe=$(curl -4 -sS --noproxy "" --socks5-hostname "127.0.0.1:$port" --connect-timeout 10 --max-time 20 \
+    -o /dev/null -w '%{http_code}' 'https://www.youtube.com/generate_204' 2>/dev/null || true)
+  [ "$probe" = 204 ] || { cleanup_test; MEASURE_RESULT='unavailable|0|0'; return; }
+  if [ -n "${ROTATION_CFG:-}" ]; then
+    rotation_resources || return 75
+    probe=$(curl -4 -sS --noproxy "" --socks5-hostname "127.0.0.1:$port" --connect-timeout 5 --max-time 8 -o /dev/null -w '%{http_code}' https://www.youtube.com/generate_204 2>/dev/null || true)
+    [ "$probe" = 204 ] || { cleanup_test; MEASURE_RESULT='unavailable|0|0'; return; }
+  fi
+  # ookla_endpoint runs in a command-substitution subshell: the fallback flag
+  # travels via the stdout prefix ("0|base" / "1|base"), not via OOKLA_FB.
+  base=$(ookla_endpoint "$port") || { cleanup_test; MEASURE_RESULT='speed_unknown|0|1'; return; }
+  OOKLA_FB=${base%%|*}; base=${base#*|}
+  start=$(awk '{print $1}' /proc/uptime); CPIDS=''; n=1
+  while [ "$n" -le "$flows" ]; do
+    curl -4 -sSL --max-redirs 3 --noproxy "" --socks5-hostname "127.0.0.1:$port" --connect-timeout 10 --max-time "$timeout" \
+      -o /dev/null -w "$n %{http_code} %{size_download} %{time_total}\n" \
+      "$base/$file" >"$TEST_PREFIX.$n" 2>/dev/null &
+    CPIDS="$CPIDS $!"; n=$((n+1))
+  done
+  for p in $CPIDS; do wait "$p" 2>/dev/null || true; done
+  CPIDS=''
+  end=$(awk '{print $1}' /proc/uptime)
+  result=$(awk -v st="$start" -v en="$end" -v f="$flows" -v want="$min_bytes" '
+    BEGIN{wall=en-st;good=0;full=0;bytes=0} $2==200&&$3>0{good++;bytes+=$3;if($3>=want)full++}
+    END{if(wall<=0)wall=1;printf "%d|%d|%.2f",good,full,bytes*8/wall/1000000}' "$TEST_PREFIX".[0-9]* 2>/dev/null)
+  cleanup_test
+  set -- $(echo "$result" | tr '|' ' ')
+  [ "${1:-0}" -eq "$flows" ] && [ "${2:-0}" -eq "$flows" ] && MEASURE_RESULT="ok|${3:-0}|1" || MEASURE_RESULT="partial|${3:-0}|1"
+}
+
+config_hash() { sha256sum /etc/config/passwall2 | cut -d ' ' -f1; }
+txuci() { uci -c "$RUN_DIR/tx-config" -t "$RUN_DIR/tx-delta" "$@"; }
+txcmd() {
+  if "$TXCTL" "$@" 2>"$RUN_DIR/tx-error"; then return 0; fi
+  log "$(cat "$RUN_DIR/tx-error")"; return 1
+}
+restore_pool() {
+  local before restored_context
+  r07_restore_allowed || { log 'R07 recovery refused: topology or config changed'; return 1; }
+  before=$(r07_journal_hash before_hash) || return 1
+  r07_stage rollback-start && r07_restore_allowed || return 1
+  txcmd recover || { log 'transaction recovery deferred; journal retained'; return 1; }
+  [ -f "$TX_PENDING" ] && [ "$(r07_digest /etc/config/passwall2)" = "$before" ] ||
+    { log 'R07 rollback result not proven; no restart'; return 1; }
+  r07_stage rollback-restart || return 1
+  r07_restart_verified "$before" && restored_context=$(r07_snapshot) &&
+    r07_pool_verified && [ "$restored_context" = "$(r07_snapshot)" ] &&
+    [ "$(r07_digest /etc/config/passwall2)" = "$before" ] &&
+    r07_stage rollback-verified ||
+    { log 'rollback restart or verification failed; journal retained'; return 1; }
+  txcmd clear rolled-back || return 1
+  r07_stage rolled-back || :
+  log 'previous PassWall configuration restored'
+}
+recover_transaction() {
+  local mode=$1 artifacts=0 orphan journal
+  [ ! -f "$TX_PENDING" ] || artifacts=1
+  for orphan in "$TX_PENDING".curator-tx.tmp.* "$TX_PENDING".verify.* /etc/config/passwall2.curator-tx.tmp.*; do
+    [ ! -f "$orphan" ] || artifacts=1
+  done
+  [ "$artifacts" = 1 ] || return 0
+  acquire_lock || return 75
+  if [ -f "$TX_PENDING" ]; then
+    # In-process failure is not boot recovery. Do not retry an ambiguous
+    # restart or an interrupted apply until explicit review or a new boot.
+    if [ "$mode" != manual ] && r07_same_boot_stage; then
+      release_lock; return 75
+    fi
+    r07_restore_allowed || { release_lock; return 75; }
+    journal=$(r07_journal_meta id) || { release_lock; return 1; }
+    # Never blindly retry an ambiguous service action. The boot path is
+    # distinct from worker/health measurement and is limited per journal.
+    if [ "$mode" != manual ] && [ "$(cat "$R07_RECOVERY" 2>/dev/null)" = "$journal" ]; then
+      release_lock; return 75
+    fi
+    printf '%s\n' "$journal" >"$RUN_DIR/recovery-attempt"
+    atomic_write "$RUN_DIR/recovery-attempt" "$R07_RECOVERY" && sync || { release_lock; return 1; }
+  else
+    case "$(r07_snapshot)" in ACTIVE\|*) :;; *) release_lock; return 75;; esac
+  fi
+  if [ -f "$TX_PENDING" ]; then
+    # Never run opaque cleanup over a live journal; recover must prove its result.
+    :
+  else
+    txcmd cleanup || { release_lock; return 1; }
+    release_lock; return 0
+  fi
+  if restore_pool; then
+    log 'recovered unfinished transaction after restart'
+    rm -f "$WORKER_PID" "$PHASE"
+    release_lock; return 0
+  fi
+  release_lock; return 1
+}
+
+apply_pool() {
+  local chosen=$1 scope=${2:-youtube} section newfallback id speed before ok cfgdir uniqfile fp poolfield backend
+  r07_same || return 75
+  section=$(getcfg pool_section youtube_leastload)
+  [ ! -e "$TX_PENDING" ] || { log 'apply refused: unfinished transaction requires recovery'; return 1; }
+  poolfield=$(xvcore_pool_field "$section") || return 1
+  backend=$(uci -q get "passwall2.$section.type")
+  case "$poolfield:$backend" in balancing_node:Xray|balancing_node:xray|urltest_node:sing-box) :;; *) return 1;; esac
+  [ -z "$(uci -q changes passwall2)" ] || { log 'apply deferred: pending external UCI changes'; return 1; }
+  uniqfile="$RUN_DIR/chosen.unique"; : >"$uniqfile"; : >"$RUN_DIR/chosen.fingerprints"
+  while IFS='|' read -r speed id; do
+    "$POLICY" valid "$id" "$scope" || { log 'apply refused: candidate no longer allowed'; return 1; }
+    fp=$(node_fingerprint "$id")
+    grep -qxF "$fp" "$RUN_DIR/chosen.fingerprints" && continue
+    echo "$fp" >>"$RUN_DIR/chosen.fingerprints"; printf '%s|%s\n' "$speed" "$id" >>"$uniqfile"
+  done <"$chosen"
+  [ -s "$uniqfile" ] || return 1
+  cp "$uniqfile" "$chosen"
+  before=$(config_hash)
+  newfallback=$(head -n1 "$chosen" | cut -d '|' -f2)
+  cfgdir=/etc/vless-node-curator; mkdir -p "$cfgdir"; chmod 700 "$cfgdir"
+  mkdir -p "$RUN_DIR/tx-config" "$RUN_DIR/tx-delta"
+  cp /etc/config/passwall2 "$RUN_DIR/tx-before" || return 1
+  [ "$(sha256sum "$RUN_DIR/tx-before" | cut -d ' ' -f1)" = "$before" ] || return 1
+  cp "$RUN_DIR/tx-before" "$RUN_DIR/tx-config/passwall2" || return 1
+  r07_same || return 75
+  txuci -q set "passwall2.$section.node_add_mode=manual" || return 1
+  txuci -q delete "passwall2.$section.$poolfield" || true
+  while IFS='|' read -r speed id; do txuci -q add_list "passwall2.$section.$poolfield=$id" || return 1; done <"$chosen"
+  txuci -q set "passwall2.$section.fallback_node=$newfallback" || return 1
+  txuci commit passwall2 || return 1
+  [ "$(config_hash)" = "$before" ] || { log 'apply aborted: concurrent PassWall change'; return 1; }
+  r07_same || return 75
+  r07_reserve || { r07_transition COOLDOWN; return 75; }
+  r07_stage prepare || return 1
+  txcmd prepare "$RUN_DIR/tx-before" "$RUN_DIR/tx-config/passwall2" "$(cat /proc/sys/kernel/random/boot_id)" "$(r07_core_identity)" || return 1
+  TX_ACTIVE=1; echo apply >"$PHASE"
+  if ! r07_context_unchanged || ! r07_stage apply; then
+    TX_ACTIVE=0; log 'R07 topology changed or evidence write failed before apply; journal retained'; return 75
+  fi
+  if ! txcmd apply; then
+    TX_ACTIVE=0; log 'R07 apply not proven; journal retained'; return 1
+  fi
+  if [ "$(r07_digest /etc/config/passwall2)" != "$(r07_journal_hash after_hash)" ] ||
+      ! r07_no_deltas || ! r07_stage restart ||
+      ! r07_restart_verified "$(r07_journal_hash after_hash)"; then
+    TX_ACTIVE=0; log 'R07 restart not proven; journal retained, no automatic retry'; return 1
+  fi
+  ok=1
+  r07_stage validate || ok=0
+  local validation_context
+  validation_context=$(r07_snapshot) || ok=0
+  case "$validation_context" in ACTIVE\|*) :;; *) ok=0;; esac
+  if [ "$ok" = 1 ]; then
+    r07_pool_verified || { log 'validation: exact live pool verification failed'; ok=0; }
+    if [ "$ok" = 1 ] && [ "$validation_context" = "$(r07_snapshot)" ]; then
+      route_youtube_ok 3 2 15 || { log 'validation: end-to-end YouTube requests failed'; ok=0; }
+    else
+      ok=0
+    fi
+  fi
+  if [ "$ok" = 1 ] && r07_no_deltas &&
+      [ "$(r07_digest /etc/config/passwall2)" = "$(r07_journal_hash after_hash)" ] &&
+      [ "$validation_context" = "$(r07_snapshot)" ] &&
+      r07_stage validated && txcmd clear committed; then
+    TX_ACTIVE=0; echo benchmark >"$PHASE"
+    r07_stage committed || :
+    r07_breaker_save 0 0 0 || log 'R07 breaker state retained; explicit review required'
+    R07_CONTEXT=$(r07_snapshot) || R07_CONTEXT=''
+    log 'YouTube pool updated successfully; durable transaction completed'; return 0
+  fi
+  log 'pool transaction failed; guarded restore of previous configuration'
+  if restore_pool; then
+    R07_CONTEXT=$(r07_snapshot) || R07_CONTEXT=''
+  else
+    R07_CONTEXT=''; log 'rollback deferred; persistent journal requires attention'
+  fi
+  TX_ACTIVE=0; echo benchmark >"$PHASE"
+  return 1
+
+}
+
+release_lock() {
+  cleanup_all; RUN_DIR=""; trap - EXIT HUP INT TERM; exec 9>&-
+  case "$ROLE" in
+    daemon) trap 'stop_sleep; stop_child; exit 0' HUP INT TERM;;
+    health-daemon) trap 'stop_sleep; exit 0' HUP INT TERM;;
+  esac
+}
+
+test_list() {
+  [ "$#" -eq 10 ] || { log 'test_list: expected 10 arguments'; return 64; }
+  local list=$1 label=$2 state=$3 newstate=$4 now=$5 threshold=$6 confirm=$7 speed_max_age=$8 force=$9 identities=${10}
+  [ -r "$list" ] && [ -r "$state" ] && [ -r "$identities" ] || { log 'test_list: input file unavailable'; return 64; }
+  awk -v n="$now" -v t="$threshold" -v c="$confirm" -v a="$speed_max_age" -v f="$force" 'BEGIN{exit !(n~/^[0-9]+$/ && t~/^[0-9]+([.][0-9]+)?$/ && c~/^[1-9][0-9]*$/ && a~/^[0-9]+$/ && f~/^[01]$/)}' || { log 'test_list: invalid numeric argument'; return 64; }
+  local id remark prior_speed prior_value prior_status prior_checked prior_speed_time prior_avail answer status rest speed yt speed_streak speed_time avail_streak qualified fb_note
+  while IFS='|' read -r id remark; do
+    [ -n "$id" ] || continue
+    r07_same || return 75
+    resource_ok || { log 'benchmark aborted: resource guard'; return 75; }
+    if [ "$force" != 1 ] && tv_active; then return 75; fi
+    prior_speed=$(awk -F '\t' -v x="$id" '$1==x{print $4;exit}' "$state" 2>/dev/null); prior_speed=${prior_speed:-0}
+    prior_value=$(awk -F '\t' -v x="$id" '$1==x{print $3;exit}' "$state" 2>/dev/null); prior_value=${prior_value:-0}
+    prior_status=$(awk -F '\t' -v x="$id" '$1==x{print $2;exit}' "$state" 2>/dev/null)
+    prior_checked=$(awk -F '\t' -v x="$id" '$1==x{print $5;exit}' "$state" 2>/dev/null); prior_checked=${prior_checked:-0}
+    prior_speed_time=$(awk -F '\t' -v x="$id" '$1==x{print $8;exit}' "$state" 2>/dev/null)
+    [ -n "$prior_speed_time" ] || { [ "$prior_status" = ok ] && prior_speed_time=$prior_checked || prior_speed_time=0; }
+    prior_avail=$(awk -F '\t' -v x="$id" '$1==x{print $7;exit}' "$state" 2>/dev/null); prior_avail=${prior_avail:-0}
+    measure_node "$id" || { [ "$?" != 75 ] || return 75; }; answer=$MEASURE_RESULT; status=${answer%%|*}; rest=${answer#*|}; speed=${rest%%|*}; yt=${rest##*|}
+    speed_streak=0; speed_time=0; avail_streak=0
+    if [ "$status" = speed_unknown ]; then
+      speed="$prior_value"; speed_time="$prior_speed_time"
+      if [ "$speed_time" -gt 0 ] && [ $((now-speed_time)) -le "$speed_max_age" ]; then speed_streak="$prior_speed"; fi
+    else
+      qualified=$(awk -v s="$speed" -v t="$threshold" 'BEGIN{print (s>=t)?1:0}')
+      if [ "$status" = ok ]; then
+        speed_time="$now"
+        [ "$qualified" = 1 ] && speed_streak=$((prior_speed+1))
+      fi
+    fi
+    [ "$yt" = 1 ] && avail_streak=$((prior_avail+1))
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$status" "$speed" "$speed_streak" "$now" "$yt" "$avail_streak" "$speed_time" "$(awk -F '\t' -v id="$id" '$1==id{print $2;exit}' "$identities")" >>"$newstate" || return 1
+    fb_note=''
+    [ "$OOKLA_FB" = 1 ] && [ "$status" != speed_unknown ] && [ "$status" != unavailable ] && [ "$status" != error ] && fb_note=' (fallback servers)'
+    log "$remark [$label]: $status ${speed} Mbps$fb_note, speed streak $speed_streak/$confirm, YouTube streak $avail_streak/$confirm"
+  done <"$list"
+  return 0
+}
+
+append_cached_state() {
+  local list=$1 oldstate=$2 out=$3 id remark
+  [ -s "$oldstate" ] || return 0
+  while IFS='|' read -r id remark; do
+    [ -n "$id" ] || continue
+    awk -F '\t' -v x="$id" '$1==x{found=1} END{exit !found}' "$out" 2>/dev/null && continue
+    awk -F '\t' -v OFS='\t' -v x="$id" '$1==x{st=$8;if(st==""&&$2=="ok")st=$5;if(st=="")st=0;print $1,$2,$3,$4,$5,$6,$7,st,$9;exit}' "$oldstate" >>"$out"
+  done <"$list"
+}
+
+# Pure policy helper checks current PassWall membership; all ineligible/unknown members
+# count as non-fast. This is not a pool-level aggregated-speed calculation.
+current_fast_count() {
+  local state=$1 now=$2 threshold=$3 age=$4 section current
+  section=$(getcfg pool_section youtube_leastload)
+  current=$(xvcore_pool_members "$section")
+  "$SPEED_POLICY" pool-fast "$state" "$current" "$now" "$threshold" "$age"
+}
+
+# Overlay newly measured rows on preserved rows; never duplicate a node ID.
+combine_candidate_state() {
+  local measured=$1 cached=$2 out=$3 list=$4
+  cat "$measured" >"$out" || return 1
+  append_cached_state "$list" "$cached" "$out"
+  awk -F '\t' 'NF<9 || seen[$1]++ {bad=1} END{exit bad}' "$out"
+}
+
+# Candidate selection always respects the shared policy (no technical nodes).
+# Limit to one measured success during SPEED_DEGRADED; normal selection uses confirm_runs.
+recovery_candidates() {
+  local state=$1 allowed=$2 chosen=$3 now=$4 threshold=$5 maxage=$6 poolsize=$7
+  cut -d '|' -f1 "$allowed" >"$RUN_DIR/recovery-ids"
+  # Keep up to two extra cached choices for fresh-probe failures; only the
+  # verified first poolsize candidates reach PassWall2.
+  "$SPEED_POLICY" eligible "$state" "$RUN_DIR/recovery-ids" 1 "$now" "$threshold" "$maxage" | head -n "$((poolsize+2))" >"$chosen"
+}
+
+# An unavailable member must not poison the entire recovery proposal. Keep only
+# candidates passing a fresh, independent YouTube probe; a single good member
+# is better than two unusable ones. The transaction checks the route again.
+validate_recovery_chosen() {
+  local chosen=$1 limit=$2 id speed rc valid="$RUN_DIR/chosen.valid" count=0
+  : >"$valid"
+  while IFS='|' read -r speed id; do
+    [ -n "$id" ] || continue
+    probe_node_youtube "$id"; rc=$?
+    case "$rc" in
+      0) printf '%s|%s\n' "$speed" "$id" >>"$valid"; count=$((count+1));;
+      1) mark_probe_unavailable "$id"; log "SPEED_DEGRADED: skipped $id after failed fresh YouTube probe";;
+      *) log "SPEED_DEGRADED: skipped $id after diagnostic probe error";;
+    esac
+    [ "$count" -lt "$limit" ] || break
+  done <"$chosen"
+  cp "$valid" "$chosen"
+  [ "$count" -gt 0 ]
+}
+
+# Always publish exactly one entry per identity; never overwrite a good state on an
+# interrupted run. Caller owns the exclusive curator lock.
+publish_state() {
+  local source=$1 target=$2
+  awk -F '\t' 'NF<9 || seen[$1]++ {bad=1} END{exit bad}' "$source" || { log 'state rejected: malformed or duplicate node ID'; return 1; }
+  atomic_write "$source" "$target"
+}
+
+run_once() {
+  local force="${1:-0}" all="${2:-0}"
+  local state state_target last primary fallback newstate combined chosen eligible allowed threshold confirm poolsize speed_max_age now test_rc strategy scope apply_scope
+  local count fallback_count primary_fast selected section mode current normalized_new normalized_old id desired_fallback current_fallback fallback_valid vrc
+  local fallback_interval fallback_last_file fallback_last fallback_due fb_measured fallback_stamp hold fast_current degraded cache_age budget tried tv_guarded recovered
+  local first_pick scratch ordered remark recovery_reason active_count status_file status_mode old_members new_members old_fallback
+  acquire_lock || return 75
+  r07_begin ACTIVE || { release_lock; return 75; }
+  prune_log || logger -t "$TAG" 'log retention cleanup failed'
+  echo $$ >"$WORKER_PID"; echo benchmark >"$PHASE"
+  resource_ok || { log 'deferred: resource guard'; release_lock; return 75; }
+
+  state_target=$(getcfg state_file /etc/vless-node-curator/state.tsv)
+  last=$(getcfg last_run_file /etc/vless-node-curator/last_run)
+  strategy=$(getcfg selection_strategy youtube_fast_else_all_fast)
+  case "$strategy" in youtube_fast|youtube_any|youtube_fast_else_all_fast) :;; *) strategy=youtube_fast_else_all_fast;; esac
+  mkdir -p "$(dirname "$state_target")"; chmod 700 "$(dirname "$state_target")"
+  primary="$RUN_DIR/primary"; fallback="$RUN_DIR/fallback"; newstate="$RUN_DIR/state-new"
+  combined="$RUN_DIR/state-combined"; chosen="$RUN_DIR/chosen"; eligible="$RUN_DIR/eligible"
+  allowed="$RUN_DIR/allowed"; ordered="$RUN_DIR/fallback-ordered"; scratch="$RUN_DIR/single-node"
+  primary_file "$primary"; count=$(wc -l <"$primary" | tr -d ' ')
+  fallback_file "$fallback"; fallback_count=$(wc -l <"$fallback" | tr -d ' ')
+  cat "$primary" "$fallback" >"$RUN_DIR/all"
+  if [ "$strategy" = youtube_fast ]; then cp "$primary" "$allowed"; else cp "$RUN_DIR/all" "$allowed"; fi
+  reconcile_state "$RUN_DIR/all" "$state_target" "$RUN_DIR/state-old"
+  state="$RUN_DIR/state-old"
+  if [ "$count" -eq 0 ] && [ "$strategy" != youtube_fast_else_all_fast ]; then
+    log "pool unchanged: strategy $strategy requires YouTube-labelled nodes, none configured"
+    release_lock; return 1
+  fi
+
+  now=$(date +%s); threshold=$(getcfg threshold_mbps 30); confirm=$(getcfg confirm_runs 2)
+  poolsize=$(getcfg pool_size 3); speed_max_age=$(getcfg speed_max_age 86400)
+  cache_age=$(getcfg degraded_cache_age 7200); budget=$(getcfg degraded_probe_budget 3)
+  case "$cache_age" in ''|*[!0-9]*) cache_age=7200;; esac
+  case "$budget" in 2|3|4|5) :;; *) budget=3;; esac
+  fallback_interval=$(getcfg fallback_speed_interval 43200)
+  fallback_last_file=$(getcfg fallback_last_file /etc/vless-node-curator/fallback-last)
+  fallback_last=$(cat "$fallback_last_file" 2>/dev/null); fallback_last=${fallback_last:-0}
+  fallback_due=0; [ $((now-fallback_last)) -ge "$fallback_interval" ] && fallback_due=1
+  [ "$(wc -l <"$state")" -ge "$(wc -l <"$RUN_DIR/all")" ] || fallback_due=1
+  [ ! -f /tmp/vless-node-curator-needs-confirm ] || fallback_due=1
+  fb_measured=0; fallback_stamp=0; tv_guarded=0; recovered=0
+  fast_current=$(current_fast_count "$state" "$now" "$threshold" "$speed_max_age")
+  degraded=0; recovery_reason=none
+  section=$(getcfg pool_section youtube_leastload)
+  current=$(xvcore_pool_members "$section")
+  active_count=$(printf '%s\n' "$current" | awk '{print NF}')
+  status_file=$(getcfg pool_status_file /etc/vless-node-curator/pool-status.tsv)
+  status_mode=$(awk -F '\t' 'NR==1{print $2;exit}' "$status_file" 2>/dev/null)
+  if [ "$strategy" != youtube_any ]; then
+    if [ "$fast_current" -eq 0 ]; then
+      degraded=1; recovery_reason=no-fast-member
+    elif [ "$status_mode" = speed-recovery ] && [ "$active_count" -lt "$poolsize" ]; then
+      degraded=1; recovery_reason=top-up
+    fi
+  fi
+  hold=$(recovery_until) || hold=0
+  if [ "$now" -lt "$hold" ] && [ "$degraded" != 1 ]; then
+    log "normal competition deferred (rc=76): emergency recovery hold until $hold"
+    release_lock; return 76
+  fi
+  if [ "$force" = 1 ]; then
+    log 'forced run requested: proxy/TV activity guard bypassed'
+  elif tv_active fresh; then
+    if [ "$all" != 1 ] && [ "$degraded" = 1 ]; then
+      tv_guarded=1
+      log 'speed-degraded: proxy activity present; using cached measurements and light probes only'
+    else
+      log 'planned benchmark deferred: proxy/TV traffic active'
+      release_lock; return 77
+    fi
+  fi
+
+  : >"$newstate"; : >"$eligible"
+  if [ "$tv_guarded" != 1 ] && [ "$count" -gt 0 ]; then
+    test_list "$primary" youtube "$state" "$newstate" "$now" "$threshold" "$confirm" "$speed_max_age" "$force" "$RUN_DIR/identities"; test_rc=$?
+    [ "$test_rc" -eq 0 ] || { release_lock; return "$test_rc"; }
+  else
+    append_cached_state "$primary" "$state" "$newstate"
+  fi
+
+  # "Measure all" is deliberately read-only with respect to PassWall2, pool mode,
+  # promotion and the regular worker schedule. No cached copies before retesting.
+  if [ "$all" = 1 ]; then
+    [ "$fallback_count" -eq 0 ] || {
+      test_list "$fallback" fallback "$state" "$newstate" "$now" "$threshold" "$confirm" "$speed_max_age" "$force" "$RUN_DIR/identities"; test_rc=$?
+      [ "$test_rc" -eq 0 ] || { release_lock; return "$test_rc"; }
+      fallback_stamp=1
+    }
+    r07_same || { release_lock; return 75; }
+    publish_state "$newstate" "$state_target" || { release_lock; return 1; }
+    # Retest cursor must never precede durable measurements.
+    if [ "$fallback_stamp" = 1 ]; then
+      mkdir -p "$(dirname "$fallback_last_file")"
+      echo "$(date +%s)" >"$fallback_last_file"; chmod 600 "$fallback_last_file"
+    fi
+    # Schedule a separate worker after this diagnostic run if the active pool
+    # remains degraded; never mutate PassWall2 from run-all itself.
+    if [ "$strategy" != youtube_any ]; then
+      if [ "$(current_fast_count "$newstate" "$now" "$threshold" "$speed_max_age")" -eq 0 ]; then
+        touch /tmp/vless-node-curator-needs-confirm
+      fi
+    fi
+    log 'run-all complete: measurements published; pool untouched' 
+    release_lock; return 0
+  fi
+
+  # Prefer fresh primary measurements when diagnosing active-pool degradation.
+  combine_candidate_state "$newstate" "$state" "$combined" "$fallback" || { release_lock; return 1; }
+  fast_current=$(current_fast_count "$combined" "$now" "$threshold" "$speed_max_age")
+  degraded=0; recovery_reason=none
+  if [ "$strategy" != youtube_any ]; then
+    if [ "$fast_current" -eq 0 ]; then
+      degraded=1; recovery_reason=no-fast-member
+    elif [ "$status_mode" = speed-recovery ] && [ "$active_count" -lt "$poolsize" ]; then
+      degraded=1; recovery_reason=top-up
+    fi
+  fi
+
+  if [ "$degraded" = 1 ] && [ "$tv_guarded" = 1 ] && [ "$recovery_reason" = top-up ]; then
+    log 'speed-recovery top-up deferred until proxy traffic is idle (at least one fast node remains)'
+    release_lock; return 77
+  fi
+  if [ "$degraded" = 1 ]; then
+    scope=all-fast; apply_scope=all-fast
+    [ "$strategy" = youtube_fast ] && { scope=youtube; apply_scope=youtube; }
+    log "SPEED_DEGRADED: reason=$recovery_reason fast_current=$fast_current; immediate one-confirm recovery; target=$poolsize"
+    # Cached successes are allowed only if very recent; each candidate is
+    # independently freshly probed before PassWall is changed.
+    recovery_candidates "$combined" "$allowed" "$chosen" "$now" "$threshold" "$cache_age" "$poolsize"
+    selected=$(wc -l <"$chosen" | tr -d ' ')
+    if [ "$selected" -lt "$poolsize" ] && [ "$tv_guarded" != 1 ] && [ "$strategy" = youtube_fast_else_all_fast ]; then
+      # Probe historically fast reserves first. Bound costly Ookla work: never
+      # wait for all 20 nodes before installing the first viable replacement.
+      "$SPEED_POLICY" prioritize "$state" "$fallback" "$now" "$speed_max_age" >"$ordered"
+      tried=0
+      while IFS='|' read -r id remark; do
+        [ -n "$id" ] || continue
+        [ "$tried" -lt "$budget" ] || break
+        # No second Ookla run for an already measured or qualified candidate.
+        awk -F '\t' -v x="$id" '$1==x{found=1} END{exit !found}' "$newstate" && continue
+        printf '%s|%s\n' "$id" "$remark" >"$scratch"
+        test_list "$scratch" fallback "$state" "$newstate" "$now" "$threshold" "$confirm" "$speed_max_age" "$force" "$RUN_DIR/identities"
+        test_rc=$?
+        if [ "$test_rc" -ne 0 ]; then
+          log "SPEED_DEGRADED: reserve test interrupted (rc=$test_rc)"
+          break
+        fi
+        tried=$((tried+1))
+        combine_candidate_state "$newstate" "$state" "$combined" "$fallback" || { release_lock; return 1; }
+        recovery_candidates "$combined" "$allowed" "$chosen" "$now" "$threshold" "$cache_age" "$poolsize"
+        selected=$(wc -l <"$chosen" | tr -d ' ')
+        [ "$selected" -lt "$poolsize" ] || break
+      done <"$ordered"
+    fi
+    # Cache untouched rows only AFTER the bounded tests, preventing duplicates.
+    combine_candidate_state "$newstate" "$state" "$combined" "$fallback" || { release_lock; return 1; }
+    r07_same || { release_lock; return 75; }
+    publish_state "$combined" "$state_target" || { release_lock; return 1; }
+    recovery_candidates "$combined" "$allowed" "$chosen" "$now" "$threshold" "$cache_age" "$poolsize"
+    selected=$(wc -l <"$chosen" | tr -d ' ')
+    if [ "$selected" -gt 0 ] && validate_recovery_chosen "$chosen" "$poolsize"; then
+      selected=$(wc -l <"$chosen" | tr -d ' ')
+      old_members=$(for id in $current; do echo "$id"; done | LC_ALL=C sort | tr '\n' ' ')
+      new_members=$(cut -d '|' -f2 "$chosen" | LC_ALL=C sort | tr '\n' ' ')
+      old_fallback=$(uci -q get "passwall2.$section.fallback_node")
+      if [ "$old_members" = "$new_members" ] && [ "$(uci -q get "passwall2.$section.node_add_mode")" = manual ] &&
+         cut -d '|' -f2 "$chosen" | grep -qxF "$old_fallback"; then
+        log 'SPEED_DEGRADED: proposed pool already active; no unnecessary restart'
+        recovered=1
+      elif apply_pool "$chosen" "$apply_scope"; then
+        selected=$(wc -l <"$chosen" | tr -d ' ')
+        set_pool_status speed-recovery "$scope" "$selected"
+        log "SPEED_DEGRADED recovered: switched to $selected fast node(s) on 1 speed confirmation"
+        recovered=1
+      else
+        log 'SPEED_DEGRADED: candidate failed fresh probe or transaction; previous pool preserved'
+      fi
+    else
+      log 'SPEED_DEGRADED: no recent confirmed fast candidate; existing pool preserved'
+    fi
+    # Maintain quicker retries while unfilled or unsuccessful, without changing
+    # any normal confirm_runs threshold.
+    if [ "$recovered" != 1 ] || [ "$selected" -lt "$poolsize" ]; then
+      touch /tmp/vless-node-curator-needs-confirm
+    else
+      rm -f /tmp/vless-node-curator-needs-confirm
+    fi
+    printf '%s\n' "$scope" >"$(dirname "$state_target")/last_scope"
+    if [ "$tv_guarded" != 1 ]; then echo "$now" >"$last"; chmod 600 "$last"; fi
+    release_lock; return 0
+  fi
+
+  if [ "$tv_guarded" = 1 ]; then
+    # Pool became healthy while checking the cache; nothing to do under TV load.
+    release_lock; return 75
+  fi
+
+  scope=youtube; apply_scope=youtube
+  case "$strategy" in
+    youtube_fast)
+      cut -d '|' -f1 "$primary" >"$RUN_DIR/normal-ids"
+      "$SPEED_POLICY" eligible "$newstate" "$RUN_DIR/normal-ids" "$confirm" "$now" "$threshold" "$speed_max_age" >"$eligible"
+      ;;
+    youtube_any)
+      awk -F '\t' -v c="$confirm" '$6==1 && $7>=c {print $3"|"$1}' "$newstate" | LC_ALL=C sort -nr >"$eligible"
+      ;;
+    youtube_fast_else_all_fast)
+      cut -d '|' -f1 "$primary" >"$RUN_DIR/normal-ids"
+      "$SPEED_POLICY" eligible "$newstate" "$RUN_DIR/normal-ids" "$confirm" "$now" "$threshold" "$speed_max_age" >"$eligible"
+      primary_fast=$(wc -l <"$eligible" | tr -d ' ')
+      if [ "$primary_fast" -eq 0 ]; then
+        scope=all-fast; apply_scope=all-fast
+        if [ "$fallback_due" -eq 1 ]; then
+          log "no confirmed YouTube node >= ${threshold} Mbps; full fallback competition among $fallback_count allowed VLESS nodes"
+          if [ "$fallback_count" -gt 0 ]; then
+            test_list "$fallback" fallback "$state" "$newstate" "$now" "$threshold" "$confirm" "$speed_max_age" "$force" "$RUN_DIR/identities"; test_rc=$?
+            [ "$test_rc" -eq 0 ] || { release_lock; return "$test_rc"; }
+          fi
+          fb_measured=1; fallback_stamp=1
+        fi
+        # Cached reserve state is needed when full retest is not due.
+        combine_candidate_state "$newstate" "$state" "$combined" "$fallback" || { release_lock; return 1; }
+        cut -d '|' -f1 "$RUN_DIR/all" >"$RUN_DIR/normal-ids"
+        "$SPEED_POLICY" eligible "$combined" "$RUN_DIR/normal-ids" "$confirm" "$now" "$threshold" "$speed_max_age" >"$eligible"
+      fi
+      ;;
+  esac
+
+  combine_candidate_state "$newstate" "$state" "$combined" "$fallback" || { release_lock; return 1; }
+  r07_same || { release_lock; return 75; }
+  publish_state "$combined" "$state_target" || { release_lock; return 1; }
+  # Retest cursor only after published state (also for normal fallback competition).
+  if [ "${fallback_stamp:-0}" = 1 ]; then
+    mkdir -p "$(dirname "$fallback_last_file")"
+    echo "$(date +%s)" >"$fallback_last_file"; chmod 600 "$fallback_last_file"
+  fi
+  if awk -F '\t' -v c="$confirm" -v t="$threshold" '$2=="ok" && $3>=t && $4<c{found=1} END{exit !found}' "$combined"; then
+    touch /tmp/vless-node-curator-needs-confirm
+  else
+    rm -f /tmp/vless-node-curator-needs-confirm
+  fi
+  printf '%s\n' "$scope" >"$(dirname "$state_target")/last_scope"
+  head -n "$poolsize" "$eligible" >"$chosen"
+  stabilize_chosen "$eligible" "$chosen"
+  selected=$(wc -l <"$chosen" | tr -d ' ')
+  if [ "$selected" -ge 1 ]; then
+    section=$(getcfg pool_section youtube_leastload)
+    mode=$(uci -q get "passwall2.$section.node_add_mode")
+    current=$(xvcore_pool_members "$section")
+    normalized_old=$(for id in $current; do echo "$id"; done | sort | tr '\n' ' ')
+    normalized_new=$(cut -d '|' -f2 "$chosen" | sort | tr '\n' ' ')
+    current_fallback=$(uci -q get "passwall2.$section.fallback_node")
+    fallback_valid=0
+    cut -d '|' -f2 "$chosen" | grep -qxF "$current_fallback" && fallback_valid=1
+    if [ "$mode" != manual ] || [ "$normalized_old" != "$normalized_new" ] || [ "$fallback_valid" != 1 ]; then
+      if [ "$force" != 1 ] && tv_active fresh; then
+        log 'pool update deferred: proxy/TV traffic became active; keeping current pool'
+        release_lock; return 77
+      fi
+      validate_chosen "$chosen"; vrc=$?
+      if [ "$vrc" -eq 0 ]; then
+        # Freshly validated probes can take time. Re-check activity immediately
+        # before an otherwise unnecessary PassWall2 restart.
+        if [ "$force" != 1 ] && tv_active fresh; then
+          log 'pool update deferred: VLESS became active during fresh probe'
+          release_lock; return 77
+        fi
+        if apply_pool "$chosen" "$apply_scope"; then
+          set_pool_status normal "$scope" "$selected"
+        else
+          log 'pool update rolled back'
+        fi
+      elif [ "$vrc" -eq 2 ]; then
+        # Infrastructure fault: leave pool and last_run unchanged; use retry_interval.
+        log 'pool promotion aborted: probe infrastructure error; retry scheduled'
+        release_lock; return 75
+      else
+        log 'pool promotion validation failed; old pool kept'
+      fi
+    else
+      set_pool_status normal "$scope" "$selected"
+      log "pool unchanged: strategy=$strategy scope=$scope selected=$selected"
+    fi
+  else
+    log "pool unchanged: strategy=$strategy scope=$scope produced no confirmed candidates"
+  fi
+  echo "$now" >"$last"; chmod 600 "$last"
+  release_lock
+  return 0
+}
+
+
+stabilize_chosen() {
+  local eligible=$1 chosen=$2 current id total_new total_old margin size
+  current=$(xvcore_pool_members "$(getcfg pool_section youtube_leastload)")
+  [ -n "$current" ] || return 0
+  : >"$RUN_DIR/retain"
+  for id in $current; do awk -F '|' -v id="$id" '$2==id{print;exit}' "$eligible" >>"$RUN_DIR/retain"; done
+  size=$(wc -l <"$chosen")
+  [ "$size" -gt 0 ] && [ "$(sort -u "$RUN_DIR/retain" | wc -l)" -eq "$size" ] && [ "$(echo "$current" | wc -w)" -eq "$size" ] || return 0
+  total_new=$(awk -F '|' '{s+=$1} END{print s+0}' "$chosen")
+  total_old=$(awk -F '|' '{s+=$1} END{print s+0}' "$RUN_DIR/retain")
+  margin=$(getcfg switch_gain_percent 15)
+  if awk -v n="$total_new" -v o="$total_old" -v m="$margin" 'BEGIN{exit !(n<=o*(1+m/100))}'; then
+    LC_ALL=C sort -nr "$RUN_DIR/retain" >"$chosen"
+  fi
+}
+validate_chosen() {
+  local chosen=$1 speed id probe_rc
+  while IFS='|' read -r speed id; do
+    probe_node_youtube "$id"; probe_rc=$?
+    [ "$probe_rc" -eq 0 ] && continue
+    if [ "$probe_rc" -eq 1 ]; then
+      log "promotion deferred: selected node failed fresh reachability check ($id)"
+      touch /tmp/vless-node-curator-needs-confirm
+      return 1
+    else
+      log "promotion deferred: probe infrastructure error ($id); pool left unchanged"
+      return 2
+    fi
+  done <"$chosen"
+}
+interrupt_benchmark() {
+  local pid n
+  [ "$(cat "$PHASE" 2>/dev/null)" != apply ] || return 0
+  pid=$(cat "$WORKER_PID" 2>/dev/null)
+  case "$pid" in ''|*[!0-9]*) return 0;; esac
+  tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -Fq 'vless-node-curator worker' || return 0
+  log 'confirmed outage: interrupting speed benchmark for emergency recovery'
+  kill -TERM -- "-$pid" 2>/dev/null || true
+  n=0
+  while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 10 ]; do sleep 1; n=$((n+1)); done
+}
+stop_child() {
+  [ -z "${CHILD:-}" ] || { kill -TERM -- "-$CHILD" 2>/dev/null || true; wait "$CHILD" 2>/dev/null || true; }
+}
+daemon_loop() {
+  local retry interval last now rc hold traffic_retry next_try=0
+  CHILD=''; trap 'stop_sleep; stop_child; exit 0' HUP INT TERM
+  daemon_sleep "$(getcfg startup_delay 60)"
+  while :; do
+    r07_gate quiet || { daemon_sleep 60; continue; }
+    now=$(date +%s); retry=$(getcfg retry_interval 900); interval=$(getcfg interval 7200)
+    [ ! -f /tmp/vless-node-curator-needs-confirm ] || interval=$retry
+    last=$(cat "$(getcfg last_run_file /etc/vless-node-curator/last_run)" 2>/dev/null); last=${last:-0}
+    if [ $((now-last)) -ge "$interval" ] && [ "$now" -ge "$next_try" ]; then
+      setsid "$0" worker 0 & CHILD=$!
+      wait "$CHILD"; rc=$?; CHILD=''
+      case "$rc" in
+        0) next_try=0;;
+        76)
+          if hold=$(recovery_until); then
+            next_try=$hold
+            log "scheduler: recovery hold (rc=76); next attempt at $next_try"
+          else
+            next_try=$(( $(date +%s)+retry ))
+            log "scheduler: invalid recovery hold (rc=76); retry at $next_try"
+          fi
+          ;;
+        77)
+          traffic_retry=$(getcfg traffic_retry_interval 60)
+          case "$traffic_retry" in 30|60|120) :;; *) traffic_retry=60;; esac
+          next_try=$(( $(date +%s)+traffic_retry ))
+          log "scheduler: traffic-active deferral (rc=77); next check at $next_try"
+          ;;
+        75)
+          next_try=$(( $(date +%s)+retry ))
+          log "scheduler: deferred (rc=75); retry at $next_try"
+          ;;
+        *)
+          next_try=$(( $(date +%s)+retry ))
+          log "scheduler: worker failed (rc=$rc); retry at $next_try"
+          ;;
+      esac
+    fi
+    daemon_sleep 30
+  done
+}
+health_daemon() {
+  trap 'stop_sleep; exit 0' HUP INT TERM
+  daemon_sleep 10
+  while :; do
+    if [ -e "$TX_PENDING" ]; then recover_transaction boot || :; fi
+    if ! r07_gate ACTIVE; then
+      [ "$(cat "$R07_STATUS" 2>/dev/null)" != COOLDOWN ] || r07_cooldown_check
+      daemon_sleep 60; continue
+    fi
+    if ! pool_policy_ok; then
+      log 'pool policy mismatch: excluded, missing or duplicate nodes; rebuilding with light probes'
+      interrupt_benchmark
+      emergency_scan || true
+    fi
+    [ "$(getcfg health_enabled 1)" != 1 ] || health_monitor
+    daemon_sleep "$(getcfg health_interval 300)"
+  done
+}
+pool_policy_ok() {
+  local section ids id seen='' fallback
+  section=$(getcfg pool_section youtube_leastload)
+  [ "$(uci -q get passwall2.$section.node_add_mode)" = manual ] || return 0
+  ids=$(xvcore_pool_members "$section")
+  [ -n "$ids" ] || return 1
+  for id in $ids; do
+    "$POLICY" valid "$id" all-fast || return 1
+    case " $seen " in *" $id "*) return 1;; esac
+    seen="$seen $id"
+  done
+  fallback=$(uci -q get passwall2.$section.fallback_node)
+  case " $seen " in *" $fallback "*) [ -n "$fallback" ];; *) return 1;; esac
+}
+# Only the serialized refresh parent may request a staged probe.
+rotation_resources() {
+  resource_ok || return 1
+  awk '/^MemAvailable:/ {exit !($2>=51200)}' /proc/meminfo || return 1
+  [ "$(df -k /overlay | awk 'END{print $4}')" -ge 10240 ] || return 1
+}
+rotation_core_count() {
+  local p exe count=0
+  for p in /proc/[0-9]*/exe; do
+    exe=$(readlink "$p" 2>/dev/null) || continue
+    case "$exe" in /usr/bin/xvcore|/usr/bin/sing-box|/usr/bin/xray) count=$((count+1));; esac
+  done
+  printf '%s\n' "$count"
+}
+rotation_measure() {
+  local dir="$2" rc
+  [ "$#" = 3 ] && [ "$dir" = "${XVCORE_REFRESH_DIR:-}" ] && [ "$3" = 49300 ] || return 2
+  case "$dir" in /tmp/xvcore-refresh.*) ;; *) return 2;; esac
+  [ -f "$dir/prepared" ] && [ ! -e "$TX_PENDING" ] || return 2
+  rotation_context || return 75
+  netstat -lnt | grep -q ":$3 " && return 75
+  RUN_DIR=$(mktemp -d "$dir/probe.XXXXXX") || return 2
+  rotation_watch() {
+    local owner="$1" pid
+    while kill -0 "$owner" 2>/dev/null; do
+      if ! rotation_resources; then
+        if [ -r "$RUN_DIR/core.pid" ]; then
+          pid=$(cat "$RUN_DIR/core.pid")
+          case "$pid" in ''|*[!0-9]*) ;; *)
+            if [ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = /usr/bin/xvcore ] &&
+               tr '\000' '\n' <"/proc/$pid/cmdline" 2>/dev/null | grep -qxF "$RUN_DIR/probe.json"; then
+              kill "$pid" 2>/dev/null || :
+            fi;;
+          esac
+        fi
+        kill -TERM "$owner" 2>/dev/null || :
+        return
+      fi
+      sleep 1
+    done
+  }
+  rotation_watch "$$" 8>&- 9>&- & ROTATION_WATCH=$!
+  trap 'kill "$ROTATION_WATCH" 2>/dev/null || :; wait "$ROTATION_WATCH" 2>/dev/null || :; cleanup_all' EXIT
+  trap 'exit 143' HUP INT TERM
+  ROTATION_CFG="$dir/candidate.json"; ROTATION_PORT="$3"
+  OOKLA_CACHE="$dir/ookla-cache"; [ -f "$OOKLA_CACHE" ] || cp /etc/vless-node-curator/ookla-servers-fallback "$OOKLA_CACHE" 2>/dev/null || :
+  measure_node rotation; rc=$?
+  [ "$rc" = 0 ] && rotation_resources && [ "$(rotation_core_count)" = 1 ] || return 75
+  printf '%s\n' "$MEASURE_RESULT"
+}
+rotation_context() {
+  [ -n "${XVCORE_REFRESH_DIR:-}" ] && [ "$(rotation_core_count)" = 1 ] && rotation_resources || return 1
+  local p pid="" cfg=/tmp/etc/passwall2/acl/acl_default.json pool
+  for p in /proc/[0-9]*/exe; do
+    [ "$(readlink "$p" 2>/dev/null)" = /usr/bin/xvcore ] || continue
+    pid=${p#/proc/}; pid=${pid%/exe}
+  done
+  [ -n "$pid" ] && tr '\000' '\n' <"/proc/$pid/cmdline" | grep -qxF "$cfg" || return 1
+  pool=$(getcfg pool_section youtube_leastload)
+  lua /usr/libexec/xvcore-verify-rotation-pool "$cfg" "$pool" || return 1
+}
+rotation_verify() {
+  rotation_context && route_youtube_ok
+}
+# Manual CLI requests must respect a reset in progress as well as LuCI requests.
+case "${1:-}" in
+  run-once|force-run|run-all|worker|rearm|recover)
+    flock -n /var/run/vless-node-curator-reset.flock true || exit 75;;
+esac
+case "${1:-}" in
+  run-once) exec setsid "$0" worker 0 ;;
+  run-all) exec setsid "$0" worker 0 1 ;;
+  force-run) exec setsid "$0" worker 1 ;;
+  worker) run_once "${2:-0}" "${3:-0}" ;;
+  daemon) daemon_loop ;;
+  health-daemon) health_daemon ;;
+  tv-daemon) tv_daemon ;;
+  boot-recover) recover_transaction boot ;;
+  recover) [ "$2" = confirm ] && recover_transaction manual ;;
+  rearm) r07_rearm "$2" ;;
+  rotation-measure) rotation_measure "$@" ;;
+  rotation-context) rotation_context ;;
+  rotation-verify) rotation_verify ;;
+  *) echo 'usage: vless-node-curator {run-once|run-all|force-run|daemon|health-daemon|tv-daemon|recover}'; exit 2 ;;
+esac
