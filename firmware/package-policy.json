@@ -89,13 +89,13 @@
     "kmod-nft-tproxy",
     "luci-ssl",
     "px5g-mbedtls",
-    "libustream-mbedtls",
+    "libustream-mbedtls20201210",
     "luci-app-package-manager",
     "iwinfo",
-    "libiwinfo",
+    "libiwinfo20230701",
     "libiwinfo-data",
     "rpcd-mod-iwinfo",
-    "libnl-tiny",
+    "libnl-tiny1",
     "luci-mod-status"
   ],
   "overlay_floor_kib": 10240,
@@ -135,13 +135,13 @@
     "kmod-nft-tproxy",
     "luci-ssl",
     "px5g-mbedtls",
-    "libustream-mbedtls",
+    "libustream-mbedtls20201210",
     "luci-app-package-manager",
     "iwinfo",
-    "libiwinfo",
+    "libiwinfo20230701",
     "libiwinfo-data",
     "rpcd-mod-iwinfo",
-    "libnl-tiny",
+    "libnl-tiny1",
     "luci-mod-status"
   ]
 }
