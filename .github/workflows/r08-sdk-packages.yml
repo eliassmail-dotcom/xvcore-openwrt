@@ -82,8 +82,8 @@ jobs:
           ./scripts/feeds update -a
           # Install only build-time feed sources. Installing every LuCI/Packages
           # app pulls unrelated packages (e.g. weechat) with cyclic Kconfig deps.
-          ./scripts/feeds install -f -p luci luci-base
-          ./scripts/feeds install -f -p packages golang luarocks
+          ./scripts/feeds install -f -p luci luci-base luci-compat luci-lib-jsonc luci-lua-runtime
+          ./scripts/feeds install -f -p packages coreutils curl lyaml unzip golang luarocks
           ./scripts/feeds install -f -p passwall_packages geoview tcping chinadns-ng
           test "$(git -C feeds/passwall_packages rev-parse HEAD)" = 21737c8705fee0f8deaf95acc024fce5038b68cd
           while read -r kind name spec; do
