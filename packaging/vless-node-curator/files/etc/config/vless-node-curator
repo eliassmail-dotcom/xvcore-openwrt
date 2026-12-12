@@ -1,0 +1,56 @@
+# Safe R08 factory default. Curator stays disabled until private config is restored.
+# vless-node-curator — sanitized UCI config template
+# Personal values (see PRIVATE-CONFIG.md) are replaced with placeholders.
+# Functional values match the live accepted configuration.
+
+config curator 'main'
+	option enabled '0'
+	option pool_section 'youtube_leastload'
+	option node_group 'Nodes'            # PRIVATE: real group name from private backup
+	option name_match 'YouTube'
+	option interval '7200'
+	option retry_interval '900'
+	option startup_delay '60'
+	option threshold_mbps '40'
+	option pool_size '3'
+	option confirm_runs '2'
+	option log_file '/tmp/vless-node-curator.log'
+	option log_retention '86400'
+	option flows '4'
+	option flow_timeout '60'
+# tv_mac is intentionally omitted; restore the private value before enabling Curator.
+	option tv_iface 'phy1-ap0'
+	option tv_active_kbps '1000'
+	option tv_sample_seconds '5'
+	option min_mem_kb '51200'
+	option max_temp_millic '75000'
+	option state_file '/etc/vless-node-curator/state.tsv'
+	option last_run_file '/etc/vless-node-curator/last_run'
+	option selection_strategy 'youtube_fast_else_all_fast'
+	option ookla_file 'random1500x1500.jpg'
+	option ookla_min_bytes '3500000'
+	option health_enabled '1'
+	option health_interval '300'
+	option health_attempts '3'
+	option health_success_required '2'
+	option health_recheck_delay '30'
+	option emergency_cooldown '900'
+	option pool_status_file '/etc/vless-node-curator/pool-status.tsv'
+	option upstream_interface 'wwan'
+# upstream_gateway is intentionally omitted; restore the private value before enabling Curator.
+	option speed_max_age '43200'
+	option fallback_speed_interval '21600'
+	option fallback_last_file '/etc/vless-node-curator/fallback-last'
+	option policy_version '2'
+	option version '2.6.2'                # NOTE: stale on live too; tracked for R08 packaging
+	option switch_gain_percent '15'
+	option recovery_hold '1800'
+	option degraded_cache_age '3600'
+	option degraded_probe_budget '3'
+	option tv_guard_enabled '1'
+	option traffic_guard_backend 'nft'
+	option traffic_release_hold '30'
+	option traffic_activity_kbps '1'
+	# PRIVATE: real exclude_substrings list (personal node-name filters) from private backup
+
+
