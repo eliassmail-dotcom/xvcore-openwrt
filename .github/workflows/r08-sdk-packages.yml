@@ -174,8 +174,17 @@ jobs:
           test -x "$hostpkg/bin/luac"
           test -f "$hostpkg/include/lua5.1/lua.h"
           test -f "$hostpkg/lib/liblua.so"
-          grep -q '^CONFIG_PACKAGE_liblua=m package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
+          grep -q "^CONFIG_PACKAGE_liblua=m" .config
+          # Build pinned target liblua so the SDK stages target headers and libraries.
+          make -j2 V=s package/utils/lua/compile
+          target_staging="$sdk/staging_dir/target-aarch64_cortex-a53_musl"
+          test -f "$target_staging/usr/include/lua.h"
+          test -f "$target_staging/usr/lib/liblua.so"
+          make -j2 V=s package/feeds/luci/ucode-mod-lua/compile
+          # Remaining target runtime dependencies come from official Image Builder feeds.
+          make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
           make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
+          make package/index
           make package/index
       - name: Collect APK candidates and provenance
         run: |
