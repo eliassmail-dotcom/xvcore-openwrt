@@ -91,25 +91,7 @@ jobs:
           import json,re,sys,pathlib
           p=json.load(open(sys.argv[1]))
           db=pathlib.Path(sys.argv[2]).read_text()
-          installed=set(re.findall(r'^P:(.+)
-          test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
-          {
-            echo "status=NON_DEPLOYABLE_SIZING_PROOF"
-            echo "image_bytes=$(stat -c %s "$img")"
-            echo "root_payload_bytes=$(stat -c %s "$root")"
-            echo "kernel_payload_bytes=$(stat -c %s "$kernel")"
-            echo "image_sha256=$(sha256sum "$img" | cut -d' ' -f1)"
-          } | tee "$GITHUB_WORKSPACE/dist/size-report.txt"
-          cp "$policy" "$GITHUB_WORKSPACE/dist/"
-          cat "$GITHUB_WORKSPACE/dist/size-report.txt" >> "$GITHUB_STEP_SUMMARY"
-          # Deliberately do not publish a flashable incomplete firmware.
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: r08-imagebuilder-sizing-evidence
-          path: dist/
-          if-no-files-found: warn
-,db,re.M))
+          installed=set(re.findall(r'^P:(.+)$',db,re.M))
           missing=sorted(set(p['required_final'])-installed)
           assert not missing, f'image APK database missing required packages: {missing}'
           print('Final rootfs APK database PASS:',len(installed),'packages;',len(p['required_final']),'required')
