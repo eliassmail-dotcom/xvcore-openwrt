@@ -1,0 +1,247 @@
+<%+header%>
+<%
+local util = require "luci.util"
+local dsp = require "luci.dispatcher"
+local function esc(v) return util.pcdata(tostring(v or "")) end
+local function action(name) return dsp.build_url("admin", "services", "vless-node-curator", name) end
+local labels = { never="Не проверялся", ok="Успешно", speed_unknown="YouTube доступен, Ookla не измерен", partial="Неполный тест скорости", unavailable="YouTube недоступен", error="Ошибка", unknown="Неизвестно" }
+local function when(ts) return tonumber(ts or 0) > 0 and os.date("%Y-%m-%d %H:%M:%S", tonumber(ts)) or "—" end
+local function when_short(ts) return tonumber(ts or 0) > 0 and os.date("%d.%m %H:%M", tonumber(ts)) or "—" end
+local function plural_ru(n, one, few, many)
+  -- русская плюрализация: 1 узел, 2 узла, 5 узлов, 11 узлов, 21 узел, 24 узла
+  n = tonumber(n) or 0
+  local n100, n10 = n % 100, n % 10
+  if n100 >= 11 and n100 <= 14 then return many end
+  if n10 == 1 then return one end
+  if n10 >= 2 and n10 <= 4 then return few end
+  return many
+end
+local function node_name_parts(remark)
+  -- "🇸🇪 Название" -> "SE", "Название": флаг = пара regional indicator (U+1F1E6..U+1F1FF, по 4 байта UTF-8)
+  if remark and #remark >= 8 then
+    local b1,b2,b3,b4,b5,b6,b7,b8 = remark:byte(1,8)
+    local function letter(b) if b >= 0xA6 and b <= 0xBF then return string.char(65 + b - 0xA6) end end
+    if b1 == 0xF0 and b2 == 0x9F and b3 == 0x87 and b5 == 0xF0 and b6 == 0x9F and b7 == 0x87 then
+      local l1, l2 = letter(b4), letter(b8)
+      if l1 and l2 then return l1 .. l2, (remark:sub(9):gsub("^%s+", "")) end
+    end
+  end
+  return nil, remark or ""
+end
+local pool_modes = {
+  ["normal:youtube"] = { label = "YouTube", color = "#37c" },
+  ["normal:all-fast"] = { label = "Резерв", color = "#37c" },
+  ["speed-recovery:youtube"] = { label = "Восстановление скорости", color = "#3c9a78" },
+  ["speed-recovery:all-fast"] = { label = "Восстановление скорости", color = "#3c9a78" },
+  ["emergency:youtube"] = { label = "Аварийное восстановление", color = "#e6a23c" },
+  ["emergency:all-fast"] = { label = "Аварийное восстановление", color = "#e6a23c" }
+}
+local function pool_mode_label(mode, scope)
+  local entry = pool_modes[(mode or "") .. ":" .. (scope or "")]
+  if entry then return entry.label, entry.color end
+  if mode == "unknown" then return "Нет данных", "#777" end
+  return "Неизвестно (" .. tostring(mode) .. "/" .. tostring(scope) .. ")", "#c44"
+end
+local function pool_scope_label(scope)
+  if scope == "youtube" then return "YouTube-кандидаты" end
+  if scope == "all-fast" then return "общий резерв" end
+  return "неизвестная область (" .. tostring(scope) .. ")"
+end
+local quality = {
+  normal = { text = "Нет обнаруженной деградации скорости", color = "#29835c" },
+  ["no-fast-member"] = { text = "Нет узлов с подтверждённой скоростью не ниже порога", color = "#c45" },
+  ["emergency-no-fast"] = { text = "Аварийный пул: скорость на уровне порога не подтверждена", color = "#c45" },
+  ["top-up"] = { text = "После восстановления скорости пул требует дополнения", color = "#bd761b" },
+  mixed = { text = "В пуле есть узлы с низкой или неподтверждённой скоростью", color = "#bd761b" },
+  empty = { text = "В пуле нет узлов", color = "#c45" },
+  disabled = { text = "Контроль порога скорости выключен выбранной стратегией", color = "#777" },
+  unknown = { text = "Состав автоматического пула недоступен для оценки", color = "#777" }
+}
+local q = quality[data.quality_reason] or quality.unknown
+%>
+
+<div class="cbi-map">
+  <h2 name="content">VLESS Node Curator</h2>
+  <div class="cbi-map-descr">Куратор приоритизирует VLESS-узлы группы Nodes с <strong>YouTube</strong> в названии; выбранная стратегия может включать общий резерв. При подтверждённой активности VLESS (или ТВ в резервном режиме) плановые тяжёлые тесты и перестановки пула откладываются; после 30 секунд тишины оптимизация разрешается. При деградации скорости допускается экстренная проверка сохранённых результатов и переключение на быстрый узел; это может прервать текущий поток ТВ. Аварийное восстановление доступности работает независимо.</div>
+
+  <div class="cbi-section">
+    <h3>Состояние</h3>
+    <div class="table">
+      <div class="tr"><div class="td left" width="33%">Служба</div><div class="td"><strong style="color:<%=data.running and '#37c' or '#c44'%>"><%=data.running and "Запущена" or "Остановлена"%></strong> · автозапуск <%=data.enabled and "включён" or "выключен"%></div></div>
+      <div class="tr"><div class="td left">Аварийный мониторинг</div><div class="td"><strong><%=data.health_enabled and "Включён" or "Выключен"%></strong><br/><small>Последняя проверка маршрута: <%=esc(data.health_state)%> · <%=esc(data.health_time)%><% if data.health_stale then %> · результат устарел<% end %></small></div></div>
+      <div class="tr"><div class="td left">Проверка выполняется</div><div class="td"><%=data.locked and "Да" or "Нет"%></div></div>
+      <div class="tr"><div class="td left">Последний полный цикл</div><div class="td"><%=esc(data.last)%></div></div>
+      <div class="tr"><div class="td left">Следующий плановый цикл</div><div class="td"><%=esc(data.next)%></div></div>
+      <div class="tr"><div class="td left">Политика</div><div class="td"><strong><%=esc(data.strategy)%></strong><br/><small>текущий конкурс: <%=esc(data.scope)%> · каждые <%=esc(data.interval_hours)%> ч · порог <%=esc(data.threshold)%> Мбит/с · подтверждений <%=esc(data.confirm)%></small></div></div>
+      <div class="tr"><div class="td left">Качество пула</div><div class="td"><strong style="color:<%=q.color%>"><%=esc(q.text)%></strong><br/><small>Узлов с подтверждённой актуальной скоростью ≥ <%=esc(data.threshold)%> Мбит/с: <%=esc(data.fast_in_pool)%>. При деградации возможна замена после одного полноценного скоростного замера и свежей проверки YouTube. Полный тест «Измерить все» не меняет пул.</small></div></div>
+      <div class="tr"><div class="td left">Пул PassWall</div><div class="td"><%=data.pool_mode == "manual" and "кураторский" or "автоматический по имени"%> · <%=esc(data.pool_count)%> узлов<% if data.pool_mode == "manual" and #data.pool_members > 0 then %><div style="margin-top:.35em;overflow-wrap:anywhere"><% for _, member in ipairs(data.pool_members) do %><div><%=esc(member.name)%> — <% if member.speed_updated > 0 then %><strong><%=esc(string.format("%.2f", member.speed))%> Мбит/с</strong> <small>(замер: <%=esc(when(member.speed_updated))%>)</small><% else %>нет данных о скорости<% end %></div><% end %></div><% end %></div></div>
+      <% local pool_label, pool_color = pool_mode_label(data.pool_source_mode, data.pool_source_scope) %>
+      <div class="tr"><div class="td left">Последнее формирование или подтверждение пула</div><div class="td"><strong style="color:<%=pool_color%>"><%=esc(pool_label)%></strong><% if data.pool_source_mode ~= "unknown" then %> · <%=esc(pool_scope_label(data.pool_source_scope))%> · <%=esc(data.pool_source_count)%> узлов<br/><small>Время: <%=esc(data.pool_source_time)%>. Внешние изменения пула могут здесь не отражаться.</small><% end %></div></div>
+      <div class="tr"><div class="td left">Предполагаемый узел нового YouTube-соединения</div><div class="td"><strong><%=esc(data.current_node)%></strong><% if data.current_node_samples ~= "" then %> · наблюдение <%=esc(data.current_node_samples)%><% end %><br/><small>Определено: <%=esc(data.current_node_time)%>. Оценка по новым TCP-соединениям; параллельный трафик и multiplex могут мешать определению. Поток ТВ может использовать другой узел.</small></div></div>
+    </div>
+    <div id="vnc-reset-message" style="<%=data.reset_status == '' and not data.reset_requested and not data.reset_running and 'display:none' or ''%>">
+      <p role="status" aria-live="polite"><strong id="vnc-reset-label"><%=data.reset_running and 'Сброс выполняется:' or 'Последняя попытка сброса:'%></strong> <span id="vnc-reset-text"><%=esc(data.reset_status)%></span></p>
+      <% if data.reset_status ~= '' and not data.reset_running then %><form method="post" action="<%=action('dismiss-reset')%>"><input type="hidden" name="token" value="<%=token%>"/><button class="btn" type="submit">Скрыть сообщение</button></form><% end %>
+    </div>
+    <div class="cbi-page-actions" style="display:flex;gap:.5em;flex-wrap:wrap;justify-content:flex-start">
+      <form method="post" action="<%=action('run')%>"><input type="hidden" name="token" value="<%=token%>"/><button class="btn cbi-button-action" type="submit">Проверить сейчас</button></form>
+      <form method="post" action="<%=action('run-all')%>" onsubmit="return confirm('Полный замер проверит все узлы подписки, включая общий резерв (~10–15 минут нагрузки на канал). Активность VLESS/ТВ отложит его, как обычно. Продолжить?')"><input type="hidden" name="token" value="<%=token%>"/><button class="btn" type="submit">Измерить все</button></form>
+      <form method="post" action="<%=action('current-node')%>"><input type="hidden" name="token" value="<%=token%>"/><button class="btn" type="submit">Определить текущий узел</button></form>
+      <form method="post" action="<%=action('force-run')%>" onsubmit="return confirm('Принудительный тест проигнорирует защиту по VLESS/ТВ и может вызвать буферизацию. Ограничения памяти, температуры и параллельного запуска останутся включены. Продолжить?')"><input type="hidden" name="token" value="<%=token%>"/><button class="btn cbi-button-negative" type="submit">Запустить принудительно</button></form>
+      <% if data.running then %>
+      <form method="post" action="<%=action('stop')%>"><input type="hidden" name="token" value="<%=token%>"/><button class="btn cbi-button-negative" type="submit">Остановить</button></form>
+      <form method="post" action="<%=action('restart')%>"><input type="hidden" name="token" value="<%=token%>"/><button class="btn" type="submit">Перезапустить</button></form>
+      <% else %>
+      <form method="post" action="<%=action('start')%>"><input type="hidden" name="token" value="<%=token%>"/><button class="btn cbi-button-positive" type="submit">Запустить</button></form>
+      <% end %>
+      <form method="post" action="<%=action('reset-measurements')%>" onsubmit="return confirm('Сбросить все результаты, серии измерений и журнал куратора? Активные задачи будут остановлены. Настройки, текущий пул и аварийная защита сохранятся. После запуска служба начнёт измерения заново с учётом активности VLESS/ТВ.')"><input type="hidden" name="token" value="<%=token%>"/><button class="btn cbi-button-negative" type="submit">Сбросить измерения</button></form>
+      <a class="btn" href="<%=action('status')%>">Обновить</a>
+    </div>
+  </div>
+
+  <div class="cbi-section">
+    <h3>Узлы по скорости</h3>
+    <p>Сортировка по последнему успешному измерению скорости. <span class="vnc-ty" style="font-weight:800">Y</span> — YouTube-кандидат, <span class="vnc-tr" style="font-weight:800">R</span> — общий резерв. Узлы пула выделены зелёным; недоступные, непроверенные, ошибочные и исключённые — приглушены. Исключения видны, но никогда не участвуют в отборе.</p>
+    <%
+      local max_speed, ok_count, exclude_count, never_count = 0, 0, 0, 0
+      for _, r in ipairs(data.rows) do
+        if (r.speed or 0) > max_speed then max_speed = r.speed end
+        if r.status == "ok" then ok_count = ok_count + 1 end
+        if r.excluded then exclude_count = exclude_count + 1 end
+        if r.status == "never" then never_count = never_count + 1 end
+      end
+    %>
+    <div class="vnc-count"><%=#data.rows%> <%=plural_ru(#data.rows, "узел", "узла", "узлов")%> · <%=ok_count%> успешных тестов · <%=never_count%> без замера · <%=exclude_count%> исключено</div>
+    <style>
+      /* Темы: светлые значения по умолчанию; тёмная ветка повторяет механизм LuCI
+         (атрибут data-darkmode="true" на <html>, см. themes/bootstrap/header.ut) */
+      .vnc-lwrap {
+        --vnc-line:#e6ebf1; --vnc-track:#e7edf3; --vnc-bar:#6496ca; --vnc-barwarn:#d9822b;
+        --vnc-poolbg:#f6fbf8; --vnc-poolborder:#3c9a78; --vnc-pooltext:#177f5d;
+        --vnc-meta:#778596; --vnc-soft:#a0aab8; --vnc-code:#8490a1;
+        --vnc-warn:#d9822b; --vnc-err:#c44; --vnc-unknown:#98a1ab;
+        --vnc-fg:#374151;
+        border:1px solid var(--vnc-line,#e2e8f0);border-radius:9px;overflow:hidden;max-width:920px
+      }
+      [data-darkmode="true"] .vnc-lwrap {
+        --vnc-line:#384047; --vnc-track:#45505a; --vnc-bar:#78a6df; --vnc-barwarn:#e8a04f;
+        --vnc-poolbg:#1d342a; --vnc-poolborder:#53be90; --vnc-pooltext:#79deb0;
+        --vnc-meta:#adbac6; --vnc-soft:#94a3b5; --vnc-code:#94a3b5;
+        --vnc-warn:#e8a04f; --vnc-err:#ff7f88; --vnc-unknown:#98a1ab;
+        --vnc-fg:#d3d9df
+      }
+      .vnc-count {color:#7a8490;font-size:12px;margin:0 0 10px}
+      [data-darkmode="true"] .vnc-count {color:#adbac6}
+      .vnc-lrow {padding:9px 15px;border-bottom:1px solid var(--vnc-line)}
+      .vnc-lrow:last-child {border-bottom:0}
+      .vnc-lrow.vnc-lpool {background:var(--vnc-poolbg);border-left:3px solid var(--vnc-poolborder);padding-left:12px}
+      .vnc-lpool .vnc-lname,
+      .vnc-lpool .vnc-lspeed {color:#213b2e}
+      [data-darkmode="true"] .vnc-lpool .vnc-lname,
+      [data-darkmode="true"] .vnc-lpool .vnc-lspeed {color:#f1f4f7}
+      .vnc-ltop {display:grid;grid-template-columns:23px minmax(0,1fr) auto;gap:9px;align-items:center}
+      .vnc-lrank {font-size:12px;color:var(--vnc-soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+      .vnc-lname {min-width:0;overflow-wrap:anywhere;font-weight:600;line-height:1.35;color:var(--vnc-fg);font-size:14px}
+      .vnc-lspeed {font-size:19px;font-variant-numeric:tabular-nums;font-weight:750;white-space:nowrap;color:var(--vnc-fg)}
+      .vnc-lspeed small {font-size:11px;font-weight:450;color:var(--vnc-soft)}
+      .vnc-lmid {margin:5px 0 5px 32px}
+      .vnc-meter {display:block;width:100%;max-width:none;height:5px;background:var(--vnc-track);border-radius:6px;overflow:hidden}
+      .vnc-fill {display:block;height:100%;background:var(--vnc-bar);border-radius:6px}
+      .vnc-fill.vnc-fpartial {background:var(--vnc-barwarn)}
+      .vnc-lbottom {display:flex;gap:4px 12px;flex-wrap:wrap;margin-left:32px;font-size:11px;color:var(--vnc-meta);line-height:1.4}
+      .vnc-poolon {color:var(--vnc-pooltext);font-weight:650;white-space:nowrap}
+      .vnc-off {color:var(--vnc-soft)}
+      .vnc-dim .vnc-lname, .vnc-dim .vnc-lspeed, .vnc-dim .vnc-date {filter:grayscale(1);opacity:.65}
+      .vnc-dim:not(.vnc-lpool) {background:var(--vnc-track);opacity:.75}
+      .vnc-dim .vnc-fill {background:var(--vnc-soft)}
+      .vnc-code {font-size:10px;color:var(--vnc-code);font-weight:700;letter-spacing:.035em;margin-right:4px}
+      .vnc-tag {font-size:10px;font-weight:800;margin-left:6px}
+      .vnc-ty {color:#d34747}.vnc-tr {color:#446cc8}
+      [data-darkmode="true"] .vnc-ty {color:#ff7f88}
+      [data-darkmode="true"] .vnc-tr {color:#75a3f8}
+      .vnc-st {font-size:10px;font-weight:600;margin-left:6px}
+      .vnc-spartial {color:var(--vnc-warn)}
+      .vnc-sunknown {color:var(--vnc-unknown)}
+      .vnc-sunavail {color:var(--vnc-err)}
+      .vnc-last {color:var(--vnc-unknown)}
+      /* Мобильные ширины: 650px — плотнее; 360px — скорость на отдельную строку */
+      @media(max-width:650px) {
+        .vnc-lrow {padding:10px 11px}
+        .vnc-lrow.vnc-lpool {padding-left:8px}
+        .vnc-ltop {grid-template-columns:20px minmax(0,1fr) auto;gap:7px}
+        .vnc-lname {font-size:13px}
+        .vnc-lspeed {font-size:20px}
+        .vnc-lspeed small {font-size:10px}
+        .vnc-lmid, .vnc-lbottom {margin-left:0}
+        .vnc-lmid {margin-top:7px;margin-bottom:7px}
+        .vnc-lbottom {gap:3px 10px;font-size:11px}
+      }
+      @media(max-width:360px) {
+        .vnc-ltop {grid-template-columns:20px minmax(0,1fr);grid-template-areas:"rank name" ". speed";row-gap:3px}
+        .vnc-lrank {grid-area:rank}
+        .vnc-lname {grid-area:name}
+        .vnc-lspeed {grid-area:speed;justify-self:end}
+      }
+    </style>
+    <div class="vnc-lwrap">
+      <% local i = 0
+         for _, r in ipairs(data.rows) do
+           i = i + 1
+           local code, name = node_name_parts(r.remark)
+           local has_speed = (r.speed or 0) > 0
+           local bar = has_speed and max_speed > 0 and string.format("%.1f", 100 * r.speed / max_speed) or "0"
+           local dim = (r.excluded or r.status == "unavailable" or r.status == "error" or r.status == "never") and " vnc-dim" or ""
+           local pool = r.in_pool and " vnc-lpool" or ""
+           local test_type = (tonumber(r.speed_updated or 0) > 0 and tonumber(r.updated or 0) == tonumber(r.speed_updated or 0)) and "скорость" or "доступность"
+      %>
+      <div class="vnc-lrow<%=dim%><%=pool%>">
+        <div class="vnc-ltop">
+          <div class="vnc-lrank"><%=string.format("%02d", i)%></div>
+          <div class="vnc-lname"><% if code then %><span class="vnc-code"><%=esc(code)%></span><% end %><%=esc(name)%><% if r.scope == "fallback" then %><span class="vnc-tag vnc-tr" title="общий резерв">R</span><% else %><span class="vnc-tag vnc-ty" title="YouTube-кандидат">Y</span><% end %><% if r.excluded then %><span class="vnc-st vnc-sunavail">исключён политикой</span><% end %><% if r.outside_group then %><span class="vnc-st vnc-sunavail">вне группы</span><% end %><% if r.status == "partial" then %><span class="vnc-st vnc-spartial">неполный тест</span><% elseif r.status == "speed_unknown" then %><span class="vnc-st vnc-sunknown">Ookla не измерен</span><% elseif r.status == "unavailable" then %><span class="vnc-st vnc-sunavail">YouTube недоступен</span><% elseif r.status == "error" then %><span class="vnc-st vnc-sunavail">ошибка</span><% elseif r.status == "never" then %><span class="vnc-st vnc-sunknown">не проверялся</span><% end %></div>
+          <% if has_speed then %><div class="vnc-lspeed<%= r.status == "speed_unknown" and " vnc-last" or ""%>" title="Точная скорость: <%=esc(string.format("%.2f", r.speed))%> Мбит/с"><%=esc(string.format("%.1f", r.speed))%><% if r.status == "speed_unknown" then %> <small>(последняя)</small><% else %> <small>Мбит/с</small><% end %></div><% else %><div class="vnc-lspeed vnc-last">—</div><% end %>
+        </div>
+        <div class="vnc-lmid"><span class="vnc-meter"><span class="vnc-fill<%= r.status == "partial" and " vnc-fpartial" or ""%>" style="width:<%=bar%>%"></span></span></div>
+        <div class="vnc-lbottom">
+          <span class="vnc-date"><%=esc(when_short(r.updated))%> · <%=test_type%></span>
+          <span>Скорость <%=esc(r.streak)%> / <%=esc(data.confirm)%> · YouTube <%=esc(r.available_streak)%> / <%=esc(data.confirm)%></span>
+          <% if r.in_pool then %><span class="vnc-poolon">● В пуле</span><% else %><span class="vnc-off">—</span><% end %>
+        </div>
+      </div>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="cbi-section">
+    <h3>Журнал за последние 24 часа</h3>
+    <pre style="max-height:26em;overflow:auto;white-space:pre-wrap;word-break:break-word"><%=esc(data.log)%></pre>
+    <div class="cbi-page-actions">
+      <form method="post" action="<%=action('clear-log')%>"><input type="hidden" name="token" value="<%=token%>"/><button class="btn cbi-button-negative" type="submit">Очистить журнал</button></form>
+    </div>
+  </div>
+</div>
+<% if data.reset_running or data.reset_requested then %>
+<script>
+(function () {
+  var buttons = document.querySelectorAll('.cbi-map form button');
+  for (var i = 0; i < buttons.length; i++) buttons[i].disabled = true;
+  var settled = 0;
+  function update() {
+    fetch('<%=action("reset-status")%>', {credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (s) {
+        document.getElementById('vnc-reset-message').style.display = '';
+        document.getElementById('vnc-reset-label').textContent = s.running ? 'Сброс выполняется:' : 'Последняя попытка сброса:';
+        document.getElementById('vnc-reset-text').textContent = s.status || 'Ожидание начала операции…';
+        settled = s.running ? 0 : settled + 1;
+        if (settled >= 2) window.location.replace('<%=action("status")%>');
+        else window.setTimeout(update, 1500);
+      }).catch(function () {
+        document.getElementById('vnc-reset-text').textContent = 'Не удалось получить состояние. Обновите страницу; операция может продолжаться.';
+        window.setTimeout(update, 5000);
+      });
+  }
+  window.setTimeout(update, 500);
+})();
+</script>
+<% end %>
+<%+footer%>
