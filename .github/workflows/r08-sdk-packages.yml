@@ -112,7 +112,7 @@ jobs:
           CONFIG_SIGNED_PACKAGES=y
           CONFIG_LUCI_LANG_ru=y
           CONFIG_PACKAGE_liblua=m
-          CONFIG_PACKAGE_libucode=m
+          CONFIG_PACKAGE_libucode=y
           CONFIG_PACKAGE_libmd=m
           CONFIG_PACKAGE_xvcore=m
           CONFIG_PACKAGE_luci-app-passwall2=m
@@ -159,9 +159,9 @@ jobs:
           for p in xray-core sing-box tailscale v2ray-geoip v2ray-geosite haproxy shadowsocks-rust-sslocal shadowsocks-rust-ssserver shadowsocksr-libev-ssr-local shadowsocksr-libev-ssr-redir shadowsocksr-libev-ssr-server simple-obfs simple-obfs-client v2ray-plugin; do
             if grep -q "^CONFIG_PACKAGE_$p=[my]" .config; then echo "Unexpected selection $p"; exit 1; fi
           done
-          # The stripped SDK omits package/utils/lua host sources, but LuaRocks
-          # expects the standard OpenWrt hostpkg layout. Stage the matching system
-          # Lua 5.1 interpreter, headers, libraries and pkg-config metadata there.
+          # Keep the host LuaRocks toolchain independent from target Lua staging.
+          # Provide a compatible host interpreter, headers and pkg-config metadata;
+          # target liblua is built separately from the pinned OpenWrt recipe below.
           hostpkg="$RUNNER_TEMP/sdk/staging_dir/hostpkg"
           mkdir -p "$hostpkg/bin" "$hostpkg/include/lua5.1" "$hostpkg/lib/pkgconfig"
           install -m755 /usr/bin/lua5.1 "$hostpkg/bin/lua5.1"
@@ -179,7 +179,9 @@ jobs:
           test -x "$hostpkg/bin/luac"
           test -f "$hostpkg/include/lua5.1/lua.h"
           test -f "$hostpkg/lib/liblua.so"
-          for p in liblua libucode libmd; do grep -q "^CONFIG_PACKAGE_$p=m" .config; done
+          grep -q "^CONFIG_PACKAGE_liblua=m" .config
+          grep -q "^CONFIG_PACKAGE_libucode=y" .config
+          grep -q "^CONFIG_PACKAGE_libmd=m" .config
           # Stage the target development interfaces needed by LuCI's ucode-mod-lua.
           make -j2 V=s package/libs/libmd/compile
           make -j2 V=s package/utils/lua/compile
