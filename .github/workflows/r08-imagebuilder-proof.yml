@@ -1,0 +1,103 @@
+name: R08 minimal firmware sizing proof
+on:
+  push:
+    branches: [feature/r08-imagebuilder]
+    paths: ['firmware/**', '.github/workflows/r08-imagebuilder-proof.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install host prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y build-essential gawk gettext libncurses-dev zlib1g-dev zstd rsync unzip file squashfs-tools python3 binutils
+      - name: Fetch and verify exact Image Builder
+        run: |
+          set -euo pipefail
+          name=$(jq -r .imagebuilder.name firmware/package-policy.json)
+          hash=$(jq -r .imagebuilder.sha256 firmware/package-policy.json)
+          release=$(jq -r .release firmware/package-policy.json)
+          target=$(jq -r .target firmware/package-policy.json)
+          curl -fL --retry 3 "https://downloads.openwrt.org/releases/$release/targets/$target/$name" -o "$RUNNER_TEMP/ib.tar.zst"
+          echo "$hash  $RUNNER_TEMP/ib.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/ib"
+          tar --zstd -xf "$RUNNER_TEMP/ib.tar.zst" -C "$RUNNER_TEMP/ib" --strip-components=1
+          rm "$RUNNER_TEMP/ib.tar.zst"
+      - name: Download exact reviewed core
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/core" "$RUNNER_TEMP/files/usr/bin"
+          gh run download 48980739622 --repo eliassmail-dotcom/sing-box --name xvcore-r08-b107-narrow-no-upx --dir "$RUNNER_TEMP/core"
+          (cd "$RUNNER_TEMP/core" && sha256sum -c ARTIFACT-SHA256.txt && unzip -q xvcore-r08-b107-narrow-no-upx.zip -d inner && cd inner && sha256sum -c SHA256SUMS)
+          binary="$RUNNER_TEMP/core/inner/sing-box"
+          hash=$(jq -r .core.sha256 firmware/package-policy.json)
+          echo "$hash  $binary" | sha256sum -c -
+          test "$(stat -c %s "$binary")" = "$(jq -r .core.bytes firmware/package-policy.json)"
+          install -m755 "$binary" "$RUNNER_TEMP/files/usr/bin/xvcore"
+          mkdir -p "$RUNNER_TEMP/files/etc"
+          printf '%s\n' 'NON-DEPLOYABLE R08 SIZING PROOF; PassWall and Curator absent; do not flash' > "$RUNNER_TEMP/files/etc/xv-firmware-proof"
+      - name: Resolve approved package policy
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          policy="$GITHUB_WORKSPACE/firmware/package-policy.json"
+          packages=$(jq -r '(.add_official + [.remove_default[] | "-"+.]) | join(" ")' "$policy")
+          profile=$(jq -r .profile "$policy")
+          cd "$RUNNER_TEMP/ib"
+          make info > "$GITHUB_WORKSPACE/dist/profiles.txt"
+          make manifest PROFILE="$profile" > "$GITHUB_WORKSPACE/dist/stock.manifest"
+          make manifest PROFILE="$profile" PACKAGES="$packages" > "$GITHUB_WORKSPACE/dist/proof.manifest"
+          python3 - "$policy" "$GITHUB_WORKSPACE/dist/proof.manifest" <<'PY'
+          import json,re,sys,pathlib
+          p=json.load(open(sys.argv[1]))
+          names={line.split()[0] for line in pathlib.Path(sys.argv[2]).read_text().splitlines() if ' - ' in line}
+          assert names, 'empty package manifest'
+          bad=sorted(n for n in names if any(re.search(q,n) for q in p['deny_patterns']))
+          assert not bad, f'forbidden packages: {bad}'
+          assert {'dnsmasq-full','firewall4','dropbear','luci','apk'} <= names, names
+          print('Resolved package exclusion gate PASS:',len(names))
+          PY
+      - name: Assemble proof and inspect image
+        run: |
+          set -euo pipefail
+          policy="$GITHUB_WORKSPACE/firmware/package-policy.json"
+          packages=$(jq -r '(.add_official + [.remove_default[] | "-"+.]) | join(" ")' "$policy")
+          profile=$(jq -r .profile "$policy")
+          cd "$RUNNER_TEMP/ib"
+          make image PROFILE="$profile" PACKAGES="$packages" FILES="$RUNNER_TEMP/files" BIN_DIR="$RUNNER_TEMP/output"
+          mapfile -t images < <(find "$RUNNER_TEMP/output" -maxdepth 1 -name '*xiaomi_mi-router-ax3000t-squashfs-sysupgrade.bin')
+          test "${#images[@]}" = 1
+          img="${images[0]}"
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          tar -xf "$img" -C "$RUNNER_TEMP/unpacked"
+          root=$(find "$RUNNER_TEMP/unpacked" -type f -name root)
+          kernel=$(find "$RUNNER_TEMP/unpacked" -type f -name kernel)
+          test -f "$root" && test -f "$kernel"
+          unsquashfs -s "$root" | tee "$GITHUB_WORKSPACE/dist/squashfs.txt"
+          unsquashfs -ll "$root" > "$GITHUB_WORKSPACE/dist/squashfs-files.txt"
+          unsquashfs -cat "$root" usr/bin/xvcore | sha256sum | tee "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256"
+          test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
+          {
+            echo "status=NON_DEPLOYABLE_SIZING_PROOF"
+            echo "image_bytes=$(stat -c %s "$img")"
+            echo "root_payload_bytes=$(stat -c %s "$root")"
+            echo "kernel_payload_bytes=$(stat -c %s "$kernel")"
+            echo "image_sha256=$(sha256sum "$img" | cut -d' ' -f1)"
+          } | tee "$GITHUB_WORKSPACE/dist/size-report.txt"
+          cp "$policy" "$GITHUB_WORKSPACE/dist/"
+          cat "$GITHUB_WORKSPACE/dist/size-report.txt" >> "$GITHUB_STEP_SUMMARY"
+          # Deliberately do not publish a flashable incomplete firmware.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r08-imagebuilder-sizing-evidence
+          path: dist/
+          if-no-files-found: warn
