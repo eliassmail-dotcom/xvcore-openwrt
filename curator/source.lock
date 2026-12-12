@@ -1,0 +1,9 @@
+repository=https://github.com/eliassmail-dotcom/xvcore-openwrt
+branch=curator/r07-production-sources
+commit=9347872c0f423e48e745c5ce311df3f56ea24f8a
+source_version=2.6.2+R07
+manifest=curator/MANIFEST.tsv
+file_count=15
+private_config_included=false
+factory_config_enabled=false
+status=source-reconciled-package-integration-pending
