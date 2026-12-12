@@ -53,11 +53,7 @@ jobs:
           python3 tests/rotation-subscribe-order.py "$sub"
           python3 tests/rotation-restart-lock.py "$pw/luci-app-passwall2/root/etc/init.d/passwall2"
           git -C "$pw" diff --check
-          git show f5750d946fe00212abafbe12d1efb26f78229eff:tests/firewall-r06.py > "$RUNNER_TEMP/firewall-r06.py" || {
-            git fetch --no-tags origin f5750d946fe00212abafbe12d1efb26f78229eff
-            git show f5750d946fe00212abafbe12d1efb26f78229eff:tests/firewall-r06.py > "$RUNNER_TEMP/firewall-r06.py"
-          }
-          python3 "$RUNNER_TEMP/firewall-r06.py" "$pw"
+          python3 tests/firewall-r06.py "$pw"
           mkdir -p dist-sdk
           git -C "$pw" add -N luci-app-passwall2
           git -C "$pw" diff > dist-sdk/passwall-source.patch
