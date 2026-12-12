@@ -13,7 +13,8 @@ fail(){ echo "migration-files: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || fail "root required"
 [ -f "$dir/plan" ] && [ ! -L "$dir/plan" ] || fail "missing plan"
 # Plan: F <path> = replace with staged file; S <path> = snapshot only regular file;
-# T <path> = snapshot entire dedicated state tree. All paths canonical relative to root.
+# T <path> = snapshot-only tree; R <path> = replace dedicated tree from staged payload.
+# All paths are canonical relative to root.
 # Whitespace, links, special files, hard-linked regular files, overlapping entries rejected.
 validpath(){ case "$1" in /*|""|*[!A-Za-z0-9_./-]*|*//*|*/|.|..|./*|../*|*/./*|*/../*|*/.|*/..) return 1;; esac; }
 checkpath(){
@@ -55,11 +56,11 @@ manifest(){
   while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
     checkpath "$path" "$base"
     x="$base/$path"
-    if [ "$mode" = T ] && [ -d "$x" ]; then
-      tree_manifest "$x" "$dir/tree.$$"; sed "s|^|$path/|" "$dir/tree.$$" >>"$out"; rm -f "$dir/tree.$$"
+    if { [ "$mode" = T ] || [ "$mode" = R ]; } && [ -d "$x" ]; then
+      tree_manifest "$x" "$dir/tree.$"; sed "s|^|$path/|" "$dir/tree.$" >>"$out"; rm -f "$dir/tree.$"
     else
       [ ! -d "$x" ] || fail "unexpected directory: $path"
-      if [ "$mode" = T ] && [ -e "$x" ]; then fail "state tree must be directory"; fi
+      if { [ "$mode" = T ] || [ "$mode" = R ]; } && [ -e "$x" ]; then fail "state tree must be directory"; fi
       data=$(entry "$x") || fail "bad entry: $path"; printf "%s %s\n" "$path" "$data" >>"$out"
     fi
   done <"$dir/plan"
@@ -68,13 +69,13 @@ validate_plan(){
   local mode path extra old; [ -s "$dir/plan" ] || fail "empty plan"; : >"$dir/paths.$$"
   while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
     [ -z "${extra:-}" ] || fail "extra plan field"
-    case "$mode" in F|S|T) ;; *) fail "unknown plan mode";; esac
+    case "$mode" in F|S|T|R) ;; *) fail "unknown plan mode";; esac
     validpath "$path" || fail "invalid plan path"
     # Scope only dedicated application files and state; never broad system dirs.
     case "$path" in
       etc/config/passwall2|etc/config/vless-node-curator|etc/config/xvcore|etc/config/mdns_repeater|etc/config/uhttpd|etc/config/firewall|etc/uhttpd.crt|etc/uhttpd.key|etc/vless-node-curator|etc/vless-node-curator/*|tmp/.uci/passwall2|tmp/.uci/vless-node-curator|tmp/.uci/xvcore|tmp/vless-node-curator-*|tmp/vless-node-curator.log|usr/libexec/vless-node-curator*|usr/libexec/xvcore-check-probe|usr/lib/lua/vless_curator_policy.lua|usr/lib/lua/luci/controller/vless_node_curator.lua|usr/lib/lua/luci/controller/xvcore.lua|usr/lib/lua/luci/model/cbi/xvcore/settings.lua|usr/lib/lua/luci/passwall2/util_sing-box.lua|usr/lib/lua/luci/passwall2/xvcore.lua|usr/lib/lua/luci/passwall2/xvcore_compat.lua|usr/share/passwall2/subscribe.lua|usr/share/passwall2/clash_subconverter.lua) ;;
       *) fail "path outside supported scope: $path";; esac
-    case "$mode:$path" in T:etc/vless-node-curator|T:tmp/vless-node-curator-tv) ;; T:*) fail "tree outside dedicated state directories";; esac
+    case "$mode:$path" in T:etc/vless-node-curator|R:etc/vless-node-curator) ;; T:*) fail "tree outside dedicated state directories";; R:*) fail "replace tree outside persistent Curator state";; esac
     # Explicitly refuse root of state directory as file and protect lock/PID files.
     case "$mode:$path" in F:etc/vless-node-curator|S:etc/vless-node-curator|*:tmp/*lock*|*:tmp/*pid*) fail "invalid tree or runtime lock/PID path";; esac
     while IFS= read -r old; do case "$path/" in "$old/"*) fail "overlap";; esac; case "$old/" in "$path/"*) fail "overlap";; esac; done <"$dir/paths.$$"
@@ -94,13 +95,24 @@ copy_snapshot(){
   done <"$dir/plan"
 }
 check_payload(){
-  local mode path extra; [ -d "$dir/payload" ] && [ ! -L "$dir/payload" ] || fail "missing payload"
+  local mode path extra
+  [ -d "$dir/payload" ] && [ ! -L "$dir/payload" ] || fail "missing payload"
   : >"$dir/expected.$$"
   while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
-    [ "$mode" = F ] || continue
-    checkpath "$path" "$dir/payload"
-    filemeta "$dir/payload/$path" >/dev/null
-    printf "%s\n" "$dir/payload/$path" >>"$dir/expected.$$"
+    case "$mode" in
+      F)
+        checkpath "$path" "$dir/payload"
+        filemeta "$dir/payload/$path" >/dev/null
+        printf "%s\n" "$dir/payload/$path" >>"$dir/expected.$$"
+        ;;
+      R)
+        checkpath "$path" "$dir/payload"
+        [ -d "$dir/payload/$path" ] && [ ! -L "$dir/payload/$path" ] || fail "missing replacement tree: $path"
+        tree_manifest "$dir/payload/$path" "$dir/tree.$$"
+        find "$dir/payload/$path" ! -type d -print >>"$dir/expected.$$"
+        rm -f "$dir/tree.$$"
+        ;;
+    esac
   done <"$dir/plan"
   find "$dir/payload" ! -type d -print >"$dir/actual.$$"
   sort "$dir/expected.$$" >"$dir/e.$$"; sort "$dir/actual.$$" >"$dir/a.$$"
@@ -110,8 +122,17 @@ check_payload(){
 payload_manifest(){
   local out mode path extra data; out="$1"; : >"$out"
   while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
-    [ "$mode" = F ] || continue
-    data=$(entry "$dir/payload/$path") || fail "bad payload"; printf "%s %s\n" "$path" "$data" >>"$out"
+    case "$mode" in
+      F)
+        data=$(entry "$dir/payload/$path") || fail "bad payload"
+        printf "%s %s\n" "$path" "$data" >>"$out"
+        ;;
+      R)
+        tree_manifest "$dir/payload/$path" "$dir/tree.$$"
+        sed "s|^|$path/|" "$dir/tree.$$" >>"$out"
+        rm -f "$dir/tree.$$"
+        ;;
+    esac
   done <"$dir/plan"
 }
 # Independent restore and install seals. The restore path must never read payload.
@@ -153,11 +174,11 @@ install_one(){
   local src dst kind tmp; src="$1"; dst="$2"; kind="$3"; tmp="$dst.xvcore-txn"
   [ ! -e "$tmp" ] && [ ! -L "$tmp" ] || fail "unexpected temporary path: $tmp"
   if [ ! -e "$src" ]; then
-    if [ "$kind" = T ]; then rm -rf "$dst"; else [ ! -d "$dst" ] || fail "unexpected directory"; rm -f "$dst"; fi
+    if [ "$kind" = T ] || [ "$kind" = R ]; then rm -rf "$dst"; else [ ! -d "$dst" ] || fail "unexpected directory"; rm -f "$dst"; fi
     return
   fi
   cp -a "$src" "$tmp" || fail "copy failed"
-  if [ "$kind" = T ]; then rm -rf "$dst"; else [ ! -d "$dst" ] || fail "unexpected directory"; fi
+  if [ "$kind" = T ] || [ "$kind" = R ]; then rm -rf "$dst"; else [ ! -d "$dst" ] || fail "unexpected directory"; fi
   mv -f "$tmp" "$dst" || fail "rename failed"
 }
 assert_driver(){ [ -f "$dir/services.sh" ] && [ ! -L "$dir/services.sh" ] && [ -f "$dir/service-baseline" ] && [ ! -L "$dir/service-baseline" ] || fail "missing actual service driver/baseline"; }
@@ -167,10 +188,8 @@ if [ "$root" = / ]; then
   for path in etc/config/passwall2 etc/config/xvcore etc/config/mdns_repeater etc/config/vless-node-curator etc/config/uhttpd etc/uhttpd.crt etc/uhttpd.key usr/lib/lua/luci/passwall2/util_sing-box.lua usr/libexec/vless-node-curator usr/libexec/vless-node-curator-current-node usr/libexec/vless-node-curator-reset usr/lib/lua/luci/controller/vless_node_curator.lua usr/lib/lua/vless_curator_policy.lua usr/libexec/vless-node-curator-policy usr/share/passwall2/subscribe.lua usr/share/passwall2/clash_subconverter.lua usr/lib/lua/luci/passwall2/xvcore.lua usr/lib/lua/luci/passwall2/xvcore_compat.lua usr/libexec/xvcore-check-probe usr/lib/lua/luci/controller/xvcore.lua usr/lib/lua/luci/model/cbi/xvcore/settings.lua; do
     grep -Fxq "F $path" "$dir/plan" || fail "required replacement absent: $path"
   done
-  for path in etc/config/firewall tmp/.uci/passwall2 tmp/.uci/vless-node-curator tmp/.uci/xvcore; do
-    grep -Fxq "S $path" "$dir/plan" || fail "required snapshot absent: $path"
-  done
-  grep -Fxq "T etc/vless-node-curator" "$dir/plan" || fail "Curator state snapshot absent"
+  grep -Fxq "S etc/config/firewall" "$dir/plan" || fail "firewall snapshot absent"
+  grep -Fxq "R etc/vless-node-curator" "$dir/plan" || fail "Curator persistent state replacement absent"
 fi
 case "$op" in
 prepare)
@@ -192,15 +211,24 @@ apply)
   : >"$dir/mutation-started"
   driver stop
   while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
-    [ "$mode" = F ] || continue
+    case "$mode" in F|R) ;; *) continue;; esac
     checkpath "$path" "$dir/payload"
-    filemeta "$dir/payload/$path" >/dev/null
-    install_one "$dir/payload/$path" "$prefix/$path" F
+    if [ "$mode" = F ]; then filemeta "$dir/payload/$path" >/dev/null; fi
+    install_one "$dir/payload/$path" "$prefix/$path" "$mode"
   done <"$dir/plan"
   verify_payload
   while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
-    [ "$mode" = F ] || continue
-    [ "$(entry "$prefix/$path")" = "$(entry "$dir/payload/$path")" ] || fail "installed file differs: $path"
+    case "$mode" in
+      F)
+        [ "$(entry "$prefix/$path")" = "$(entry "$dir/payload/$path")" ] || fail "installed file differs: $path"
+        ;;
+      R)
+        tree_manifest "$prefix/$path" "$dir/live-tree.$$"
+        tree_manifest "$dir/payload/$path" "$dir/payload-tree.$$"
+        cmp -s "$dir/live-tree.$$" "$dir/payload-tree.$$" || fail "installed tree differs: $path"
+        rm -f "$dir/live-tree.$$" "$dir/payload-tree.$$"
+        ;;
+    esac
   done <"$dir/plan"
   driver start-new; driver verify-new; check_budget;;
 restore)

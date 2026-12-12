@@ -18,6 +18,12 @@ done
 if grep -Fxq "S etc/config/vless-node-curator" "$base/migration-plan.example"; then
   echo "Curator private UCI must be F replacement, not S snapshot" >&2; exit 1
 fi
+if grep -Eq '^[FR] usr/' "$base/migration-plan.example"; then
+  echo "R08 package-owned binaries must not be copied from the old firmware" >&2; exit 1
+fi
+grep -Fxq "R etc/vless-node-curator" "$base/migration-plan.example" || {
+  echo "Curator persistent state must be restored as a replacement tree" >&2; exit 1;
+}
 [ -f "$engine" ] && [ -f "$watchdog" ] && [ "$(id -u)" = 0 ] || exit 1
 root=""; dir=""; wp=""
 cleanup(){
@@ -31,7 +37,8 @@ for scenario in restore apply-fail corrupt unlisted drift symlink hardlink timeo
   root="/tmp/xvcore-fixture-$id"; dir="/tmp/xvcore-migration-$id"
   [ ! -e "$root" ] && [ ! -e "$dir" ] || exit 1
   mkdir -m 700 "$root" "$dir"
-  mkdir -p "$root/etc/config" "$root/etc/vless-node-curator" "$root/usr/lib/lua/luci/passwall2" "$root/tmp/.uci"
+  mkdir -p "$root/etc/config" "$root/etc/vless-node-curator" "$root/usr/lib/lua/luci/passwall2"
+  printf image-package >"$root/usr/lib/lua/luci/passwall2/xvcore.lua"
   printf old >"$root/etc/config/passwall2"; chmod 640 "$root/etc/config/passwall2"; chown 123:456 "$root/etc/config/passwall2"
   printf old-mdns >"$root/etc/config/mdns_repeater"
   printf old-uhttpd >"$root/etc/config/uhttpd"
@@ -49,18 +56,17 @@ F etc/config/vless-node-curator
 F etc/uhttpd.crt
 F etc/uhttpd.key
 S etc/config/firewall
-F usr/lib/lua/luci/passwall2/xvcore.lua
-S tmp/.uci/passwall2
-T etc/vless-node-curator
+R etc/vless-node-curator
 EOF
-  mkdir -p "$dir/payload/etc/config" "$dir/payload/etc" "$dir/payload/usr/lib/lua/luci/passwall2"
+  mkdir -p "$dir/payload/etc/config" "$dir/payload/etc" "$dir/payload/etc/vless-node-curator"
   printf new >"$dir/payload/etc/config/passwall2"
   printf new-mdns >"$dir/payload/etc/config/mdns_repeater"
   printf new-uhttpd >"$dir/payload/etc/config/uhttpd"
   printf new-curator-config >"$dir/payload/etc/config/vless-node-curator"
   printf new-cert >"$dir/payload/etc/uhttpd.crt"
   printf new-key >"$dir/payload/etc/uhttpd.key"
-  printf module >"$dir/payload/usr/lib/lua/luci/passwall2/xvcore.lua"
+  printf new-state >"$dir/payload/etc/vless-node-curator/state.tsv"
+  printf new-pool >"$dir/payload/etc/vless-node-curator/pool.tsv"
   printf "%s\n" "$scenario" >"$dir/service-baseline"
   cat >"$dir/services.sh" <<'EOF'
 #!/bin/sh
@@ -72,9 +78,9 @@ quiescent|start-old|verify-old|verify-new) :;;
 stop)
   if [ "$(cat "$3/service-baseline")" = partial-payload ]; then
     if [ ! -e "$3/first-stop" ]; then
-      : >"$3/first-stop"; rm "$3/payload/usr/lib/lua/luci/passwall2/xvcore.lua"
+      : >"$3/first-stop"; rm "$3/payload/etc/vless-node-curator/state.tsv"
     elif [ ! -e "$3/partial-observed" ]; then
-      [ "$(cat "$2/etc/config/passwall2")" = new ] && [ ! -e "$2/usr/lib/lua/luci/passwall2/xvcore.lua" ] || exit 1
+      [ "$(cat "$2/etc/config/passwall2")" = new ] && [ -d "$2/etc/vless-node-curator" ] && [ ! -e "$2/etc/vless-node-curator/state.tsv" ] || exit 1
       : >"$3/partial-observed"
     fi
   fi;;
@@ -116,6 +122,8 @@ EOF
             [ "$(cat "$root/etc/config/vless-node-curator")" = new-curator-config ]
             [ "$(cat "$root/etc/uhttpd.crt")" = new-cert ]
             [ "$(cat "$root/etc/uhttpd.key")" = new-key ]
+            [ "$(cat "$root/etc/vless-node-curator/state.tsv")" = new-state ]
+            [ "$(cat "$root/usr/lib/lua/luci/passwall2/xvcore.lua")" = image-package ]
             [ "$(cat "$root/etc/config/firewall")" = old-firewall ]
             case "$scenario" in
               payload-changed) printf damaged >"$dir/payload/etc/config/passwall2";;
@@ -149,7 +157,7 @@ EOF
           [ "$(cat "$root/etc/uhttpd.key")" = old-key ]
           [ "$(cat "$root/etc/config/firewall")" = old-firewall ]
           [ "$(ls -ldn "$root/etc/config/passwall2" | awk '{print $1 ":" $3 ":" $4}')" = "-rw-r-----:123:456" ]
-          [ ! -e "$root/usr/lib/lua/luci/passwall2/xvcore.lua" ] && [ ! -e "$root/tmp/.uci/passwall2" ]
+          [ "$(cat "$root/usr/lib/lua/luci/passwall2/xvcore.lua")" = image-package ]
           [ "$(cat "$root/etc/vless-node-curator/state.tsv")" = old-state ] && [ ! -e "$root/etc/vless-node-curator/new.tsv" ];;
       esac;;
   esac
