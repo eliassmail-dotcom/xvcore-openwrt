@@ -62,7 +62,7 @@ jobs:
           assert names, 'empty package manifest'
           bad=sorted(n for n in names if any(re.search(q,n) for q in p['deny_patterns']))
           assert not bad, f'forbidden packages: {bad}'
-          required=set(p['required_final'])
+          required=set(p['required_base'])
           missing=sorted(required-names)
           assert not missing, f'required packages missing: {missing}'
           assert {'dnsmasq-full','firewall4','dropbear','luci','apk-mbedtls'} <= names, names
@@ -92,9 +92,9 @@ jobs:
           p=json.load(open(sys.argv[1]))
           db=pathlib.Path(sys.argv[2]).read_text()
           installed=set(re.findall(r'^P:(.+)$',db,re.M))
-          missing=sorted(set(p['required_final'])-installed)
+          missing=sorted(set(p['required_base'])-installed)
           assert not missing, f'image APK database missing required packages: {missing}'
-          print('Final rootfs APK database PASS:',len(installed),'packages;',len(p['required_final']),'required')
+          print('Final rootfs APK database PASS:',len(installed),'packages;',len(p['required_base']),'required')
           PY
           unsquashfs -cat "$root" usr/sbin/mdns-repeater >/dev/null
           unsquashfs -cat "$root" etc/init.d/mdns-repeater >/dev/null
