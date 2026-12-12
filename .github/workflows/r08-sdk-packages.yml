@@ -89,8 +89,8 @@ jobs:
           while read -r kind name spec; do
             test "$(git -C "feeds/$name" rev-parse HEAD)" = "${spec##*^}"
           done < feeds.conf
-          # The stripped SDK omits core Lua/ucode/libmd recipes, while LuCI's
-          # ucode-mod-lua compile needs lua.h, ucode/module.h and both libraries.
+          # The stripped SDK omits core Lua/ucode/libmd/libjson-c recipes, while
+          # ucode-mod-lua and ucode need their target headers and libraries.
           # Restore only these pinned recipes from the signed OpenWrt 25.12.6
           # release commit; do not clone or build the full OpenWrt tree.
           core_src="$RUNNER_TEMP/openwrt-core"
@@ -115,7 +115,7 @@ jobs:
           CONFIG_PACKAGE_liblua=m
           CONFIG_PACKAGE_libucode=y
           CONFIG_PACKAGE_libmd=m
-          CONFIG_PACKAGE_libjson-c=m
+          CONFIG_PACKAGE_libjson-c=y
           CONFIG_PACKAGE_xvcore=m
           CONFIG_PACKAGE_luci-app-passwall2=m
           CONFIG_PACKAGE_luci-app-xvcore=m
@@ -149,8 +149,8 @@ jobs:
           for p in xvcore luci-app-passwall2 luci-app-xvcore vless-node-curator geoview tcping chinadns-ng; do
             grep -q "^CONFIG_PACKAGE_$p=[my]" .config
           done
-          # Runtime Lua/ucode/libmd are still resolved from official Image Builder feeds.
-          # Select the three libraries only as target build prerequisites so their exact
+          # Runtime Lua/ucode/libmd/libjson-c are still resolved from official Image Builder feeds.
+          # Select these libraries only as target build prerequisites so their exact
           # 25.12.6 recipes stage headers for ucode-mod-lua; none is a custom candidate.
           for p in luci-base luci-compat luci-lib-jsonc luci-lua-runtime ucode-mod-lua lua libuci-lua lyaml; do
             sed -i "/^CONFIG_PACKAGE_$p=/d; /^# CONFIG_PACKAGE_$p is not set$/d" .config
@@ -184,7 +184,7 @@ jobs:
           grep -q "^CONFIG_PACKAGE_liblua=m" .config
           grep -q "^CONFIG_PACKAGE_libucode=y" .config
           grep -q "^CONFIG_PACKAGE_libmd=m" .config
-          grep -q "^CONFIG_PACKAGE_libjson-c=m" .config
+          grep -q "^CONFIG_PACKAGE_libjson-c=y" .config
           # Stage the target development interfaces needed by LuCI's ucode-mod-lua.
           make -j2 V=s package/libs/libmd/compile
           make -j2 V=s package/libs/libjson-c/compile
