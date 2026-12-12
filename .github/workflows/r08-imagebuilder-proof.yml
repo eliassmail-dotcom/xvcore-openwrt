@@ -62,7 +62,7 @@ jobs:
           assert names, 'empty package manifest'
           bad=sorted(n for n in names if any(re.search(q,n) for q in p['deny_patterns']))
           assert not bad, f'forbidden packages: {bad}'
-          assert {'dnsmasq-full','firewall4','dropbear','luci','apk'} <= names, names
+          assert {'dnsmasq-full','firewall4','dropbear','luci','apk-mbedtls'} <= names, names
           print('Resolved package exclusion gate PASS:',len(names))
           PY
       - name: Assemble proof and inspect image
