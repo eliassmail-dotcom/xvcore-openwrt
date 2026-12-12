@@ -122,7 +122,123 @@ jobs:
           unsquashfs -cat "$root" etc/init.d/mdns-repeater > "$GITHUB_WORKSPACE/dist/mdns-init.sh"
           grep -q '^START=50$' "$GITHUB_WORKSPACE/dist/mdns-init.sh"
           unsquashfs -cat "$root" etc/init.d/uhttpd > "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
-          grep -q '^START=50$' "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
+          grep -q '^START=50
+          if unsquashfs -cat "$root" etc/uhttpd.key >/dev/null 2>&1; then echo "Unexpected private key in image"; exit 1; fi
+          unsquashfs -cat "$root" etc/uci-defaults/98-r08-disable-private-services > "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          grep -q 'rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd' "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          unsquashfs -cat "$root" usr/bin/xvcore | sha256sum | tee "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256"
+          test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
+          {
+            echo "status=NON_DEPLOYABLE_SIZING_PROOF"
+            echo "image_bytes=$(stat -c %s "$img")"
+            echo "root_payload_bytes=$(stat -c %s "$root")"
+            echo "kernel_payload_bytes=$(stat -c %s "$kernel")"
+            echo "image_sha256=$(sha256sum "$img" | cut -d' ' -f1)"
+          } | tee "$GITHUB_WORKSPACE/dist/size-report.txt"
+          cp "$policy" "$GITHUB_WORKSPACE/dist/"
+          cat "$GITHUB_WORKSPACE/dist/size-report.txt" >> "$GITHUB_STEP_SUMMARY"
+          # Deliberately do not publish a flashable incomplete firmware.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r08-imagebuilder-sizing-evidence
+          path: dist/
+          if-no-files-found: warn
+ "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
+          unsquashfs -cat "$root" etc/config/uhttpd > "$GITHUB_WORKSPACE/dist/uhttpd-default"
+          grep -Eq '^[[:space:]]*list listen_https[[:space:]]+0.0.0.0:443
+          if unsquashfs -cat "$root" etc/uhttpd.key >/dev/null 2>&1; then echo "Unexpected private key in image"; exit 1; fi
+          unsquashfs -cat "$root" etc/uci-defaults/98-r08-disable-private-services > "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          grep -q 'rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd' "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          unsquashfs -cat "$root" usr/bin/xvcore | sha256sum | tee "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256"
+          test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
+          {
+            echo "status=NON_DEPLOYABLE_SIZING_PROOF"
+            echo "image_bytes=$(stat -c %s "$img")"
+            echo "root_payload_bytes=$(stat -c %s "$root")"
+            echo "kernel_payload_bytes=$(stat -c %s "$kernel")"
+            echo "image_sha256=$(sha256sum "$img" | cut -d' ' -f1)"
+          } | tee "$GITHUB_WORKSPACE/dist/size-report.txt"
+          cp "$policy" "$GITHUB_WORKSPACE/dist/"
+          cat "$GITHUB_WORKSPACE/dist/size-report.txt" >> "$GITHUB_STEP_SUMMARY"
+          # Deliberately do not publish a flashable incomplete firmware.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r08-imagebuilder-sizing-evidence
+          path: dist/
+          if-no-files-found: warn
+ "$GITHUB_WORKSPACE/dist/uhttpd-default"
+          grep -Eq '^[[:space:]]*option cert[[:space:]]+/etc/uhttpd.crt
+          if unsquashfs -cat "$root" etc/uhttpd.key >/dev/null 2>&1; then echo "Unexpected private key in image"; exit 1; fi
+          unsquashfs -cat "$root" etc/uci-defaults/98-r08-disable-private-services > "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          grep -q 'rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd' "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          unsquashfs -cat "$root" usr/bin/xvcore | sha256sum | tee "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256"
+          test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
+          {
+            echo "status=NON_DEPLOYABLE_SIZING_PROOF"
+            echo "image_bytes=$(stat -c %s "$img")"
+            echo "root_payload_bytes=$(stat -c %s "$root")"
+            echo "kernel_payload_bytes=$(stat -c %s "$kernel")"
+            echo "image_sha256=$(sha256sum "$img" | cut -d' ' -f1)"
+          } | tee "$GITHUB_WORKSPACE/dist/size-report.txt"
+          cp "$policy" "$GITHUB_WORKSPACE/dist/"
+          cat "$GITHUB_WORKSPACE/dist/size-report.txt" >> "$GITHUB_STEP_SUMMARY"
+          # Deliberately do not publish a flashable incomplete firmware.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r08-imagebuilder-sizing-evidence
+          path: dist/
+          if-no-files-found: warn
+ "$GITHUB_WORKSPACE/dist/uhttpd-default"
+          grep -Eq '^[[:space:]]*option key[[:space:]]+/etc/uhttpd.key
+          if unsquashfs -cat "$root" etc/uhttpd.key >/dev/null 2>&1; then echo "Unexpected private key in image"; exit 1; fi
+          unsquashfs -cat "$root" etc/uci-defaults/98-r08-disable-private-services > "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          grep -q 'rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd' "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          unsquashfs -cat "$root" usr/bin/xvcore | sha256sum | tee "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256"
+          test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
+          {
+            echo "status=NON_DEPLOYABLE_SIZING_PROOF"
+            echo "image_bytes=$(stat -c %s "$img")"
+            echo "root_payload_bytes=$(stat -c %s "$root")"
+            echo "kernel_payload_bytes=$(stat -c %s "$kernel")"
+            echo "image_sha256=$(sha256sum "$img" | cut -d' ' -f1)"
+          } | tee "$GITHUB_WORKSPACE/dist/size-report.txt"
+          cp "$policy" "$GITHUB_WORKSPACE/dist/"
+          cat "$GITHUB_WORKSPACE/dist/size-report.txt" >> "$GITHUB_STEP_SUMMARY"
+          # Deliberately do not publish a flashable incomplete firmware.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r08-imagebuilder-sizing-evidence
+          path: dist/
+          if-no-files-found: warn
+ "$GITHUB_WORKSPACE/dist/uhttpd-default"
+          grep -Eq '^[[:space:]]*option key_type[[:space:]]+ec
+          if unsquashfs -cat "$root" etc/uhttpd.key >/dev/null 2>&1; then echo "Unexpected private key in image"; exit 1; fi
+          unsquashfs -cat "$root" etc/uci-defaults/98-r08-disable-private-services > "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          grep -q 'rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd' "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          unsquashfs -cat "$root" usr/bin/xvcore | sha256sum | tee "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256"
+          test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
+          {
+            echo "status=NON_DEPLOYABLE_SIZING_PROOF"
+            echo "image_bytes=$(stat -c %s "$img")"
+            echo "root_payload_bytes=$(stat -c %s "$root")"
+            echo "kernel_payload_bytes=$(stat -c %s "$kernel")"
+            echo "image_sha256=$(sha256sum "$img" | cut -d' ' -f1)"
+          } | tee "$GITHUB_WORKSPACE/dist/size-report.txt"
+          cp "$policy" "$GITHUB_WORKSPACE/dist/"
+          cat "$GITHUB_WORKSPACE/dist/size-report.txt" >> "$GITHUB_STEP_SUMMARY"
+          # Deliberately do not publish a flashable incomplete firmware.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r08-imagebuilder-sizing-evidence
+          path: dist/
+          if-no-files-found: warn
+ "$GITHUB_WORKSPACE/dist/uhttpd-default"
+          unsquashfs -cat "$root" usr/bin/iwinfo >/dev/null
           if unsquashfs -cat "$root" etc/uhttpd.crt >/dev/null 2>&1; then echo "Unexpected certificate in image"; exit 1; fi
           if unsquashfs -cat "$root" etc/uhttpd.key >/dev/null 2>&1; then echo "Unexpected private key in image"; exit 1; fi
           unsquashfs -cat "$root" etc/uci-defaults/98-r08-disable-private-services > "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
