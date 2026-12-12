@@ -225,13 +225,8 @@ jobs:
           p.write_text(s.replace(old, "https://github.com/openwrt/libubox.git"))
           PY
           make -j2 V=s package/libs/libubox/compile
-          ubox_include=$(find "$sdk/build_dir/target-aarch64_cortex-a53_musl" -type d -path '*/ipkg-install/usr/include/libubox' -print -quit)
-          test -n "$ubox_include"
-          ubox_root="${ubox_include%/usr/include/libubox}"
-          mkdir -p "$target_staging/usr/include" "$target_staging/usr/lib"
-          cp -a "$ubox_include" "$target_staging/usr/include/"
-          cp -a "$ubox_root"/usr/lib/libubox.so* "$target_staging/usr/lib/"
-          cp -a "$ubox_root"/usr/lib/libblobmsg_json.so* "$target_staging/usr/lib/"
+          # OpenWrt's InstallDev stage has already copied the build interfaces
+          # into target_staging; build_dir/ipkg-install is intentionally cleaned.
           test -f "$target_staging/usr/include/libubox/blob.h"
           test -f "$target_staging/usr/include/libubox/blobmsg.h"
           test -f "$target_staging/usr/include/libubox/usock.h"
