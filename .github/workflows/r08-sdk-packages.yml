@@ -121,7 +121,9 @@ jobs:
           CONFIG_PACKAGE_libjson-c=y
           CONFIG_PACKAGE_libubus=y
           CONFIG_PACKAGE_ubus=y
+          CONFIG_PACKAGE_ubusd=y
           CONFIG_PACKAGE_libubox=y
+          CONFIG_PACKAGE_libblobmsg-json=y
           CONFIG_PACKAGE_xvcore=m
           CONFIG_PACKAGE_luci-app-passwall2=m
           CONFIG_PACKAGE_luci-app-xvcore=m
@@ -140,6 +142,9 @@ jobs:
           # kmod; clear those inherited entries so defconfig re-adds only true
           # dependencies of the selected userspace packages.
           sed -i '/^CONFIG_PACKAGE_kmod-[^=]*=/d; /^CONFIG_DEFAULT_kmod-[^=]*=/d' .config
+          # Rebuild package metadata after restoring release-pinned core recipes.
+          # Otherwise the stripped SDK's stale package index treats libubox as absent.
+          make package/metadata
           make defconfig
           grep -q '^CONFIG_USE_APK=y' .config
           for sym in ALL_NONSHARED ALL_KMODS ALL; do
@@ -192,6 +197,9 @@ jobs:
           grep -q "^CONFIG_PACKAGE_libmd=m" .config
           grep -q "^CONFIG_PACKAGE_libjson-c=y" .config
           grep -q "^CONFIG_PACKAGE_libubox=y" .config
+          grep -q "^CONFIG_PACKAGE_libblobmsg-json=y" .config
+          grep -q "^CONFIG_PACKAGE_libubus=y" .config
+          grep -q "^CONFIG_PACKAGE_ubusd=y" .config
           # Stage the target development interfaces needed by LuCI's ucode-mod-lua.
           make -j2 V=s package/libs/libmd/compile
           make -j2 V=s package/libs/libjson-c/compile
@@ -216,6 +224,8 @@ jobs:
           find "$ubox_src" -maxdepth 1 -type f -name '*.h' -exec cp {} "$target_staging/usr/include/libubox/" \;
           test -f "$target_staging/usr/include/libubox/blob.h"
           test -f "$target_staging/usr/include/libubox/blobmsg.h"
+          test -f "$target_staging/usr/include/libubox/usock.h"
+          test -f "$target_staging/usr/include/libubox/blobmsg_json.h"
           test -f "$target_staging/usr/lib/libubox.so"
           test -f "$target_staging/usr/lib/libblobmsg_json.so"
           # ucode needs libubus headers and link library. Build the exact pinned package.
