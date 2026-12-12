@@ -206,14 +206,15 @@ jobs:
           # The stripped SDK omits these development files; rebuild from the
           # exact OpenWrt 25.12.6 package recipe and stage its install tree.
           make -j2 V=s package/libs/libubox/compile
-          ubox_include=$(find "$sdk/build_dir/target-aarch64_cortex-a53_musl" -type d -path '*/ipkg-install/usr/include/libubox' -print -quit)
-          test -n "$ubox_include"
-          ubox_root="${ubox_include%/usr/include/libubox}"
-          mkdir -p "$target_staging/usr/include" "$target_staging/usr/lib"
-          cp -a "$ubox_include" "$target_staging/usr/include/"
-          cp -a "$ubox_root"/usr/lib/libubox.so* "$target_staging/usr/lib/"
-          cp -a "$ubox_root"/usr/lib/libblobmsg_json.so* "$target_staging/usr/lib/"
-          cp -a "$ubox_root"/usr/lib/libjson_script.so* "$target_staging/usr/lib/"
+          ubox_src="$RUNNER_TEMP/openwrt-libubox"
+          git init "$ubox_src"
+          git -C "$ubox_src" remote add origin https://github.com/openwrt/libubox.git
+          git -C "$ubox_src" fetch --depth 1 origin 7dd127841e82eb1cfb61185da37dde7b9bd9ba6d
+          git -C "$ubox_src" checkout --detach FETCH_HEAD
+          test "$(git -C "$ubox_src" rev-parse HEAD)" = 7dd127841e82eb1cfb61185da37dde7b9bd9ba6d
+          mkdir -p "$target_staging/usr/include/libubox"
+          find "$ubox_src" -maxdepth 1 -type f -name '*.h' -exec cp {} "$target_staging/usr/include/libubox/" \;
+          test -f "$target_staging/usr/include/libubox/blob.h"
           test -f "$target_staging/usr/include/libubox/blobmsg.h"
           test -f "$target_staging/usr/lib/libubox.so"
           test -f "$target_staging/usr/lib/libblobmsg_json.so"
