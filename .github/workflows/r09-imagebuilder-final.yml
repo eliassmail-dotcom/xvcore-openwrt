@@ -41,13 +41,14 @@ jobs:
           # Refuse reuse after any SDK/package-source change. R09 P0 is a FILES overlay only.
           git fetch --no-tags origin "$baseline"
           git merge-base --is-ancestor "$baseline" HEAD
-          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
+          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "head_sha=$sdk_sha" >> "$GITHUB_OUTPUT"
           python3 tests/r09-mdns.py
           python3 tests/r09-dhcp.py
           sh -n firmware/r09/lan-ipv4-only.sh
           sh -n firmware/r09/validate-payload.sh
+          sh -n firmware/r09/private-archive.sh
           sudo sh tests/r09-private-payload.sh
       - uses: actions/download-artifact@v4
         with:
@@ -76,7 +77,8 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y build-essential gawk gettext libncurses-dev zlib1g-dev zstd rsync unzip file squashfs-tools python3 binutils
+          sudo apt-get install -y build-essential gawk gettext libncurses-dev zlib1g-dev zstd rsync unzip file squashfs-tools python3 binutils lua5.1
+          sudo sh tests/r09-private-archive.sh
           name="$(jq -r .imagebuilder.name firmware/package-policy.json)"
           hash="$(jq -r .imagebuilder.sha256 firmware/package-policy.json)"
           release="$(jq -r .release firmware/package-policy.json)"
@@ -125,6 +127,8 @@ jobs:
           install -D -m755 firmware/r09/mdns-repeater.init "$RUNNER_TEMP/files/etc/init.d/mdns-repeater"
           install -D -m755 firmware/r09/lan-ipv4-only.sh "$RUNNER_TEMP/files/etc/uci-defaults/99-r09-lan-ipv4-only"
           install -D -m755 firmware/r09/validate-payload.sh "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/validate-payload"
+          install -D -m755 firmware/r09/private-archive.sh "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/private-archive"
+          install -D -m644 firmware/r09/private-archive.lua "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/private-archive.lua"
       - name: Resolve final package policy and build flash candidate
         run: |
           set -euo pipefail
@@ -202,6 +206,10 @@ jobs:
           sh -n "$GITHUB_WORKSPACE/dist/lan-ipv4-only-firstboot.sh"
           unsquashfs -cat "$root" usr/libexec/xvcore-r09/validate-payload > "$GITHUB_WORKSPACE/dist/validate-payload.sh"
           cmp -s "$GITHUB_WORKSPACE/firmware/r09/validate-payload.sh" "$GITHUB_WORKSPACE/dist/validate-payload.sh"
+          unsquashfs -cat "$root" usr/libexec/xvcore-r09/private-archive > "$GITHUB_WORKSPACE/dist/private-archive.sh"
+          unsquashfs -cat "$root" usr/libexec/xvcore-r09/private-archive.lua > "$GITHUB_WORKSPACE/dist/private-archive.lua"
+          cmp -s "$GITHUB_WORKSPACE/firmware/r09/private-archive.sh" "$GITHUB_WORKSPACE/dist/private-archive.sh"
+          cmp -s "$GITHUB_WORKSPACE/firmware/r09/private-archive.lua" "$GITHUB_WORKSPACE/dist/private-archive.lua"
           unsquashfs -cat "$root" etc/init.d/uhttpd > "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
           grep -q '^START=50$' "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
           unsquashfs -cat "$root" etc/init.d/vless-node-curator > "$GITHUB_WORKSPACE/dist/curator-init.sh"

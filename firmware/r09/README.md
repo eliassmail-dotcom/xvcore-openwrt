@@ -47,3 +47,13 @@ nonregular files, and verifies all content hashes. No file values are logged.
 The staging producer, safe archive handling, actual transaction integration,
 configuration validation/merge, service driver and reboot recovery are still
 required. This script alone never authorizes or performs restoration.
+
+Private archive transport v1: pack a validated local staging directory and
+unpack into a new root-owned /tmp staging directory via a bounded, ordered
+binary stream (not tar extraction). Only the exact policy paths can be created;
+manifest digest must come from the trusted local backup, not the stream.
+Limit: 8 MiB aggregate file bytes, preflight at least 59 MiB MemAvailable and
+9 MiB free /tmp. No encryption is provided by this framing: store the archive
+locally under the owner's protected storage and transfer only via secure SSH.
+Invalid input removes only the newly created staging directory. This is not a
+live backup/restore or firmware installation command.

@@ -25,8 +25,10 @@ for p in etc/config/xray etc/vless-node-curator/tx-pending etc/vless-node-curato
 done
 p=etc/dropbear/dropbear_rsa_host_key
 mv "$root/$p" "$root/extra"; reject missing; mv "$root/extra" "$root/$p"
-mv "$root/$p" "$root/extra"; ln -s "$root/extra" "$root/$p"; reject symlink; rm "$root/$p"; mv "$root/extra" "$root/$p"
-ln "$root/$p" "$root/extra"; reject hardlink; rm "$root/extra"
+rm "$root/$p"; ln -s "$root/etc/dropbear/dropbear_ed25519_host_key" "$root/$p"; reject symlink; rm "$root/$p"
+ln "$root/etc/dropbear/dropbear_ed25519_host_key" "$root/$p"; reject hardlink; rm "$root/$p"
+mkfifo -m 600 "$root/$p"; reject fifo; rm "$root/$p"
+printf 'synthetic fixture\n' >"$root/$p"
 chmod 644 "$root/$p"; reject permissions; chmod 600 "$root/$p"
 chmod 755 "$root/etc/dropbear"; reject directory-permissions; chmod 700 "$root/etc/dropbear"
 printf 'changed\n' >"$root/$p"; reject modified-payload; make_manifest
