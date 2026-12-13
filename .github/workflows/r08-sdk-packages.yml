@@ -92,7 +92,7 @@ jobs:
           core_src="$RUNNER_TEMP/openwrt-core"
           git clone --filter=blob:none --no-checkout --depth 1 --branch v25.12.6 https://github.com/openwrt/openwrt.git "$core_src"
           git -C "$core_src" sparse-checkout init --cone
-          git -C "$core_src" sparse-checkout set package/utils/lua package/utils/ucode package/libs/libmd package/libs/libjson-c package/libs/libnl-tiny package/libs/mbedtls package/libs/libubox package/system/uci package/system/ubus package/network/utils/iwinfo package/libs/libcap package/libs/gmp package/utils/bzip2 package/libs/gettext-full package/libs/libiconv-full package/libs/libxml2 package/libs/ncurses package/libs/pcre2 package/libs/zlib package/libs/libunistring package/libs/readline package/libs/nettle package/libs/openssl package/libs/wolfssl package/libs/libevent2 package/libs/libmnl package/utils/util-linux package/system/ca-certificates
+          git -C "$core_src" sparse-checkout set package/utils/lua package/utils/ucode package/libs/libmd package/libs/libjson-c package/libs/libnl-tiny package/libs/mbedtls package/libs/libubox package/system/uci package/system/ubus package/network/utils/iwinfo package/libs/libcap package/libs/gmp package/utils/bzip2 package/libs/gettext-full package/libs/libiconv-full package/libs/libxml2 package/libs/ncurses package/libs/pcre2 package/libs/zlib package/libs/libunistring package/libs/readline package/libs/nettle package/libs/openssl package/libs/wolfssl package/libs/libevent2 package/libs/libmnl package/utils/util-linux package/system/ca-certificates package/system/rpcd
           git -C "$core_src" checkout --detach 64900e756efa667774214f9c6b17c113222e01f7
           test "$(git -C "$core_src" rev-parse HEAD)" = 64900e756efa667774214f9c6b17c113222e01f7
           mkdir -p "$sdk/package/utils" "$sdk/package/libs" "$sdk/package/network/utils"
@@ -106,6 +106,7 @@ jobs:
           mkdir -p "$sdk/package/system"
           cp -a "$core_src/package/system/uci" "$sdk/package/system/"
           cp -a "$core_src/package/system/ubus" "$sdk/package/system/"
+          cp -a "$core_src/package/system/rpcd" "$sdk/package/system/"
           cp -a "$core_src/package/network/utils/iwinfo" "$sdk/package/network/utils/"
           # Restore the missing transitive userspace/host recipes together. They
           # are SDK build inputs only; final ImageBuilder package policy is unchanged.
@@ -129,6 +130,7 @@ jobs:
           CONFIG_LUCI_LANG_ru=y
           CONFIG_PACKAGE_liblua=m
           CONFIG_PACKAGE_libucode=y
+          CONFIG_PACKAGE_rpcd=y
           CONFIG_PACKAGE_libmd=m
           CONFIG_PACKAGE_libjson-c=y
           CONFIG_PACKAGE_libnl-tiny=y
@@ -348,6 +350,25 @@ jobs:
           make -j2 V=s package/utils/ucode/compile
           test -f "$target_staging/usr/include/ucode/module.h"
           test -f "$target_staging/usr/lib/libucode.so"
+          # rpcd-mod-luci includes rpcd/plugin.h. Restore the release recipe
+          # (also provides rpcd-mod-file and rpcd-mod-ucode), and stage headers
+          # only after the pinned uci/ubus/iwinfo/ucode libraries are available.
+          python3 - "$sdk/package/system/rpcd/Makefile" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          assert "PKG_SOURCE_VERSION:=d99f703e4035d03fbcfbada3cb697db346c2b984" in s
+          assert "PKG_MIRROR_HASH:=01eed566d6d5f54460225ccfa93a572bca66ca8b1458b947060bf00d360f65b4" in s
+          old = "$(PROJECT_GIT)/project/rpcd.git"
+          assert old in s, "unexpected rpcd source URL in pinned 25.12.6 recipe"
+          p.write_text(s.replace(old, "https://github.com/openwrt/rpcd.git"))
+          PY
+          grep -Eq '^CONFIG_PACKAGE_rpcd=[my]$' .config
+          for p in rpcd rpcd-mod-file rpcd-mod-ucode; do
+            grep -q "config PACKAGE_$p$" tmp/.config-package.in
+          done
+          make -j2 V=s package/system/rpcd/compile
+          test -f "$target_staging/usr/include/rpcd/plugin.h"
           make -j2 V=s package/feeds/luci/ucode-mod-lua/compile
           # coreutils configures with libcap even when only a subset of applets
           # is selected; explicitly stage both unconditional configure prerequisites.
