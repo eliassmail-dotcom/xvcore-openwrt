@@ -36,3 +36,14 @@ restore must separately call/verify this policy before activating networking
 and private-dependent services (P0.3–P0.5, not implemented by this candidate).
 No kernel IPv6 disablement or changes to other DHCP interfaces. Target RA
 packet/route and client data-path verification remain mandatory.
+
+## P0.3 input validation (incremental, not production restore)
+
+`validate-payload.sh` validates an already staged directory against exactly 30
+reviewed private files (16 configs, 8 Curator durable files, 6 private files).
+It requires an externally trusted local SHA-256 of the canonical manifest,
+root-only staging permissions, rejects extra/missing paths, symlinks, hardlinks,
+nonregular files, and verifies all content hashes. No file values are logged.
+The staging producer, safe archive handling, actual transaction integration,
+configuration validation/merge, service driver and reboot recovery are still
+required. This script alone never authorizes or performs restoration.
