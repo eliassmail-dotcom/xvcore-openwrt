@@ -139,6 +139,9 @@ jobs:
           CONFIG_PACKAGE_geoview=m
           CONFIG_PACKAGE_tcping=m
           CONFIG_PACKAGE_chinadns-ng=m
+          # rpcd-mod-luci needs libiwinfo headers staged from the pinned core recipe.
+          CONFIG_PACKAGE_libiwinfo=m
+          CONFIG_PACKAGE_iwinfo=m
           EOF
           # Kconfig represents disabled bools as comments, not '=n'. Remove
           # any seed values and write canonical disabled entries before defconfig.
@@ -229,6 +232,8 @@ jobs:
           grep -q "^CONFIG_PACKAGE_uci=y" .config
           grep -q "^CONFIG_PACKAGE_libubus=y" .config
           grep -q "^CONFIG_PACKAGE_ubusd=y" .config
+          grep -q "^CONFIG_PACKAGE_libiwinfo=m" .config
+          grep -q "^CONFIG_PACKAGE_iwinfo=m" .config
           # Stage the target development interfaces needed by LuCI's ucode-mod-lua.
           make -j2 V=s package/libs/libmd/compile
           make -j2 V=s package/libs/libjson-c/compile
