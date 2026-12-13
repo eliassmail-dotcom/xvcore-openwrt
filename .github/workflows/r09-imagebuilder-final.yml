@@ -41,7 +41,7 @@ jobs:
           # Refuse reuse after any SDK/package-source change. R09 P0 is a FILES overlay only.
           git fetch --no-tags origin "$baseline"
           git merge-base --is-ancestor "$baseline" HEAD
-          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
+          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh","firmware/r09/stage-config.sh","firmware/r09/firewall-policy.lua","firmware/r09/firewall-stage.lua","tests/r09-firewall.lua",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "head_sha=$sdk_sha" >> "$GITHUB_OUTPUT"
           python3 tests/r09-mdns.py
@@ -79,6 +79,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y build-essential gawk gettext libncurses-dev zlib1g-dev zstd rsync unzip file squashfs-tools python3 binutils lua5.1
           sudo sh tests/r09-private-archive.sh
+          lua5.1 tests/r09-firewall.lua firmware/r09/firewall-policy.lua
+          sh -n firmware/r09/stage-config.sh
+          luac5.1 -p firmware/r09/firewall-stage.lua
           name="$(jq -r .imagebuilder.name firmware/package-policy.json)"
           hash="$(jq -r .imagebuilder.sha256 firmware/package-policy.json)"
           release="$(jq -r .release firmware/package-policy.json)"
@@ -129,6 +132,9 @@ jobs:
           install -D -m755 firmware/r09/validate-payload.sh "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/validate-payload"
           install -D -m755 firmware/r09/private-archive.sh "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/private-archive"
           install -D -m644 firmware/r09/private-archive.lua "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/private-archive.lua"
+          install -D -m755 firmware/r09/lan-ipv4-only.sh "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/lan-ipv4-only"
+          install -D -m755 firmware/r09/stage-config.sh "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/stage-config"
+          for name in firewall-policy.lua firewall-stage.lua; do install -D -m644 "firmware/r09/$name" "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/$name"; done
       - name: Resolve final package policy and build flash candidate
         run: |
           set -euo pipefail
@@ -210,6 +216,14 @@ jobs:
           unsquashfs -cat "$root" usr/libexec/xvcore-r09/private-archive.lua > "$GITHUB_WORKSPACE/dist/private-archive.lua"
           cmp -s "$GITHUB_WORKSPACE/firmware/r09/private-archive.sh" "$GITHUB_WORKSPACE/dist/private-archive.sh"
           cmp -s "$GITHUB_WORKSPACE/firmware/r09/private-archive.lua" "$GITHUB_WORKSPACE/dist/private-archive.lua"
+          for name in stage-config lan-ipv4-only; do
+            unsquashfs -cat "$root" "usr/libexec/xvcore-r09/$name" > "$GITHUB_WORKSPACE/dist/$name.sh"
+            cmp -s "$GITHUB_WORKSPACE/firmware/r09/$name.sh" "$GITHUB_WORKSPACE/dist/$name.sh"
+          done
+          for name in firewall-policy.lua firewall-stage.lua; do
+            unsquashfs -cat "$root" "usr/libexec/xvcore-r09/$name" > "$GITHUB_WORKSPACE/dist/$name"
+            cmp -s "$GITHUB_WORKSPACE/firmware/r09/$name" "$GITHUB_WORKSPACE/dist/$name"
+          done
           unsquashfs -cat "$root" etc/init.d/uhttpd > "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
           grep -q '^START=50$' "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
           unsquashfs -cat "$root" etc/init.d/vless-node-curator > "$GITHUB_WORKSPACE/dist/curator-init.sh"

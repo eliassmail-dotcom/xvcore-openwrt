@@ -57,3 +57,18 @@ Limit: 8 MiB aggregate file bytes, preflight at least 59 MiB MemAvailable and
 locally under the owner's protected storage and transfer only via secure SSH.
 Invalid input removes only the newly created staging directory. This is not a
 live backup/restore or firmware installation command.
+
+## P0.3 staging and firewall merge (batch B)
+
+The approved R08 firewall delta is validated semantically against the stock
+R09 /rom firewall. Only the wwan zone membership, approved masquerade exception,
+four named rules and exact duplicate LAN-to-WAN forwarding are handled;
+package-managed PassWall includes are not imported. Any unknown change,
+ambiguous match or widened rule aborts. The original source is unchanged.
+Both config and delta directories are isolated; refuse live UCI changes
+because libuci retains its standard delta path. Use the same LAN IPv4-only
+policy script in staging and boot. Wireless is copied as-is (both SAE sections
+already have OCV disabled); r07-tx-stage is preserved verbatim. Actual fw4
+nft check must run before firewall reload in the transaction driver, followed
+by real path checks. Host policy fixtures do not prove native target UCI or
+fw4 integration. Restore execution remains gated pending batch C and D.
