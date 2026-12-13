@@ -30,7 +30,7 @@ durable(){ if [ "$dir" = /etc/xvcore-r09/restore/txn ]; then sync; fi; }
 exec 9>"$dir/state.lock"
 exec 8>"$dir/writer.lock"
 state() { cat "$dir/status" 2>/dev/null || :; }
-setstate() { printf "%s\n" "$1" >"$dir/status.$"; mv -f "$dir/status.$" "$dir/status"; durable; }
+setstate() { printf "%s\n" "$1" >"$dir/status.$$"; mv -f "$dir/status.$$" "$dir/status"; durable; }
 now() { read -r u rest </proc/uptime; printf "%s\n" "${u%%.*}"; }
 expired() {
   if [ "$profile" = r09 ]; then

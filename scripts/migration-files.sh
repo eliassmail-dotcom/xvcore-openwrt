@@ -56,7 +56,7 @@ fi
 durable(){ if [ "$dir" = /etc/xvcore-r09/restore/txn ]; then sync; fi; }
 step(){
   [ "$profile" = r09 ] || return 0
-  printf "%s\n" "$1" >"$dir/step.$"; mv -f "$dir/step.$" "$dir/step"; durable
+  printf "%s\n" "$1" >"$dir/step.$$"; mv -f "$dir/step.$$" "$dir/step"; durable
 }
 [ -f "$dir/plan" ] && [ ! -L "$dir/plan" ] || fail "missing plan"
 # Plan: F <path> = replace with staged file; S <path> = snapshot only regular file;
@@ -104,7 +104,7 @@ manifest(){
     checkpath "$path" "$base"
     x="$base/$path"
     if { [ "$mode" = T ] || [ "$mode" = R ]; } && [ -d "$x" ]; then
-      tree_manifest "$x" "$dir/tree.$"; sed "s|^|$path/|" "$dir/tree.$" >>"$out"; rm -f "$dir/tree.$"
+      tree_manifest "$x" "$dir/tree.$$"; sed "s|^|$path/|" "$dir/tree.$$" >>"$out"; rm -f "$dir/tree.$$"
     else
       [ ! -d "$x" ] || fail "unexpected directory: $path"
       if { [ "$mode" = T ] || [ "$mode" = R ]; } && [ -e "$x" ]; then fail "state tree must be directory"; fi
@@ -113,9 +113,9 @@ manifest(){
   done <"$dir/plan"
 }
 validate_plan(){
-  local mode path extra old; [ -s "$dir/plan" ] || fail "empty plan"; : >"$dir/paths.$"
+  local mode path extra old; [ -s "$dir/plan" ] || fail "empty plan"; : >"$dir/paths.$$"
   if [ "$profile" = r09 ]; then
-    r09_plan >"$dir/r09-plan.$"; cmp -s "$dir/r09-plan.$" "$dir/plan" || fail "R09 plan mismatch"; rm -f "$dir/r09-plan.$"
+    r09_plan >"$dir/r09-plan.$$"; cmp -s "$dir/r09-plan.$$" "$dir/plan" || fail "R09 plan mismatch"; rm -f "$dir/r09-plan.$$"
   fi
   while read -r mode path extra || [ -n "${mode:-}${path:-}${extra:-}" ]; do
     [ -z "${extra:-}" ] || fail "extra plan field"
@@ -151,7 +151,7 @@ r09_private_file(){
 }
 r09_state_tree(){
   local path; path="$1"
-  cat >"$dir/state-expected.$" <<'EOF'
+  cat >"$dir/state-expected.$$" <<'EOF'
 fallback-last
 last_run
 last_scope
@@ -161,11 +161,11 @@ r07-breaker
 r07-tx-stage
 state.tsv
 EOF
-  (cd "$path" && find . -mindepth 1 -print) >"$dir/state-actual-raw.$"
-  sed 's|^./||' "$dir/state-actual-raw.$" | sort >"$dir/state-actual.$"
-  cmp -s "$dir/state-expected.$" "$dir/state-actual.$" || fail "R09 Curator state allowlist mismatch"
-  while IFS= read -r name; do r09_private_file "$path/$name"; done <"$dir/state-expected.$"
-  rm -f "$dir/state-expected.$" "$dir/state-actual.$" "$dir/state-actual-raw.$"
+  (cd "$path" && find . -mindepth 1 -print) >"$dir/state-actual-raw.$$"
+  sed 's|^./||' "$dir/state-actual-raw.$$" | sort >"$dir/state-actual.$$"
+  cmp -s "$dir/state-expected.$$" "$dir/state-actual.$$" || fail "R09 Curator state allowlist mismatch"
+  while IFS= read -r name; do r09_private_file "$path/$name"; done <"$dir/state-expected.$$"
+  rm -f "$dir/state-expected.$$" "$dir/state-actual.$$" "$dir/state-actual-raw.$$"
 }
 check_payload(){
   local mode path extra
@@ -182,7 +182,7 @@ check_payload(){
       R)
         checkpath "$path" "$dir/payload"
         [ -d "$dir/payload/$path" ] && [ ! -L "$dir/payload/$path" ] || fail "missing replacement tree: $path"
-        tree_manifest "$dir/payload/$path" "$dir/tree.$"
+        tree_manifest "$dir/payload/$path" "$dir/tree.$$"
         if [ "$profile" = r09 ]; then r09_state_tree "$dir/payload/$path"; fi
         find "$dir/payload/$path" ! -type d -print >>"$dir/expected.$$"
         rm -f "$dir/tree.$$"
@@ -221,20 +221,20 @@ verify_restore(){
   for name in SEALED plan before.manifest services.sh service-baseline apply.sh restore.sh engine.sha256; do
     [ -f "$dir/$name" ] && [ ! -L "$dir/$name" ] || fail "missing or symlink restore input: $name"
   done
-  restore_seal >"$dir/check-seal.$" || fail "cannot calculate restore seal"
-  cmp -s "$dir/check-seal.$" "$dir/SEALED" || fail "restore seal corrupted"
-  rm -f "$dir/check-seal.$"
+  restore_seal >"$dir/check-seal.$$" || fail "cannot calculate restore seal"
+  cmp -s "$dir/check-seal.$$" "$dir/SEALED" || fail "restore seal corrupted"
+  rm -f "$dir/check-seal.$$"
   [ "$(engine_digest)" = "$(cat "$dir/engine.sha256")" ] || fail "engine changed"
   [ -d "$dir/before" ] && [ ! -L "$dir/before" ] || fail "missing or symlink snapshot"
-  manifest "$dir/before" "$dir/check.$"; cmp -s "$dir/check.$" "$dir/before.manifest" || fail "snapshot contents/metadata mismatch"; rm -f "$dir/check.$"
+  manifest "$dir/before" "$dir/check.$$"; cmp -s "$dir/check.$$" "$dir/before.manifest" || fail "snapshot contents/metadata mismatch"; rm -f "$dir/check.$$"
 }
 verify_payload(){
   [ -f "$dir/PAYLOAD-SEALED" ] && [ ! -L "$dir/PAYLOAD-SEALED" ] && [ -f "$dir/payload.manifest" ] && [ ! -L "$dir/payload.manifest" ] || fail "missing payload seal"
-  (cd "$dir" && sha256sum payload.manifest) >"$dir/check-seal.$" || fail "cannot calculate payload seal"
-  cmp -s "$dir/check-seal.$" "$dir/PAYLOAD-SEALED" || fail "payload seal corrupted"
-  rm -f "$dir/check-seal.$"
+  (cd "$dir" && sha256sum payload.manifest) >"$dir/check-seal.$$" || fail "cannot calculate payload seal"
+  cmp -s "$dir/check-seal.$$" "$dir/PAYLOAD-SEALED" || fail "payload seal corrupted"
+  rm -f "$dir/check-seal.$$"
   check_payload
-  payload_manifest "$dir/check.$"; cmp -s "$dir/check.$" "$dir/payload.manifest" || fail "payload mismatch"; rm -f "$dir/check.$"
+  payload_manifest "$dir/check.$$"; cmp -s "$dir/check.$$" "$dir/payload.manifest" || fail "payload mismatch"; rm -f "$dir/check.$$"
 }
 verify_seal(){ verify_restore; verify_payload; }
 # Service driver is supplied from actual device inventory. It runs synchronously,
