@@ -46,8 +46,9 @@ launch)
     data=$(du -sk "$stage" | awk '{print $1}')
     before=0
     for p in $paths; do
-        if [ -f "/$p" ]; then n=$(du -sk "/$p" | awk '{print $1}'); before=$((before+n)); fi
+        if [ -f "/$p" ]; then n=$(wc -c <"/$p"); before=$((before+((n+4095)/4096)*4+4)); fi
     done
+    if [ -d /etc/vless-node-curator ]; then n=$(du -sk /etc/vless-node-curator | awk '{print $1}'); before=$((before+n)); fi
     # Include persistent payload, before, temporary destination, journal/slack,
     # and rollback copies. Enforce an additional 10 MiB free overlay reserve.
     required=$((3*data+2*before+2048))
@@ -88,6 +89,7 @@ worker)
 boot)
     if [ ! -e "$txn" ] && [ ! -L "$txn" ]; then
         if "$self/startup-gate" passwall2 && private_dir "$base/cleanup-accepted"; then rm -rf "$base/cleanup-accepted"; sync; fi
+        if [ ! -e "$base/receipt" ] && private_dir "$base/cleanup-restored"; then rm -rf "$base/cleanup-restored"; sync; fi
         exit 0
     fi
     private_dir /etc/xvcore-r09 && private_dir "$base" && private_dir "$txn" || fail "unsafe recovery state"
@@ -108,6 +110,8 @@ cleanup-restored)
     exec 6>"$base/launch.lock"; flock -n 6 || fail "restore busy"
     case "$(status)" in restored) :;; "") [ ! -e "$txn/mutation-started" ] || fail "ambiguous transaction";; *) fail "not safe to clean";; esac
     [ ! -e "$base/receipt" ] || fail "unexpected receipt"
-    rm -rf "$txn"; sync;;
+    [ ! -e "$base/cleanup-restored" ] && [ ! -L "$base/cleanup-restored" ] || fail "cleanup collision"
+    mv "$txn" "$base/cleanup-restored"; sync
+    rm -rf "$base/cleanup-restored"; sync;;
 *) fail "usage: restore launch|status|cleanup-restored|boot";;
 esac

@@ -5,6 +5,7 @@ local function main()
  local policy=dofile(mod)
  local function read(dir,delta)
   local c=uci.cursor(dir,delta)
+  assert(c:set_conf2dir(dir))
   assert(c:load("firewall"))
   local rows={}
   assert(c:foreach("firewall",nil,function(s) rows[#rows+1]=s end))

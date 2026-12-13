@@ -4,6 +4,8 @@
 set -eu
 umask 077
 [ "$#" = 2 ] && [ "$(id -u)" = 0 ] || exit 64
-self=/usr/libexec/xvcore-r09
-sh "$self/validate-payload" "$1" "$2" >/dev/null
+self=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+validator="$self/validate-payload"
+[ -f "$validator" ] || validator="$self/validate-payload.sh"
+sh "$validator" "$1" "$2" >/dev/null
 tar -C "$1" -czf - etc/dropbear/authorized_keys etc/dropbear/dropbear_ed25519_host_key etc/dropbear/dropbear_rsa_host_key

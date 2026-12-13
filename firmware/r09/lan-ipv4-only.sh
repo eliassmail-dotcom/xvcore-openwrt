@@ -14,8 +14,9 @@ elif [ "$#" -eq 3 ] && [ "$1" = --staging ]; then
     case "$UCI_CONFIG_DIR:$UCI_SAVE_DIR" in /tmp/xvcore-r09-stage-*/etc/config:/tmp/xvcore-r09-stage-*/delta) ;; *) exit 64;; esac
     base=${UCI_CONFIG_DIR%/etc/config}
     [ "$UCI_SAVE_DIR" = "$base/delta" ] && [ -d "$UCI_CONFIG_DIR" ] && [ -d "$UCI_SAVE_DIR" ] || exit 64
-    [ -z "$(uci changes)" ] || exit 65
-    uc() { command uci -c "$UCI_CONFIG_DIR" -P "$UCI_SAVE_DIR" "$@"; }
+    if [ -d /etc/config ]; then changes=$(uci changes) || exit 65; [ -z "$changes" ] || exit 65; fi
+    for p in /tmp/.uci/* /tmp/run/rpcd/uci-*/*; do [ ! -e "$p" ] || [ ! -s "$p" ] || exit 65; done
+    uc() { command uci -c "$UCI_CONFIG_DIR" -C "$UCI_CONFIG_DIR" -P "$UCI_SAVE_DIR" "$@"; }
 else exit 64; fi
 [ "$(uc -q get dhcp.lan)" = dhcp ]
 [ "$(uc -q get dhcp.lan.interface)" = lan ]

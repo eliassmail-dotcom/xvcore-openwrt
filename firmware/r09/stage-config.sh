@@ -11,12 +11,14 @@ case "${stage#/tmp/xvcore-r09-stage-}" in ''|*[!A-Za-z0-9]*) fail "invalid stagi
 self=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 [ ! -e "$stage" ] && [ ! -L "$stage" ] || fail "staging path exists"
 [ -f /rom/etc/config/firewall ] && [ ! -L /rom/etc/config/firewall ] || fail "stock firewall missing"
-[ -z "$(uci changes)" ] || fail "live UCI deltas present"
+changes=$(uci changes) || fail "cannot inspect live UCI deltas"
+[ -z "$changes" ] || fail "live UCI deltas present"
 # libuci's default delta path remains in its search list even with -P.
 # Refuse staging if there are any nonempty live delta files.
 if [ -d /tmp/.uci ]; then
     for p in /tmp/.uci/*; do [ ! -e "$p" ] || [ ! -s "$p" ] || fail "live UCI deltas present"; done
 fi
+for p in /tmp/run/rpcd/uci-*/*; do [ ! -e "$p" ] || [ ! -s "$p" ] || fail "RPCD UCI deltas present"; done
 sh "$self/validate-payload" "$payload" "$digest"
 mem=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
 bytes=$(du -sk "$payload" | awk '{print $1}')
@@ -39,11 +41,14 @@ done
 # Parse all system/app config files in the isolated cursor, not the live one.
 UCI_CONFIG_DIR="$stage/etc/config"; UCI_SAVE_DIR="$stage/delta"
 for p in "$UCI_CONFIG_DIR"/*; do
-    uci -c "$UCI_CONFIG_DIR" -P "$UCI_SAVE_DIR" show "${p##*/}" >/dev/null 2>&1 || fail "invalid UCI configuration"
+    uci -c "$UCI_CONFIG_DIR" -C "$UCI_CONFIG_DIR" -P "$UCI_SAVE_DIR" show "${p##*/}" >/dev/null 2>&1 || fail "invalid UCI configuration"
 done
 sh "$self/lan-ipv4-only" --staging "$UCI_CONFIG_DIR" "$UCI_SAVE_DIR"
 lua "$self/firewall-stage.lua" "$stage" "$self/firewall-policy.lua"
-[ -z "$(uci changes)" ] || fail "live UCI changed during staging"
+sh "$self/staged-fw4-check" "$UCI_CONFIG_DIR" "$UCI_SAVE_DIR" || fail "staged firewall check"
+changes=$(uci changes) || fail "cannot inspect live UCI deltas"
+[ -z "$changes" ] || fail "live UCI changed during staging"
+for p in /tmp/.uci/* /tmp/run/rpcd/uci-*/*; do [ ! -e "$p" ] || [ ! -s "$p" ] || fail "live UCI changed during staging"; done
 sh "$self/validate-payload" "$payload" "$digest" >/dev/null
 # Result uses the exact same 30 paths, but transformed DHCP and firewall
 # are sealed independently. Do not copy source/delta dirs into transaction.

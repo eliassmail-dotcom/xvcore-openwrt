@@ -119,3 +119,14 @@ record peak persistent transaction size and minimum free/RAM. Cleanup after
 acceptance atomically retires the transaction before deleting private copies.
 Target physical power interruption and actual network data path remain
 independent acceptance gates, not inferred from host fixtures.
+
+Additional native isolation: pin both confdir and conf2dir (-c/-C or native
+set_conf2dir), plus separate delta dir, refuse CLI/RPCD live deltas. A
+private fw4 module copy replaces the exact cursor constructor for staged
+render with a sentinel; nft -c checks the rendered rules without applying
+anything. Repeat fw4 check before live activation. Target native fw4 check
+must be exercised independently. Host fault harness kills pinned libuci at
+its actual commit rename boundary before/after; original staging input is
+untouched, incomplete derivative has no manifest. Bootstrap tar file list
+is tested, and rootfs is scanned for SSH state, private restore state and
+unchanged stock shadow (shadow contents never published).

@@ -43,8 +43,8 @@ config rule
  option target 'ACCEPT'
 EOF
 cp "$stage/etc/config/firewall" "$stage/source/firewall"
-srcuci(){ uci -c "$stage/source" -P "$stage/source-delta" "$@"; }
-dstuci(){ uci -c "$stage/etc/config" -P "$stage/delta" "$@"; }
+srcuci(){ uci -c "$stage/source" -C "$stage/source" -P "$stage/source-delta" "$@"; }
+dstuci(){ uci -c "$stage/etc/config" -C "$stage/etc/config" -P "$stage/delta" "$@"; }
 srcuci add_list 'firewall.@zone[1].network=wwan'
 srcuci add_list 'firewall.@zone[1].masq_dest=!192.168.0.0/24'
 srcuci commit firewall
@@ -117,4 +117,41 @@ test "$(dstuci get dhcp.lan.dhcpv6)" = disabled
 cp "$stage/etc/config/dhcp" "$work/dhcp"
 sh "$repo/firmware/r09/lan-ipv4-only.sh" --staging "$stage/etc/config" "$stage/delta"
 cmp -s "$work/dhcp" "$stage/etc/config/dhcp"
-echo "R09 pinned native UCI staging/merge PASS"
+# Interrupt the actual pinned libuci commit immediately before and after rename.
+cat >"$work/commit-fault.c" <<'EOF'
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdlib.h>
+#include <string.h>
+#include <signal.h>
+#include <unistd.h>
+int rename(const char *old, const char *new) {
+    int (*real_rename)(const char*, const char*) = dlsym(RTLD_NEXT, "rename");
+    const char *target = getenv("R09_FAULT_DEST"), *mode = getenv("R09_FAULT_MODE");
+    if (target && mode && strcmp(target,new)==0) {
+        if (strcmp(mode,"before")==0) kill(getpid(), SIGKILL);
+        int rc=real_rename(old,new);
+        if (rc==0 && strcmp(mode,"after")==0) kill(getpid(), SIGKILL);
+        return rc;
+    }
+    return real_rename(old,new);
+}
+EOF
+cc -shared -fPIC "$work/commit-fault.c" -ldl -o "$work/commit-fault.so"
+cp "$stage/etc/config/dhcp" "$work/stable-dhcp"
+for phase in before after; do
+    mkdir -p "$work/$phase/config" "$work/$phase/delta"
+    cp "$work/stable-dhcp" "$work/$phase/config/dhcp"
+    uci -c "$work/$phase/config" -C "$work/$phase/config" -P "$work/$phase/delta" set dhcp.lan.ra=server
+    set +e
+    R09_FAULT_DEST="$work/$phase/config/dhcp" R09_FAULT_MODE="$phase" LD_PRELOAD="$work/commit-fault.so" \
+      uci -c "$work/$phase/config" -C "$work/$phase/config" -P "$work/$phase/delta" commit dhcp
+    rc=$?
+    set -e
+    test "$rc" = 137
+    cmp -s "$work/stable-dhcp" "$stage/etc/config/dhcp"
+    test ! -f "$work/$phase/SHA256SUMS"
+    if [ "$phase" = before ]; then cmp -s "$work/stable-dhcp" "$work/$phase/config/dhcp"
+    else grep -q "option ra 'server'" "$work/$phase/config/dhcp"; fi
+done
+echo "R09 pinned native UCI staging/merge/interrupted commit PASS"

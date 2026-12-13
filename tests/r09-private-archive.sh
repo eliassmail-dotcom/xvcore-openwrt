@@ -17,6 +17,10 @@ for p in $paths; do printf 'synthetic\000binary\nfixture\n' >"$src/$p"; done
 for p in $paths; do (cd "$src" && sha256sum "$p") >>"$src/SHA256SUMS"; done
 digest=$(sha256sum "$src/SHA256SUMS"); digest=${digest%% *}
 sh "$archive" pack "$src" "$digest" >"$work/ok"
+sh "$base/firmware/r09/ssh-bootstrap.sh" "$src" "$digest" >"$work/bootstrap.tar.gz"
+printf "%s\n" etc/dropbear/authorized_keys etc/dropbear/dropbear_ed25519_host_key etc/dropbear/dropbear_rsa_host_key >"$work/bootstrap.expected"
+tar -tzf "$work/bootstrap.tar.gz" >"$work/bootstrap.actual"
+cmp -s "$work/bootstrap.expected" "$work/bootstrap.actual"
 sh "$archive" unpack "$dst" "$digest" <"$work/ok"
 for p in $paths SHA256SUMS; do cmp -s "$src/$p" "$dst/$p"; done
 # Existing staging root must not be overwritten.
