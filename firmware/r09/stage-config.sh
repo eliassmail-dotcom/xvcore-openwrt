@@ -11,6 +11,8 @@ case "${stage#/tmp/xvcore-r09-stage-}" in ''|*[!A-Za-z0-9]*) fail "invalid stagi
 self=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 [ ! -e "$stage" ] && [ ! -L "$stage" ] || fail "staging path exists"
 [ -f /rom/etc/config/firewall ] && [ ! -L /rom/etc/config/firewall ] || fail "stock firewall missing"
+board=$(ubus call system board 2>/dev/null) || fail "board identity unavailable"
+[ "$(printf '%s' "$board" | jsonfilter -e '@.board_name')" = xiaomi,mi-router-ax3000t ] && [ "$(printf '%s' "$board" | jsonfilter -e '@.release.version')" = 25.12.6 ] || fail "incompatible target board/release"
 changes=$(uci changes) || fail "cannot inspect live UCI deltas"
 [ -z "$changes" ] || fail "live UCI deltas present"
 # libuci's default delta path remains in its search list even with -P.
@@ -42,6 +44,12 @@ done
 UCI_CONFIG_DIR="$stage/etc/config"; UCI_SAVE_DIR="$stage/delta"
 for p in "$UCI_CONFIG_DIR"/*; do
     uci -c "$UCI_CONFIG_DIR" -C "$UCI_CONFIG_DIR" -P "$UCI_SAVE_DIR" show "${p##*/}" >/dev/null 2>&1 || fail "invalid UCI configuration"
+done
+for name in ubootenv ubihealthd; do
+    uci -c "$UCI_CONFIG_DIR" -C "$UCI_CONFIG_DIR" -P "$UCI_SAVE_DIR" export "$name" >"$stage/board-staged" 2>/dev/null || fail "invalid board config"
+    uci export "$name" >"$stage/board-current" 2>/dev/null || fail "missing current board config"
+    cmp -s "$stage/board-staged" "$stage/board-current" || fail "board-specific config conflict"
+    rm -f "$stage/board-staged" "$stage/board-current"
 done
 sh "$self/lan-ipv4-only" --staging "$UCI_CONFIG_DIR" "$UCI_SAVE_DIR"
 lua "$self/firewall-stage.lua" "$stage" "$self/firewall-policy.lua"

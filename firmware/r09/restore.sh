@@ -13,6 +13,7 @@ ensure_dir(){ if [ ! -e "$1" ] && [ ! -L "$1" ]; then mkdir -m 700 "$1"; fi; pri
 status(){ cat "$txn/status" 2>/dev/null || :; }
 receipt(){
     [ "$(status)" = accepted ] || fail "transaction not accepted"
+    sh "$txn/engine.sh" verify-accepted "$txn" / >/dev/null || fail "accepted transaction seal"
     [ -f "$txn/service-baseline" ] && [ -f "$txn/restore-verified" ] || fail "acceptance evidence missing"
     [ "$(cat "$txn/restore-verified")" = "$(cat "$txn/service-baseline") $(cat "$txn/boot-id")" ] || fail "acceptance evidence mismatch"
     cp "$txn/service-baseline" "$base/receipt.new"
@@ -34,6 +35,8 @@ launch)
     stage=$2; digest=$3
     sh "$self/validate-payload" "$stage" "$digest"
     case "$stage" in /tmp/xvcore-r09-stage-*) ;; *) fail "not a derived staging root";; esac
+    board=$(ubus call system board 2>/dev/null) || fail "board identity unavailable"
+    [ "$(printf '%s' "$board" | jsonfilter -e '@.board_name')" = xiaomi,mi-router-ax3000t ] && [ "$(printf '%s' "$board" | jsonfilter -e '@.release.version')" = 25.12.6 ] || fail "incompatible target board/release"
     ensure_dir /etc/xvcore-r09; ensure_dir "$base"
     [ ! -L "$base/launch.lock" ] || fail "unsafe lock"
     exec 6>"$base/launch.lock"; flock -n 6 || fail "restore already running"
@@ -67,6 +70,7 @@ launch)
     cp "$self/migration-files" "$txn/engine.sh"; cp "$self/services" "$txn/services.sh"
     id=$(cat /proc/sys/kernel/random/uuid)
     printf 'R09-RESTORE-1 %s %s\n' "$id" "$digest" >"$txn/service-baseline"
+    printf 'schema=1\nsource_contract=R08\ntarget=R09\nboard=xiaomi,mi-router-ax3000t\nrelease=25.12.6\nprofile=stock\nstaged_sha256=%s\n' "$digest" >"$txn/contract"
     sh "$txn/engine.sh" --r09-plan >"$txn/plan"
     for op in apply restore; do printf '#!/bin/sh\nexec /bin/sh "%s/engine.sh" %s "%s" /\n' "$txn" "$op" "$txn" >"$txn/$op.sh"; done
     sh "$txn/engine.sh" prepare "$txn" /

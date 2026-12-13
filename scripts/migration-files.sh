@@ -234,7 +234,7 @@ payload_manifest(){
 # Independent restore and install seals. The restore path must never read payload.
 # Fixed filenames, no sha256sum -c on a potentially changed path list.
 restore_seal(){
-  (cd "$dir" && sha256sum plan before.manifest services.sh service-baseline apply.sh restore.sh engine.sha256)
+  (cd "$dir" && if [ "$profile" = r09 ]; then sha256sum plan before.manifest services.sh service-baseline apply.sh restore.sh engine.sha256 contract; else sha256sum plan before.manifest services.sh service-baseline apply.sh restore.sh engine.sha256; fi)
 }
 engine_digest(){ sha256sum "$0" | awk '{print $1}'; }
 verify_restore(){
@@ -242,6 +242,7 @@ verify_restore(){
   for name in SEALED plan before.manifest services.sh service-baseline apply.sh restore.sh engine.sha256; do
     [ -f "$dir/$name" ] && [ ! -L "$dir/$name" ] || fail "missing or symlink restore input: $name"
   done
+  if [ "$profile" = r09 ]; then filemeta "$dir/contract" >/dev/null; fi
   restore_seal >"$dir/check-seal.$$" || fail "cannot calculate restore seal"
   cmp -s "$dir/check-seal.$$" "$dir/SEALED" || fail "restore seal corrupted"
   rm -f "$dir/check-seal.$$"
@@ -374,6 +375,11 @@ restore)
     done <"$dir/plan"
   fi
   manifest "$prefix" "$dir/check.$$"; cmp -s "$dir/check.$$" "$dir/before.manifest" || fail "restored files differ"; rm -f "$dir/check.$$"
-  step rollback-files-verified; durable; driver start-old; driver verify-old; step rollback-health-verified; durable;;
+  step rollback-files-verified; durable
+  if [ "$profile" = r08 ] || [ -e "$dir/mutation-started" ]; then driver start-old; fi
+  driver verify-old; step rollback-health-verified; durable;;
+verify-accepted)
+  [ "$profile" = r09 ] && [ "$(cat "$dir/status")" = accepted ] || fail "not accepted"
+  verify_restore;;
 *) exit 64;;
 esac

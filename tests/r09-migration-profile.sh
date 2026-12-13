@@ -26,6 +26,7 @@ for scenario in normal accepted reboot partial extra missing plan; do
   test "$(wc -l <"$dir/plan")" -eq 23
   cp "$engine" "$dir/engine.sh"
   printf fixture >"$dir/service-baseline"
+  printf fixture >"$dir/contract"
   cat >"$dir/services.sh" <<'EOF'
 #!/bin/sh
 set -eu

@@ -105,9 +105,13 @@ no_private(){
     ! pgrep -f '[p]asswall2/(subscribe[.]lua|rule_update[.]lua|app[.]sh)' >/dev/null 2>&1
 }
 quiescent(){
-    ! "$self/startup-gate" passwall2 && no_private &&
-    [ -z "$(uci changes)" ] &&
-    [ ! -e /etc/vless-node-curator/tx-pending ]
+    ! "$self/startup-gate" passwall2 && no_private || return 1
+    local changes p
+    changes=$(uci changes) && [ -z "$changes" ] || return 1
+    for p in /tmp/.uci/* /tmp/run/rpcd/uci-*/*; do [ ! -e "$p" ] || [ ! -s "$p" ] || return 1; done
+    # A new Curator tx may have been interrupted after the restore started.
+    # After all new writers stop, the sealed before state is authoritative.
+    [ "$(cat "$txn/status" 2>/dev/null || :)" = restoring ] || [ ! -e /etc/vless-node-curator/tx-pending ]
 }
 stop_private(){
     revoke
@@ -126,7 +130,9 @@ network_apply(){
     bounded 30 wifi reload || return 1
     wait_for 30 network_ready || return 1
     bounded 30 fw4 check && bounded 30 /etc/init.d/firewall reload &&
-    bounded 30 /etc/init.d/dnsmasq restart && bounded 30 /etc/init.d/odhcpd restart
+    bounded 30 /etc/init.d/dnsmasq restart && bounded 30 /etc/init.d/odhcpd restart &&
+    bounded 30 /etc/init.d/system reload && bounded 30 /etc/init.d/rpcd restart &&
+    bounded 30 /etc/init.d/dropbear restart
 }
 enable_start(){
     bounded 30 "/etc/init.d/$1" enable && bounded 120 "/etc/init.d/$1" start
@@ -170,7 +176,9 @@ start-old)
     if [ "${R09_BOOT_RECOVERY:-0}" != 1 ]; then
         bounded 30 fw4 check && bounded 30 /etc/init.d/network reload &&
         bounded 30 wifi reload && bounded 30 /etc/init.d/firewall reload &&
-        bounded 30 /etc/init.d/dnsmasq restart && bounded 30 /etc/init.d/odhcpd restart || fail "baseline network restore"
+        bounded 30 /etc/init.d/dnsmasq restart && bounded 30 /etc/init.d/odhcpd restart &&
+        bounded 30 /etc/init.d/system reload && bounded 30 /etc/init.d/rpcd restart &&
+        bounded 30 /etc/init.d/dropbear restart || fail "baseline network restore"
     fi;;
 verify-old)
     ! "$self/startup-gate" passwall2 && no_private || fail "private gate not closed"

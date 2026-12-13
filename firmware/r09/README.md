@@ -130,3 +130,11 @@ its actual commit rename boundary before/after; original staging input is
 untouched, incomplete derivative has no manifest. Bootstrap tar file list
 is tested, and rootfs is scanned for SSH state, private restore state and
 unchanged stock shadow (shadow contents never published).
+
+Restore also checks exact target board/release and compares the two board-specific
+UCI packages (ubootenv/ubihealthd) against fresh target semantics before writing;
+no bootloader/NAND operations. The source contract, target/profile and derived
+SHA are sealed with the journal. Rollback may replace newly created Curator
+state after all writers have stopped; unknown UCI deltas fail closed. No-op
+rollback does not reload services when no mutation occurred. Accepted receipt
+is finalized only after revalidating the independent transaction seal.

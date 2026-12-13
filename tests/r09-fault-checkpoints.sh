@@ -30,6 +30,7 @@ while IFS= read -r fault; do
     for p in $paths; do printf original >"$root/$p"; printf restored >"$dir/payload/$p"; done
     cp "$work/plan" "$dir/plan"; cp "$engine" "$dir/engine.sh"
     printf fixture >"$dir/service-baseline"
+  printf fixture >"$dir/contract"
     cat >"$dir/services.sh" <<'EOF'
 #!/bin/sh
 set -eu
