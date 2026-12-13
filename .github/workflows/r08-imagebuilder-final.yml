@@ -50,8 +50,15 @@ jobs:
             run_id="$(jq -r '.id' <<< "$run")"
             if [ "$status" = completed ]; then
               if [ "$conclusion" = success ]; then
+                sdk_sha="$(jq -r '.head_sha' <<< "$run")"
+                if [ "$sdk_sha" != "$GITHUB_SHA" ]; then
+                  # Reuse an SDK only for a strictly final-workflow-only descendant.
+                  test -z "$expected_sha"
+                  gh api "repos/$GITHUB_REPOSITORY/compare/$sdk_sha...$GITHUB_SHA" |
+                    jq -e '.status == "ahead" and (.files | length == 1 and .[0].filename == ".github/workflows/r08-imagebuilder-final.yml" and .[0].status == "modified")' >/dev/null
+                fi
                 echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
-                echo "head_sha=$(jq -r '.head_sha' <<< "$run")" >> "$GITHUB_OUTPUT"
+                echo "head_sha=$sdk_sha" >> "$GITHUB_OUTPUT"
                 exit 0
               fi
               echo "SDK run $run_id completed with conclusion=$conclusion" >&2
@@ -112,6 +119,20 @@ jobs:
           echo "$hash  $binary" | sha256sum -c -
           test "$(stat -c %s "$binary")" = "$(jq -r .core.bytes firmware/package-policy.json)"
           install -m755 "$binary" "$RUNNER_TEMP/files/usr/bin/xvcore"
+          # PassWall2 generates its config at install/first boot; bake a
+          # minimal disabled UCI config into the image for safe pre-restore boot.
+          mkdir -p "$RUNNER_TEMP/files/etc/config"
+          cat > "$RUNNER_TEMP/files/etc/config/passwall2" <<'UCI'
+          config global
+            option enabled '0'
+
+          config global_delay
+            option start_daemon '0'
+
+          config global_app
+            option sing_box_file '/usr/bin/xvcore'
+          UCI
+          chmod 0644 "$RUNNER_TEMP/files/etc/config/passwall2"
           cat > "$RUNNER_TEMP/files/etc/uci-defaults/98-r08-disable-private-services" <<'SH'
           rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator
           exit 0
@@ -193,6 +214,7 @@ jobs:
             echo "root_payload_bytes=$(stat -c %s "$root")"
             echo "kernel_payload_bytes=$(stat -c %s "$kernel")"
             echo "image_sha256=$(sha256sum "$img" | cut -d' ' -f1)"
+            echo "final_head_sha=$GITHUB_SHA"
             echo "sdk_run_id=${{ steps.sdk.outputs.run_id }}"
             echo "sdk_head_sha=${{ steps.sdk.outputs.head_sha }}"
           } | tee "$GITHUB_WORKSPACE/dist/size-report.txt"
