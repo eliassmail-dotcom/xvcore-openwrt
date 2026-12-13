@@ -24,3 +24,15 @@ restore-complete lifecycle; private inventory and firewall merge;
 signed firmware OTA verification/preflight; recovery/failure tests; independent
 GLM review; actual device acceptance and explicit owner GO. No live operations
 are authorized. Existing R08 stays installed.
+
+## P0: IPv4-only LAN defaults (field regression)
+
+Derive /etc/config/dhcp from the actual stock package-produced rootfs, change
+only the named LAN DHCP section (RA and DHCPv6 disabled, remove stale RA flags
+and SLAAC option), and verify byte equality in the final SquashFS. Upstream
+OpenWrt v25.12.6 odhcpd.defaults can set RA/DHCPv6 to server on first boot;
+the late 99-r09-lan-ipv4-only uci-defaults guard reapplies the policy. Full
+restore must separately call/verify this policy before activating networking
+and private-dependent services (P0.3–P0.5, not implemented by this candidate).
+No kernel IPv6 disablement or changes to other DHCP interfaces. Target RA
+packet/route and client data-path verification remain mandatory.

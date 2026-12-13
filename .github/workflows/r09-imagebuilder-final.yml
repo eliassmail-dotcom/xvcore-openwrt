@@ -41,10 +41,12 @@ jobs:
           # Refuse reuse after any SDK/package-source change. R09 P0 is a FILES overlay only.
           git fetch --no-tags origin "$baseline"
           git merge-base --is-ancestor "$baseline" HEAD
-          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
+          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "head_sha=$sdk_sha" >> "$GITHUB_OUTPUT"
           python3 tests/r09-mdns.py
+          python3 tests/r09-dhcp.py
+          sh -n firmware/r09/lan-ipv4-only.sh
       - uses: actions/download-artifact@v4
         with:
           name: r08-sdk-package-evidence
@@ -119,6 +121,7 @@ jobs:
         run: |
           set -euo pipefail
           install -D -m755 firmware/r09/mdns-repeater.init "$RUNNER_TEMP/files/etc/init.d/mdns-repeater"
+          install -D -m755 firmware/r09/lan-ipv4-only.sh "$RUNNER_TEMP/files/etc/uci-defaults/99-r09-lan-ipv4-only"
       - name: Resolve final package policy and build flash candidate
         run: |
           set -euo pipefail
@@ -144,6 +147,19 @@ jobs:
           assert {'xvcore','luci-app-passwall2','luci-app-xvcore','luci-i18n-passwall2-ru','vless-node-curator','geoview','tcping','chinadns-ng'} <= names
           print('Final package manifest PASS:',len(names),'packages;',len(p['required_final']),'required')
           PY
+          # Derive the DHCP overlay from the actual package-produced rootfs,
+          # not a guessed or private configuration. Preserve every non-LAN option.
+          make image PROFILE="$profile" PACKAGES="$packages" FILES="$RUNNER_TEMP/files" BIN_DIR="$RUNNER_TEMP/dhcp-base-output"
+          mapfile -t base_images < <(find "$RUNNER_TEMP/dhcp-base-output" -maxdepth 1 -type f -name '*xiaomi_mi-router-ax3000t-squashfs-sysupgrade.bin')
+          test "${#base_images[@]}" = 1
+          mkdir -p "$RUNNER_TEMP/dhcp-base-unpacked"
+          tar -xf "${base_images[0]}" -C "$RUNNER_TEMP/dhcp-base-unpacked"
+          base_root="$(find "$RUNNER_TEMP/dhcp-base-unpacked" -type f -name root)"
+          test -f "$base_root"
+          unsquashfs -cat "$base_root" etc/config/dhcp > "$RUNNER_TEMP/dhcp-stock"
+          python3 "$GITHUB_WORKSPACE/tests/r09-dhcp.py" patch "$RUNNER_TEMP/dhcp-stock" "$RUNNER_TEMP/files/etc/config/dhcp"
+          chmod 0644 "$RUNNER_TEMP/files/etc/config/dhcp"
+          python3 "$GITHUB_WORKSPACE/tests/r09-dhcp.py" verify "$RUNNER_TEMP/files/etc/config/dhcp"
           make image PROFILE="$profile" PACKAGES="$packages" FILES="$RUNNER_TEMP/files" BIN_DIR="$RUNNER_TEMP/output"
           mapfile -t images < <(find "$RUNNER_TEMP/output" -maxdepth 1 -type f -name '*xiaomi_mi-router-ax3000t-squashfs-sysupgrade.bin')
           test "${#images[@]}" = 1
@@ -175,6 +191,12 @@ jobs:
           grep -q '^START=50$' "$GITHUB_WORKSPACE/dist/mdns-init.sh"
           cmp -s "$GITHUB_WORKSPACE/firmware/r09/mdns-repeater.init" "$GITHUB_WORKSPACE/dist/mdns-init.sh"
           python3 "$GITHUB_WORKSPACE/tests/r09-mdns.py" "$GITHUB_WORKSPACE/dist/mdns-init.sh"
+          unsquashfs -cat "$root" etc/config/dhcp > "$GITHUB_WORKSPACE/dist/dhcp-default-config"
+          cmp -s "$RUNNER_TEMP/files/etc/config/dhcp" "$GITHUB_WORKSPACE/dist/dhcp-default-config"
+          python3 "$GITHUB_WORKSPACE/tests/r09-dhcp.py" verify "$GITHUB_WORKSPACE/dist/dhcp-default-config"
+          unsquashfs -cat "$root" etc/uci-defaults/99-r09-lan-ipv4-only > "$GITHUB_WORKSPACE/dist/lan-ipv4-only-firstboot.sh"
+          cmp -s "$GITHUB_WORKSPACE/firmware/r09/lan-ipv4-only.sh" "$GITHUB_WORKSPACE/dist/lan-ipv4-only-firstboot.sh"
+          sh -n "$GITHUB_WORKSPACE/dist/lan-ipv4-only-firstboot.sh"
           unsquashfs -cat "$root" etc/init.d/uhttpd > "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
           grep -q '^START=50$' "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
           unsquashfs -cat "$root" etc/init.d/vless-node-curator > "$GITHUB_WORKSPACE/dist/curator-init.sh"
