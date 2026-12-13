@@ -54,9 +54,30 @@ if [ "$dir" = /etc/xvcore-r09/restore/txn ]; then
   done
 fi
 durable(){ if [ "$dir" = /etc/xvcore-r09/restore/txn ]; then sync; fi; }
+metrics(){
+  [ "$profile" = r09 ] || return 0
+  local used free mem old_peak old_free old_mem fs
+  fs="$dir"; [ "$root" != / ] || fs=/overlay
+  used=$(du -sk "$dir" | awk '{print $1}')
+  free=$(df -k "$fs" | awk 'END {print $4}')
+  mem=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+  old_peak=0; old_free=$free; old_mem=$mem
+  if [ -f "$dir/metrics" ]; then
+    old_peak=$(awk -F= '$1=="peak_txn_kib"{print $2}' "$dir/metrics")
+    old_free=$(awk -F= '$1=="min_free_kib"{print $2}' "$dir/metrics")
+    old_mem=$(awk -F= '$1=="min_mem_kib"{print $2}' "$dir/metrics")
+  fi
+  [ "$used" -ge "$old_peak" ] || used=$old_peak
+  [ "$free" -le "$old_free" ] || free=$old_free
+  [ "$mem" -le "$old_mem" ] || mem=$old_mem
+  printf 'peak_txn_kib=%s\nmin_free_kib=%s\nmin_mem_kib=%s\n' "$used" "$free" "$mem" >"$dir/metrics.$$"
+  mv -f "$dir/metrics.$$" "$dir/metrics"
+}
 step(){
   [ "$profile" = r09 ] || return 0
-  printf "%s\n" "$1" >"$dir/step.$$"; mv -f "$dir/step.$$" "$dir/step"; durable
+  printf "%s\n" "$1" >"$dir/step.$$"; mv -f "$dir/step.$$" "$dir/step"; metrics; durable
+  # Only synthetic roots can inject process death. Never enabled on /.
+  if [ "$root" != / ] && [ "$op" = apply ] && [ -f "$dir/fault-at" ] && [ "$(cat "$dir/fault-at")" = "$1" ]; then kill -KILL "$$"; fi
 }
 [ -f "$dir/plan" ] && [ ! -L "$dir/plan" ] || fail "missing plan"
 # Plan: F <path> = replace with staged file; S <path> = snapshot only regular file;
@@ -277,7 +298,11 @@ install_one(){
     return
   fi
   cp -a "$src" "$tmp" || fail "copy failed"
-  if [ "$kind" = T ] || [ "$kind" = R ]; then rm -rf "$dst"; else [ ! -d "$dst" ] || fail "unexpected directory"; fi
+  if [ "$op" = apply ] && [ "$profile" = r09 ]; then step "install-temp-ready:${dst#"$prefix"/}"; fi
+  if [ "$kind" = T ] || [ "$kind" = R ]; then
+    rm -rf "$dst"
+    if [ "$op" = apply ] && [ "$profile" = r09 ]; then step "install-tree-removed:${dst#"$prefix"/}"; fi
+  else [ ! -d "$dst" ] || fail "unexpected directory"; fi
   mv -f "$tmp" "$dst" || fail "rename failed"
 }
 assert_driver(){ [ -f "$dir/services.sh" ] && [ ! -L "$dir/services.sh" ] && [ -f "$dir/service-baseline" ] && [ ! -L "$dir/service-baseline" ] || fail "missing actual service driver/baseline"; }
@@ -300,7 +325,7 @@ prepare)
   engine_digest >"$dir/engine.sha256"
   restore_seal >"$dir/SEALED"
   (cd "$dir" && sha256sum payload.manifest > PAYLOAD-SEALED)
-  verify_seal; check_budget; durable; echo "SNAPSHOT VERIFIED";;
+  verify_seal; check_budget; metrics; durable; echo "SNAPSHOT VERIFIED";;
 verify) verify_seal; driver quiescent; manifest "$prefix" "$dir/check.$$"; cmp -s "$dir/check.$$" "$dir/before.manifest" || fail "live baseline changed"; rm -f "$dir/check.$$";;
 apply)
   [ "$(cat "$dir/status")" = writing ] || fail "apply only via watchdog write"

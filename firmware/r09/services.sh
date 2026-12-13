@@ -138,7 +138,7 @@ stop) stop_private || fail "private service stop";;
 start-new)
     [ "$(cat "$txn/step")" = services-intent ] || fail "restore data not verified"
     # Same exact policy used in image and staging. Check before any network or service activation.
-    sh "$self/lan-ipv4-only" >/dev/null 2>&1 && ipv4_policy || fail "IPv4-only policy"
+    sh "$self/lan-ipv4-only" --verify >/dev/null 2>&1 && ipv4_policy || fail "IPv4-only policy"
     bounded 30 fw4 check || fail "firewall validation"
     phase network
     marker restore-verified "$(cat "$txn/service-baseline") $(cat /proc/sys/kernel/random/boot_id)"

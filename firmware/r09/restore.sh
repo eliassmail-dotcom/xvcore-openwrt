@@ -23,7 +23,10 @@ cleanup_accepted(){
     [ "$(status)" = accepted ] && [ -f "$base/receipt" ] && cmp -s "$base/receipt" "$txn/service-baseline" || fail "cleanup gate"
     # Keep only numeric peak accounting and the accepted receipt, never private backups.
     [ ! -f "$txn/budget" ] || cp "$txn/budget" "$base/last-budget"
-    rm -rf "$txn"; sync
+    [ ! -f "$txn/metrics" ] || cp "$txn/metrics" "$base/last-metrics"
+    [ ! -e "$base/cleanup-accepted" ] && [ ! -L "$base/cleanup-accepted" ] || fail "cleanup collision"
+    mv "$txn" "$base/cleanup-accepted"; sync
+    rm -rf "$base/cleanup-accepted"; sync
 }
 case "${1:-}" in
 launch)
@@ -83,7 +86,10 @@ worker)
     cleanup_accepted
     echo "R09 restore accepted";;
 boot)
-    [ ! -e "$txn" ] && [ ! -L "$txn" ] && exit 0
+    if [ ! -e "$txn" ] && [ ! -L "$txn" ]; then
+        if "$self/startup-gate" passwall2 && private_dir "$base/cleanup-accepted"; then rm -rf "$base/cleanup-accepted"; sync; fi
+        exit 0
+    fi
     private_dir /etc/xvcore-r09 && private_dir "$base" && private_dir "$txn" || fail "unsafe recovery state"
     case "$(status)" in
       accepted) receipt; cleanup_accepted;;

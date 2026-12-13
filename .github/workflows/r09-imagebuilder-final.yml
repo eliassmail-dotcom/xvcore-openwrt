@@ -41,7 +41,7 @@ jobs:
           # Refuse reuse after any SDK/package-source change. R09 P0 is a FILES overlay only.
           git fetch --no-tags origin "$baseline"
           git merge-base --is-ancestor "$baseline" HEAD
-          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh","firmware/r09/stage-config.sh","firmware/r09/firewall-policy.lua","firmware/r09/firewall-stage.lua","tests/r09-firewall.lua","scripts/migration-files.sh","scripts/migration-watchdog.sh","tests/r09-migration-profile.sh","firmware/r09/startup-gate.sh","firmware/r09/services.sh","firmware/r09/restore.sh","firmware/r09/restore.init","firmware/r09/patch-startup.py","tests/r09-startup-gate.sh",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
+          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh","firmware/r09/stage-config.sh","firmware/r09/firewall-policy.lua","firmware/r09/firewall-stage.lua","tests/r09-firewall.lua","scripts/migration-files.sh","scripts/migration-watchdog.sh","tests/r09-migration-profile.sh","firmware/r09/startup-gate.sh","firmware/r09/services.sh","firmware/r09/restore.sh","firmware/r09/restore.init","firmware/r09/patch-startup.py","tests/r09-startup-gate.sh","firmware/r09/capture.sh","firmware/r09/ssh-bootstrap.sh","tests/r09-native-uci.sh","tests/r09-fault-checkpoints.sh",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "head_sha=$sdk_sha" >> "$GITHUB_OUTPUT"
           python3 tests/r09-mdns.py
@@ -77,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y build-essential gawk gettext libncurses-dev zlib1g-dev zstd rsync unzip file squashfs-tools python3 binutils lua5.1
+          sudo apt-get install -y build-essential gawk gettext libncurses-dev zlib1g-dev zstd rsync unzip file squashfs-tools python3 binutils lua5.1 cmake libjson-c-dev liblua5.1-0-dev pkg-config
           sudo sh tests/r09-private-archive.sh
           lua5.1 tests/r09-firewall.lua firmware/r09/firewall-policy.lua
           sh -n firmware/r09/stage-config.sh
@@ -85,6 +85,10 @@ jobs:
           sudo sh scripts/test-migration-files.sh
           sudo sh tests/r09-migration-profile.sh
           sudo sh tests/r09-startup-gate.sh
+          sudo sh tests/r09-fault-checkpoints.sh
+          bash tests/r09-native-uci.sh
+          sh -n firmware/r09/capture.sh
+          sh -n firmware/r09/ssh-bootstrap.sh
           for name in startup-gate services restore; do sh -n "firmware/r09/$name.sh"; done
           sh -n firmware/r09/restore.init
           name="$(jq -r .imagebuilder.name firmware/package-policy.json)"
@@ -141,7 +145,7 @@ jobs:
           install -D -m755 firmware/r09/stage-config.sh "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/stage-config"
           install -D -m755 scripts/migration-files.sh "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/migration-files"
           install -D -m755 scripts/migration-watchdog.sh "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/migration-watchdog"
-          for name in startup-gate services restore; do install -D -m755 "firmware/r09/$name.sh" "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/$name"; done
+          for name in startup-gate services restore capture ssh-bootstrap; do install -D -m755 "firmware/r09/$name.sh" "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/$name"; done
           install -D -m755 firmware/r09/restore.init "$RUNNER_TEMP/files/etc/init.d/xvcore-r09-restore"
           mkdir -p "$RUNNER_TEMP/files/etc/rc.d"
           ln -s ../init.d/xvcore-r09-restore "$RUNNER_TEMP/files/etc/rc.d/S12xvcore-r09-restore"
@@ -228,7 +232,7 @@ jobs:
             cmp -s "$RUNNER_TEMP/files/$name" "$RUNNER_TEMP/gated-check"
             sh -n "$RUNNER_TEMP/gated-check"
           done
-          for name in startup-gate services restore; do
+          for name in startup-gate services restore capture ssh-bootstrap; do
             unsquashfs -cat "$root" "usr/libexec/xvcore-r09/$name" > "$GITHUB_WORKSPACE/dist/$name.sh"
             cmp -s "$GITHUB_WORKSPACE/firmware/r09/$name.sh" "$GITHUB_WORKSPACE/dist/$name.sh"
           done

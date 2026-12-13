@@ -103,3 +103,19 @@ include R07 topology/pool, HTTPS file identity and handshake, IGMP membership,
 DNS, and YouTube HTTP; independent actual certificate fingerprint, cross-network
 mDNS and client path verification remain target gates. This is still an offline
 candidate until fault-injection and target acceptance, not a flash authorization.
+
+## Batch D: capture, native UCI and fault-injection gates
+
+Local capture uses nonblocking Curator/PassWall/subscription writer locks,
+rejects pending transaction/UCI deltas, double-hashes the exact source
+under the locks, and writes private 0700/0600 staging only. The SSH bootstrap
+stream contains only authorized_keys and both original host keys. Both
+streams must remain in protected local storage; no GitHub uploads. The host
+CI builds pinned native libuci/libubox, exercises the actual Lua adapter,
+checks idempotent merge/conflict and staged IPv4-only settings. Fixture-only
+SIGKILL hooks cover each file intent, temp-copy, replacement, completion and
+service checkpoint; recovery must reproduce every before file. Metrics
+record peak persistent transaction size and minimum free/RAM. Cleanup after
+acceptance atomically retires the transaction before deleting private copies.
+Target physical power interruption and actual network data path remain
+independent acceptance gates, not inferred from host fixtures.

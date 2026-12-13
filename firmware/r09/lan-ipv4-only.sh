@@ -3,7 +3,11 @@
 # Runs after upstream odhcpd.defaults (which may enable RA on static LAN).
 set -eu
 # Staging uses explicit isolated config and delta directories. No live UCI writes.
+verify_only=0
 if [ "$#" -eq 0 ]; then
+    uc() { command uci "$@"; }
+elif [ "$#" -eq 1 ] && [ "$1" = --verify ]; then
+    verify_only=1
     uc() { command uci "$@"; }
 elif [ "$#" -eq 3 ] && [ "$1" = --staging ]; then
     UCI_CONFIG_DIR=$2; UCI_SAVE_DIR=$3
@@ -15,6 +19,8 @@ elif [ "$#" -eq 3 ] && [ "$1" = --staging ]; then
 else exit 64; fi
 [ "$(uc -q get dhcp.lan)" = dhcp ]
 [ "$(uc -q get dhcp.lan.interface)" = lan ]
+if [ "$(uc -q get dhcp.lan.ra || :)" = disabled ] && [ "$(uc -q get dhcp.lan.dhcpv6 || :)" = disabled ] && ! uc -q get dhcp.lan.ra_slaac >/dev/null && ! uc -q get dhcp.lan.ra_flags >/dev/null; then exit 0; fi
+[ "$verify_only" = 0 ] || exit 1
 uc set dhcp.lan.ra=disabled
 uc set dhcp.lan.dhcpv6=disabled
 for opt in ra_slaac ra_flags; do
