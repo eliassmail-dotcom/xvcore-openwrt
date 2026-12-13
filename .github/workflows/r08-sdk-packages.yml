@@ -97,10 +97,10 @@ jobs:
           core_src="$RUNNER_TEMP/openwrt-core"
           git clone --filter=blob:none --no-checkout --depth 1 --branch v25.12.6 https://github.com/openwrt/openwrt.git "$core_src"
           git -C "$core_src" sparse-checkout init --cone
-          git -C "$core_src" sparse-checkout set package/utils/lua package/utils/ucode package/libs/libmd package/libs/libjson-c package/libs/libnl-tiny package/libs/mbedtls package/libs/libubox package/system/uci package/system/ubus
+          git -C "$core_src" sparse-checkout set package/utils/lua package/utils/ucode package/libs/libmd package/libs/libjson-c package/libs/libnl-tiny package/libs/mbedtls package/libs/libubox package/system/uci package/system/ubus package/network/utils/iwinfo
           git -C "$core_src" checkout --detach 64900e756efa667774214f9c6b17c113222e01f7
           test "$(git -C "$core_src" rev-parse HEAD)" = 64900e756efa667774214f9c6b17c113222e01f7
-          mkdir -p "$sdk/package/utils" "$sdk/package/libs"
+          mkdir -p "$sdk/package/utils" "$sdk/package/libs" "$sdk/package/network/utils"
           cp -a "$core_src/package/utils/lua" "$sdk/package/utils/"
           cp -a "$core_src/package/utils/ucode" "$sdk/package/utils/"
           cp -a "$core_src/package/libs/libmd" "$sdk/package/libs/"
@@ -111,6 +111,7 @@ jobs:
           mkdir -p "$sdk/package/system"
           cp -a "$core_src/package/system/uci" "$sdk/package/system/"
           cp -a "$core_src/package/system/ubus" "$sdk/package/system/"
+          cp -a "$core_src/package/network/utils/iwinfo" "$sdk/package/network/utils/"
       - name: Compile real APKs for target SDK
         run: |
           set -euxo pipefail
@@ -314,6 +315,21 @@ jobs:
           test -f "$target_staging/usr/include/ubus_common.h"
           test -f "$target_staging/usr/include/ubusmsg.h"
           test -f "$target_staging/usr/lib/libubus.so"
+          # rpcd-mod-luci needs the target iwinfo development header and library.
+          # Restore the exact OpenWrt 25.12.6 recipe; the published SDK omits this core package.
+          python3 - "$sdk/package/network/utils/iwinfo/Makefile" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          assert "PKG_SOURCE_VERSION:=66bdd1a071895d91babc9b9228bb84626bbce226" in s
+          assert "PKG_MIRROR_HASH:=e58dab2e33c52b0c217134e81b3ba5376b7a3b57dc1885edf62826573d9f6292" in s
+          old = "$(PROJECT_GIT)/project/iwinfo.git"
+          assert old in s, "unexpected iwinfo source URL in pinned 25.12.6 recipe"
+          p.write_text(s.replace(old, "https://github.com/openwrt/iwinfo.git"))
+          PY
+          make -j2 V=s package/network/utils/iwinfo/compile
+          test -f "$target_staging/usr/include/iwinfo.h"
+          test -f "$target_staging/usr/lib/libiwinfo.so"
           make -j2 V=s package/utils/ucode/compile
           test -f "$target_staging/usr/include/ucode/module.h"
           test -f "$target_staging/usr/lib/libucode.so"
