@@ -72,3 +72,16 @@ already have OCV disabled); r07-tx-stage is preserved verbatim. Actual fw4
 nft check must run before firewall reload in the transaction driver, followed
 by real path checks. Host policy fixtures do not prove native target UCI or
 fw4 integration. Restore execution remains gated pending batch C and D.
+
+## Batch C1: durable transaction foundation
+
+The existing R08 engine/watchdog retain the original fixture profile. R09
+adds an exact ordered 23-entry plan (30 files including the dedicated
+8-file state tree), private persistent path /etc/xvcore-r09/restore/txn,
+independent before/payload seals, aggregate resource preflight, durable
+per-file intent/completion, boot-ID-aware expiration and explicit recovery.
+Rollback revokes the startup permit and stops new services before restoring
+verified before files. Old driver compatibility is maintained for R08.
+Host tests simulate partial writes, old boot identity and idempotent recovery;
+physical power interruption, production services and boot integration remain
+open. No production restore is permitted by this intermediate image.
