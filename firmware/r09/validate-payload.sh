@@ -43,8 +43,13 @@ EOF
 [ "$#" -eq 2 ] || fail "usage: validate-payload ROOT TRUSTED_MANIFEST_SHA256"
 root=$1
 digest=$2
-case "$root" in /tmp/xvcore-r09-payload-*|/etc/xvcore-r09/restore/payload) ;; *) fail "unexpected staging root";; esac
-case "$root" in /tmp/*) case "${root#/tmp/xvcore-r09-payload-}" in ''|*[!A-Za-z0-9]*) fail "invalid staging root";; esac;; esac
+case "$root" in
+/tmp/xvcore-r09-payload-*) suffix="${root#/tmp/xvcore-r09-payload-}";;
+/tmp/xvcore-r09-stage-*) suffix="${root#/tmp/xvcore-r09-stage-}";;
+/etc/xvcore-r09/restore/payload) suffix=persistent;;
+*) fail "unexpected staging root";;
+esac
+case "$suffix" in ''|*[!A-Za-z0-9]*) fail "invalid staging root";; esac
 case "$digest" in ''|*[!0-9a-f]*) fail "invalid manifest digest";; esac
 [ "${#digest}" -eq 64 ] || fail "invalid manifest digest"
 [ "$(id -u)" = 0 ] || fail "root required"

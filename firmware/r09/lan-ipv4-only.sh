@@ -25,5 +25,5 @@ done
 uc commit dhcp
 [ "$(uc -q get dhcp.lan.ra)" = disabled ]
 [ "$(uc -q get dhcp.lan.dhcpv6)" = disabled ]
-! uc -q get dhcp.lan.ra_slaac >/dev/null
-! uc -q get dhcp.lan.ra_flags >/dev/null
+if uc -q get dhcp.lan.ra_slaac >/dev/null; then exit 1; fi
+if uc -q get dhcp.lan.ra_flags >/dev/null; then exit 1; fi

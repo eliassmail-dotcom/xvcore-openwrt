@@ -1,0 +1,6 @@
+#!/bin/sh /etc/rc.common
+# Early synchronous recovery; no long-running daemon or automatic firmware write.
+START=12
+start() {
+    /usr/libexec/xvcore-r09/restore boot >/dev/null 2>&1 || logger -t xvcore-r09 "restore recovery failed; private services remain gated"
+}

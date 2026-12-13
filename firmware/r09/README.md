@@ -85,3 +85,21 @@ verified before files. Old driver compatibility is maintained for R08.
 Host tests simulate partial writes, old boot identity and idempotent recovery;
 physical power interruption, production services and boot integration remain
 open. No production restore is permitted by this intermediate image.
+
+## Batch C2: production restore lifecycle
+
+The one-shot restore controller uses the existing sealed transaction engine,
+checks SSH bootstrap continuity and aggregate peak overlay before mutation,
+and starts a detached worker so network reload does not abort migration.
+Private service startup is admitted only by a current-boot restore-verified
+record and ordered activation phase, or an accepted persistent receipt.
+Early S12 recovery rolls back incomplete transactions before normal startup;
+no automatic firmware/NAND operations. An accepted restore clears local
+transaction copies only after a durable receipt; a failed/rolled-back
+transaction requires explicit cleanup. The permanent IPv4-only helper is
+reused before network activation. Network readiness requires distinct actual
+LAN/WWAN devices, IPv4 addresses and WWAN default route. Runtime checks
+include R07 topology/pool, HTTPS file identity and handshake, IGMP membership,
+DNS, and YouTube HTTP; independent actual certificate fingerprint, cross-network
+mDNS and client path verification remain target gates. This is still an offline
+candidate until fault-injection and target acceptance, not a flash authorization.
