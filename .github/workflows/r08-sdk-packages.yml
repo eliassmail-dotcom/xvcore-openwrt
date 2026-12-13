@@ -351,72 +351,8 @@ jobs:
           make -j2 V=s package/feeds/luci/ucode-mod-lua/compile
           # coreutils configures with libcap even when only a subset of applets
           # is selected; explicitly stage both unconditional configure prerequisites.
-          grep -Eq '^CONFIG_PACKAGE_libcap=[my]          make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
-          make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
-          # Do not run package/index in the stripped SDK: its recursive index target
-          # expands the full target package catalogue (including unrelated kmods).
-          # The final ImageBuilder builds its own local APK index from the 8 candidates.
-      - name: Collect APK candidates and provenance
-        run: |
-          set -euxo pipefail
-          sdk="$RUNNER_TEMP/sdk"
-          mkdir -p dist-sdk/apks
-          for name in xvcore luci-app-passwall2 luci-app-xvcore vless-node-curator geoview tcping chinadns-ng; do
-            mapfile -t found < <(find "$sdk/bin" -type f -name "$name-[0-9]*.apk")
-            test "${#found[@]}" = 1
-            cp "${found[0]}" dist-sdk/apks/
-          done
-          find "$sdk/bin" -type f -name 'luci-i18n-passwall2-ru-*.apk' -exec cp {} dist-sdk/apks/ \;
-          test -n "$(find dist-sdk/apks -name 'luci-i18n-passwall2-ru-*.apk' -print -quit)"
-          # Verify the packaged staging tree retains exact candidate bytes.
-          mapfile -t core_files < <(find "$sdk/build_dir" -type f -path '*/xvcore/usr/bin/xvcore')
-          test "${#core_files[@]}" -ge 1
-          hash=$(jq -r .core.sha256 firmware/package-policy.json)
-          for file in "${core_files[@]}"; do echo "$hash  $file" | sha256sum -c -; done
-          cp packaging/feeds.lock firmware/package-policy.json curator/source.lock curator/MANIFEST.tsv dist-sdk/
-          cp "$sdk/.config" dist-sdk/sdk.config
-          printf '%s\n' 'NON-DEPLOYABLE PACKAGE CANDIDATES: Curator source pinned and packaged; private config restore and live acceptance pending' > dist-sdk/STATUS
-          (cd dist-sdk && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: r08-sdk-package-evidence
-          path: dist-sdk/
-          if-no-files-found: warn
- .config
-          grep -Eq '^CONFIG_PACKAGE_libgmp=[my]          make -j2 V=s package/xv/xvcore/compile package/xv/luci-app-passwall2/compile package/xv/luci-app-xvcore/compile package/xv/vless-node-curator/compile
-          make -j2 V=s package/geoview/compile package/tcping/compile package/chinadns-ng/compile
-          # Do not run package/index in the stripped SDK: its recursive index target
-          # expands the full target package catalogue (including unrelated kmods).
-          # The final ImageBuilder builds its own local APK index from the 8 candidates.
-      - name: Collect APK candidates and provenance
-        run: |
-          set -euxo pipefail
-          sdk="$RUNNER_TEMP/sdk"
-          mkdir -p dist-sdk/apks
-          for name in xvcore luci-app-passwall2 luci-app-xvcore vless-node-curator geoview tcping chinadns-ng; do
-            mapfile -t found < <(find "$sdk/bin" -type f -name "$name-[0-9]*.apk")
-            test "${#found[@]}" = 1
-            cp "${found[0]}" dist-sdk/apks/
-          done
-          find "$sdk/bin" -type f -name 'luci-i18n-passwall2-ru-*.apk' -exec cp {} dist-sdk/apks/ \;
-          test -n "$(find dist-sdk/apks -name 'luci-i18n-passwall2-ru-*.apk' -print -quit)"
-          # Verify the packaged staging tree retains exact candidate bytes.
-          mapfile -t core_files < <(find "$sdk/build_dir" -type f -path '*/xvcore/usr/bin/xvcore')
-          test "${#core_files[@]}" -ge 1
-          hash=$(jq -r .core.sha256 firmware/package-policy.json)
-          for file in "${core_files[@]}"; do echo "$hash  $file" | sha256sum -c -; done
-          cp packaging/feeds.lock firmware/package-policy.json curator/source.lock curator/MANIFEST.tsv dist-sdk/
-          cp "$sdk/.config" dist-sdk/sdk.config
-          printf '%s\n' 'NON-DEPLOYABLE PACKAGE CANDIDATES: Curator source pinned and packaged; private config restore and live acceptance pending' > dist-sdk/STATUS
-          (cd dist-sdk && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: r08-sdk-package-evidence
-          path: dist-sdk/
-          if-no-files-found: warn
- .config
+          grep -Eq '^CONFIG_PACKAGE_libcap=[my]$' .config
+          grep -Eq '^CONFIG_PACKAGE_libgmp=[my]$' .config
           make -j2 V=s package/libs/libcap/compile package/libs/gmp/compile
           test -f "$target_staging/usr/include/sys/capability.h"
           test -e "$target_staging/usr/lib/libcap.so"
