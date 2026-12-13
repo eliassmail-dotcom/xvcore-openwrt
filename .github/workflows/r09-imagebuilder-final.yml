@@ -25,6 +25,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: Verify pinned accepted R08 SDK and R09 overlay-only delta
         id: sdk
         run: |
@@ -170,7 +172,9 @@ jobs:
           unsquashfs -cat "$root" etc/init.d/boot > "$GITHUB_WORKSPACE/dist/boot-init.sh"
           grep -q '^START=10$' "$GITHUB_WORKSPACE/dist/boot-init.sh"
           unsquashfs -cat "$root" etc/init.d/mdns-repeater > "$GITHUB_WORKSPACE/dist/mdns-init.sh"
-          grep -q '^START=50
+          grep -q '^START=50$' "$GITHUB_WORKSPACE/dist/mdns-init.sh"
+          cmp -s "$GITHUB_WORKSPACE/firmware/r09/mdns-repeater.init" "$GITHUB_WORKSPACE/dist/mdns-init.sh"
+          python3 "$GITHUB_WORKSPACE/tests/r09-mdns.py" "$GITHUB_WORKSPACE/dist/mdns-init.sh"
           unsquashfs -cat "$root" etc/init.d/uhttpd > "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
           grep -q '^START=50$' "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
           unsquashfs -cat "$root" etc/init.d/vless-node-curator > "$GITHUB_WORKSPACE/dist/curator-init.sh"
@@ -205,44 +209,5 @@ jobs:
         if: always()
         with:
           name: r09-p0-offline-image-candidate
-          path: dist/
-          if-no-files-found: warn
- "$GITHUB_WORKSPACE/dist/mdns-init.sh"
-          cmp -s firmware/r09/mdns-repeater.init "$GITHUB_WORKSPACE/dist/mdns-init.sh"
-          python3 tests/r09-mdns.py "$GITHUB_WORKSPACE/dist/mdns-init.sh"
-          unsquashfs -cat "$root" etc/init.d/uhttpd > "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
-          grep -q '^START=50$' "$GITHUB_WORKSPACE/dist/uhttpd-init.sh"
-          unsquashfs -cat "$root" etc/init.d/vless-node-curator > "$GITHUB_WORKSPACE/dist/curator-init.sh"
-          grep -q '^START=99$' "$GITHUB_WORKSPACE/dist/curator-init.sh"
-          grep -q '^STOP=10$' "$GITHUB_WORKSPACE/dist/curator-init.sh"
-          unsquashfs -cat "$root" etc/config/vless-node-curator > "$GITHUB_WORKSPACE/dist/curator-default-config"
-          grep -q "option enabled '0'" "$GITHUB_WORKSPACE/dist/curator-default-config"
-          ! grep -Eq '^[[:space:]]*option (tv_mac|upstream_gateway|exclude_substrings)' "$GITHUB_WORKSPACE/dist/curator-default-config"
-          unsquashfs -cat "$root" etc/config/passwall2 > "$GITHUB_WORKSPACE/dist/passwall-default-config"
-          grep -q "option enabled '0'" "$GITHUB_WORKSPACE/dist/passwall-default-config"
-          grep -q "option start_daemon '0'" "$GITHUB_WORKSPACE/dist/passwall-default-config"
-          grep -q "option sing_box_file '/usr/bin/xvcore'" "$GITHUB_WORKSPACE/dist/passwall-default-config"
-          unsquashfs -cat "$root" etc/uci-defaults/98-r08-disable-private-services > "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
-          grep -q 'rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator' "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
-          if unsquashfs -cat "$root" etc/uhttpd.crt >/dev/null 2>&1; then echo "Unexpected private certificate in image"; exit 1; fi
-          if unsquashfs -cat "$root" etc/uhttpd.key >/dev/null 2>&1; then echo "Unexpected private key in image"; exit 1; fi
-          {
-            echo "status=FLASH_CANDIDATE_PENDING_GLM_AND_OWNER_GO"
-            echo "image_bytes=$(stat -c %s "$img")"
-            echo "root_payload_bytes=$(stat -c %s "$root")"
-            echo "kernel_payload_bytes=$(stat -c %s "$kernel")"
-            echo "image_sha256=$(sha256sum "$img" | cut -d' ' -f1)"
-            echo "final_head_sha=$GITHUB_SHA"
-            echo "sdk_run_id=${{ steps.sdk.outputs.run_id }}"
-            echo "sdk_head_sha=${{ steps.sdk.outputs.head_sha }}"
-          } | tee "$GITHUB_WORKSPACE/dist/size-report.txt"
-          cp "$img" "$GITHUB_WORKSPACE/dist/"
-          cp "$policy" "$GITHUB_WORKSPACE/dist/"
-          cp "$RUNNER_TEMP/core/ARTIFACT-SHA256.txt" "$GITHUB_WORKSPACE/dist/core-artifact-SHA256.txt"
-          cat "$GITHUB_WORKSPACE/dist/size-report.txt" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: r08-final-imagebuilder-candidate
           path: dist/
           if-no-files-found: warn
