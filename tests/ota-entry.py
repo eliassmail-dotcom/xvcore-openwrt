@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Root-only host chroot fixture: exact production entry scripts, real usign.
+Board, MTD geometry and free space are synthetic, not device acceptance.
+No production keys or host /etc, /rom, /overlay access from the fixture.
+"""
+import hashlib
+import importlib.util
+import os
+import pathlib
+import re
+import shutil
+import stat
+import subprocess
+import tempfile
+
+repo=pathlib.Path(__file__).resolve().parents[1]
+src=repo/"firmware/ota"
+spec=importlib.util.spec_from_file_location("manifest",src/"manifest.py")
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+assert os.geteuid()==0
+os.umask(0o077)
+
+with tempfile.TemporaryDirectory() as tmp:
+    work=pathlib.Path(tmp)
+    root=work/"root";root.mkdir()
+    def put(path,data,mode=0o600):
+        p=root/path.lstrip("/")
+        p.parent.mkdir(parents=True,exist_ok=True)
+        p.write_bytes(data if isinstance(data,bytes) else data.encode())
+        p.chmod(mode);return p
+    def binary(name,dest):
+        source=pathlib.Path(shutil.which(name)).resolve()
+        target=root/dest.lstrip("/")
+        target.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(source,target)
+        deps=subprocess.check_output(["ldd",str(source)],text=True)
+        assert "not found" not in deps
+        for line in deps.splitlines():
+            for lib in re.findall(r"(/[^\s]+)\s+\(",line):
+                p=root/lib.lstrip("/")
+                p.parent.mkdir(parents=True,exist_ok=True)
+                shutil.copy2(lib,p)
+    for name in ("sh","id","wc","mktemp","rm","sed","cat","sha256sum","awk","ls","flock","sync","mv"):
+        binary(name,"/bin/"+name)
+    binary("lua5.1","/usr/bin/lua")
+    binary("usign","/rom/usr/bin/usign")
+    for path in ("tmp","dev","proc","overlay","etc/xvcore-ota"):
+        (root/path).mkdir(parents=True,exist_ok=True)
+    (root/"tmp").chmod(0o1777)
+    os.mknod(root/"dev/null",stat.S_IFCHR|0o666,os.makedev(1,3))
+    # Stub only the actual hardware evidence boundary.
+    put("/usr/bin/ubus","#!/bin/sh\nprintf '{}\\n'\n",0o755)
+    put("/usr/bin/jsonfilter","#!/bin/sh\ncase \"$2\" in\n'@.board_name') cat /tmp/board;;\n'@.release.target') echo mediatek/filogic;;\n'@.release.version') echo 25.12.6;;\n*) exit 1;;\nesac\n",0o755)
+    put("/usr/bin/df","#!/bin/sh\nprintf 'Filesystem 1K-blocks Used Available Use%% Mounted on\\nfixture 50000 1000 49000 2%% /overlay\\n'\n",0o755)
+    put("/tmp/board","xiaomi,mi-router-ax3000t\n")
+    geometry='dev:    size   erasesize  name\nmtd8: 02200000 00020000 "ubi_kernel"\nmtd9: 04e00000 00020000 "ubi"\n'
+    put("/proc/mtd",geometry)
+    for name in ("verify","verify-envelope","check","state"):
+        put("/rom/usr/libexec/xvcore-ota/"+name,(src/(name+".sh")).read_bytes(),0o755)
+    for name in ("manifest.lua","manifest-cli.lua"):
+        put("/rom/usr/libexec/xvcore-ota/"+name,(src/name).read_bytes(),0o644)
+    for name in ("release","wrong"):
+        subprocess.run(["usign","-G","-p",str(work/(name+".pub")),"-s",str(work/(name+".sec"))],check=True)
+    def signed(n,old,tag,key="release"):
+        rel="R"+str(n).zfill(2);commit=tag*40;data=("synthetic image "+rel).encode()
+        digest=hashlib.sha256(data).hexdigest()
+        fields=dict(m.FIXED,channel="production",status="approved",release_id=rel,release_seq=str(n),
+                    source_builds=old,target_build=rel+"-"+commit,openwrt_release="25.12.6",
+                    core_sha256="c"*64,image_bytes=str(len(data)),image_sha256=digest,source_commit=commit,
+                    ci_run_id="123",artifact_id="456",evidence_sha256="d"*64,
+                    image_key=m.PREFIX+rel+"-"+str(n)+"-"+digest+"/sysupgrade.bin")
+        raw=m.encode(fields)
+        (work/"manifest").write_bytes(raw)
+        subprocess.run(["usign","-S","-s",str(work/(key+".sec")),"-m",str(work/"manifest"),"-x",str(work/"sig")],check=True)
+        return fields,m.envelope(raw,(work/"sig").read_bytes()),data,hashlib.sha256(raw).hexdigest()
+    a,env_a,img_a,sha_a=signed(9,"R08-"+"f"*40,"a")
+    b,env_b,img_b,sha_b=signed(10,a["target_build"],"b")
+    c,env_c,img_c,sha_c=signed(11,a["target_build"],"e")
+    state=root/"etc/xvcore-ota/state"
+    def identity(channel,seq):
+        put("/rom/usr/share/xvcore/firmware-identity",a["target_build"]+" "+str(seq)+" "+channel+"\n",0o644)
+    def check(env,image=None,ok=True):
+        put("/tmp/latest",env)
+        args=["chroot",str(root),"/bin/sh","/rom/usr/libexec/xvcore-ota/check","/tmp/latest"]
+        if image is not None:
+            put("/tmp/image",image);args.append("/tmp/image")
+        r=subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+        assert (r.returncode==0)==ok,(r.returncode,r.stdout,r.stderr)
+        return r.stdout
+    identity("candidate",0)
+    check(env_b,img_b,False)
+    put("/rom/usr/share/xvcore/firmware-keys/release.pub",(work/"release.pub").read_bytes(),0o644)
+    check(env_b,img_b,False)
+    identity("production",9)
+    check(env_b,img_b,False)  # missing enrollment state
+    # Offline state is created only from a verified production envelope and image.
+    (work/"boot-envelope").write_bytes(env_a);(work/"boot-image").write_bytes(img_a)
+    boot=["python3",str(src/"manifest.py"),"bootstrap-state",str(work/"boot-envelope"),
+          str(work/"release.pub"),str(work/"boot-image"),str(state)]
+    subprocess.run(boot,check=True)
+    assert state.read_text()=="R09-OTA-STATE-1 9 "+sha_a+"\n"
+    assert stat.S_IMODE(state.stat().st_mode)==0o600
+    assert subprocess.run(boot,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode!=0
+    assert check(env_a,img_a).splitlines()[0]==b"installed"
+    assert check(env_b,img_b).splitlines()[0]==b"update"
+    assert state.read_text()=="R09-OTA-STATE-1 10 "+sha_b+"\n"
+    check(env_b,img_b)
+    check(env_a,img_a,False)
+    _,equiv,eqimg,_=signed(10,a["target_build"],"c")
+    check(equiv,eqimg,False)
+    check(env_c,b"wrong image",False)
+    check(env_c,b"x"*len(img_c),False)
+    assert state.read_text()=="R09-OTA-STATE-1 10 "+sha_b+"\n"
+    _,bad,bi,_=signed(11,a["target_build"],"e","wrong")
+    check(bad,bi,False)
+    put("/tmp/board","wrong-board\n");check(env_c,img_c,False)
+    put("/tmp/board","xiaomi,mi-router-ax3000t\n")
+    put("/proc/mtd",geometry.replace("04e00000","03000000"));check(env_c,img_c,False)
+    put("/proc/mtd",geometry)
+    assert check(env_c,img_c).splitlines()[0]==b"update"
+    assert state.read_text()=="R09-OTA-STATE-1 11 "+sha_c+"\n"
+    state.unlink();check(env_c,img_c,False)
+print("P1.1 D exact production entry / isolated chroot / bootstrap-state PASS")
