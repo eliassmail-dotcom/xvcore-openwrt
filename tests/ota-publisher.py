@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory() as td:
     rules={x["Sid"]:x for x in pol["Statement"]}
     assert rules["DenyUnconditionalLatest"]["Condition"]=={"Null":{"s3:if-match":"true","s3:if-none-match":"true"}}
     assert rules["DenyNonCreateReleaseWrite"]["Condition"]=={"Null":{"s3:if-none-match":"true"}}
-    assert "s3:PutBucketVersioning" in rules["DenyPublisherBucketMutations"]["Action"]
+    assert {"s3:PutBucketVersioning","s3:PutBucketPolicy","s3:DeleteBucketPolicy","s3:DeleteBucket"} <= set(rules["DenyPublisherBucketMutations"]["Action"])
     assert "s3:ListBucket" in rules["DenyUnscopedListing"]["Action"]
     assert rules["PublicReadFirmwareOnly"]["Action"]=="s3:GetObject"
     for field,value in (("origin","https://example.invalid"),("bucket","ios-ota"),

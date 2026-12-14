@@ -29,6 +29,7 @@ jobs:
           python3 tests/ota-manifest.py
           python3 tests/ota-target.py
           python3 tests/ota-publisher.py
+          python3 tests/ota-publication.py
           sudo sh tests/ota-state.sh
           sudo env "PATH=$PATH" python3 tests/ota-entry.py
           sudo sh tests/r09-migration-profile.sh
