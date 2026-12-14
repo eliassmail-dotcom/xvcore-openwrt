@@ -81,6 +81,8 @@ with tempfile.TemporaryDirectory() as td:
     assert not {"s3:PutBucketPolicy","s3:DeleteBucketPolicy","s3:DeleteBucket"} & set(rules["DenyPublisherBucketMutations"]["Action"])
     assert "s3:ListBucket" in rules["DenyUnscopedListing"]["Action"]
     assert rules["PublicReadFirmwareOnly"]["Action"]=="s3:GetObject"
+    assert rules["DenyPublisherOtherListing"]["Condition"]=={"StringNotEqualsIfExists":{"s3:prefix":p.LATEST}}
+    assert rules["DenyPublisherOtherListing"]["Effect"]=="Deny"
     for field,value in (("origin","https://example.invalid"),("bucket","ios-ota"),
                         ("versioning","Suspended"),("public_key_sha256","0"*64),
                         ("minimum_seq","10"),("publisher_id",e["owner_id"])):

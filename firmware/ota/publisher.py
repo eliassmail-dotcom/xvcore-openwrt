@@ -101,6 +101,9 @@ def policy(e):
          "Resource":[latest,releases]},
         {"Sid":"PublisherReadWriteFirmwareOnly","Effect":"Allow","Principal":publisher,
          "Action":["s3:GetObject","s3:PutObject"],"Resource":[latest,releases]},
+        {"Sid":"DenyPublisherOtherListing","Effect":"Deny","Principal":publisher,
+         "Action":"s3:ListBucket","Resource":bucket,
+         "Condition":{"StringNotEqualsIfExists":{"s3:prefix":LATEST}}},
         {"Sid":"PublisherInspectLatestOnly","Effect":"Allow","Principal":publisher,"Action":"s3:ListBucket",
          "Resource":bucket,"Condition":{"StringEquals":{"s3:prefix":LATEST}}}
     ]}

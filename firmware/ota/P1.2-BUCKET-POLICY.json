@@ -126,6 +126,20 @@
       ]
     },
     {
+      "Sid": "DenyPublisherOtherListing",
+      "Effect": "Deny",
+      "Principal": {
+        "CanonicalUser": "publisherexample123"
+      },
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::xvcore-firmware-test-example",
+      "Condition": {
+        "StringNotEqualsIfExists": {
+          "s3:prefix": "firmware/openwrt/ax3000t/stock/latest.json"
+        }
+      }
+    },
+    {
       "Sid": "PublisherInspectLatestOnly",
       "Effect": "Allow",
       "Principal": {
