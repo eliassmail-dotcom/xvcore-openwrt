@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """P1.2 A: signed local input fixtures. No cloud or network."""
 import hashlib
+import io
 import json
 import os
 import pathlib
 import subprocess
 import sys
 import tempfile
+import tarfile
 
 root=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/"firmware/ota"))
@@ -39,15 +41,18 @@ with tempfile.TemporaryDirectory() as td:
            publisher_id="publisherfixture123",public_key_sha256=fp,minimum_seq="9",versioning="Enabled")
     image=b"synthetic test image"
     sha=p.digest(image)
-    def render(env="test",evidence_changes=None,manifest_changes=None,signer="trusted",image_bytes=image):
+    core=b"synthetic core fixture"
+    def render(env="test",evidence_changes=None,manifest_changes=None,signer="trusted",image_bytes=image,signed_image=None):
+        expected=image if signed_image is None else signed_image
+        signed_sha=p.digest(expected)
         en=dict(e,environment=env,bucket="xvcore-firmware-"+env+"-fixture",
                 origin=p.ENDPOINT+"/xvcore-firmware-"+env+"-fixture")
         put(config,js(en))
         meta=dict(manifest.FIXED,channel=env,status="candidate" if env=="test" else "approved",
             release_id="R09",release_seq="9",source_builds="R08-"+"a"*40,
-            target_build="R09-"+"b"*40,openwrt_release="25.12.6",core_sha256="c"*64,
-            image_bytes=str(len(image)),image_sha256=sha,source_commit="b"*40,
-            ci_run_id="123",artifact_id="456",image_key=manifest.PREFIX+"R09-9-"+sha+"/sysupgrade.bin")
+            target_build="R09-"+"b"*40,openwrt_release="25.12.6",core_sha256=p.digest(core),
+            image_bytes=str(len(expected)),image_sha256=signed_sha,source_commit="b"*40,
+            ci_run_id="123",artifact_id="456",image_key=manifest.PREFIX+"R09-9-"+signed_sha+"/sysupgrade.bin")
         a={k:meta[k] for k in ("source_commit","ci_run_id","artifact_id","image_sha256","image_bytes","target_build","release_seq","core_sha256")}
         a.update(schema="1",status="TEST_ONLY" if env=="test" else "APPROVED",
                  target_acceptance="FIXTURE" if env=="test" else "PASS",
@@ -95,7 +100,37 @@ with tempfile.TemporaryDirectory() as td:
     render();config.chmod(0o644);reject("unsafe enrollment permissions",check)
     render("production",evidence_changes={"target_acceptance":"OPEN"});reject("production runtime gates open",lambda:check("production"))
     render("production",evidence_changes={"owner_approval":"NO"});reject("production GO missing",lambda:check("production"))
-    # Synthetic production-format metadata with an ephemeral fixture key, never
-    # uploaded or treated as an enrolled production trust root.
-    render("production");assert check("production").sequence==9
+    # Synthetic sysupgrade tar and real SquashFS: a valid signature over a
+    # mislabeled candidate must still be rejected. No production trust in CI.
+    rootfs=d/"fixture-root"
+    trust=rootfs/"usr/share/xvcore/firmware-keys";trust.mkdir(parents=True)
+    identity=trust.parent/"firmware-identity"
+    binary=rootfs/"usr/bin/xvcore";binary.parent.mkdir(parents=True)
+    binary.write_bytes(core)
+    def firmware(channel="production",pub=key):
+        identity.write_text("R09-"+"b"*40+" "+("9" if channel=="production" else "0")+" "+channel+"\n")
+        (trust/"release.pub").write_bytes(pub.read_bytes())
+        sq=d/"fixture.sq";sq.unlink(missing_ok=True)
+        subprocess.run(["mksquashfs",str(rootfs),str(sq),"-noappend","-processors","1","-quiet"],check=True)
+        data=io.BytesIO()
+        board="sysupgrade-xiaomi_mi-router-ax3000t"
+        with tarfile.open(fileobj=data,mode="w") as a:
+            head=tarfile.TarInfo(board);head.type=tarfile.DIRTYPE;a.addfile(head)
+            for name,value in (("CONTROL",b"BOARD=xiaomi_mi-router-ax3000t\n"),("kernel",b"fixture kernel"),("root",sq.read_bytes())):
+                head=tarfile.TarInfo(board+"/"+name);head.size=len(value);a.addfile(head,io.BytesIO(value))
+        return data.getvalue()
+    for label,artifact in (("signed candidate image",firmware("candidate")),
+                           ("signed wrong embedded public key",firmware(pub=d/"other.pub"))):
+        render("production",image_bytes=artifact,signed_image=artifact)
+        reject(label,lambda:check("production"))
+    artifact=firmware()
+    render("production",image_bytes=artifact,signed_image=artifact,manifest_changes={"core_sha256":"0"*64},
+           evidence_changes={"core_sha256":"0"*64})
+    reject("signed core provenance mismatch",lambda:check("production"))
+    render("production",image_bytes=artifact,signed_image=artifact)
+    assert check("production").sequence==9
+    # Template and generator must not diverge.
+    example=dict(e,bucket="xvcore-firmware-test-example",origin=p.ENDPOINT+"/xvcore-firmware-test-example",
+                 owner_id="ownerexample123",publisher_id="publisherexample123",public_key_sha256="0"*64)
+    assert p.policy(example)==json.loads((root/"firmware/ota/P1.2-BUCKET-POLICY.json").read_text())
 print("P1.2 A publication preflight and policy fixtures PASS")

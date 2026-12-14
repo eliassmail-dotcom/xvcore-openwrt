@@ -2,11 +2,14 @@
 """P1.2 A: local owner-operated release preflight. No storage or network calls."""
 import argparse
 import hashlib
+import io
 import json
 import os
 import pathlib
 import re
 import stat
+import subprocess
+import tarfile
 import tempfile
 from dataclasses import dataclass
 import manifest
@@ -102,6 +105,49 @@ def policy(e):
          "Resource":bucket,"Condition":{"StringEquals":{"s3:prefix":LATEST}}}
     ]}
 
+def inspect_production_image(image, m, key):
+    # The signed metadata is not sufficient if a candidate image was mislabeled.
+    # Parse the bounded stock sysupgrade tar in memory; never extract member paths.
+    board="sysupgrade-xiaomi_mi-router-ax3000t"
+    expected={board,board+"/CONTROL",board+"/kernel",board+"/root"}
+    with tarfile.open(fileobj=io.BytesIO(image),mode="r:") as archive:
+        members=archive.getmembers()
+        need(len(members)==len(expected) and {x.name for x in members}==expected,
+             "stock sysupgrade member inventory")
+        for member in members:
+            need(member.isdir() if member.name==board else
+                 member.isfile() and 0<member.size<=manifest.MAX_IMAGE,
+                 "stock sysupgrade member type")
+        with archive.extractfile(board+"/CONTROL") as control:
+            need(control.read(1024)==b"BOARD=xiaomi_mi-router-ax3000t\n","stock sysupgrade CONTROL")
+        with tempfile.TemporaryDirectory() as td:
+            root=pathlib.Path(td)/"root.squashfs"
+            with archive.extractfile(board+"/root") as source:
+                data=source.read(manifest.MAX_IMAGE+1)
+                need(0<len(data)<=manifest.MAX_IMAGE,"rootfs size")
+                root.write_bytes(data)
+            def extract(name,limit):
+                # Linux/WSL host: bound child file output even for an invalid
+                # compressed image. Do not execute anything from the image.
+                import resource
+                def limit_output():
+                    resource.setrlimit(resource.RLIMIT_FSIZE,(limit+1,limit+1))
+                with tempfile.TemporaryFile() as output:
+                    subprocess.run(["unsquashfs","-cat",str(root),name],
+                                   stdout=output,stderr=subprocess.DEVNULL,
+                                   check=True,timeout=60,preexec_fn=limit_output)
+                    output.seek(0)
+                    value=output.read(limit+1)
+                    need(0<len(value)<=limit,"rootfs member size")
+                    return value
+            identity=(m["target_build"]+" "+m["release_seq"]+" production\n").encode("ascii")
+            need(extract("usr/share/xvcore/firmware-identity",128)==identity,
+                 "image is not enrolled production identity")
+            need(extract("usr/share/xvcore/firmware-keys/release.pub",1024)==key,
+                 "image production trust root mismatch")
+            need(digest(extract("usr/bin/xvcore",manifest.MAX_IMAGE))==m["core_sha256"],
+                 "image core provenance mismatch")
+
 @dataclass(frozen=True)
 class Prepared:
     bucket: str
@@ -152,6 +198,8 @@ def prepare(bundle, enrollment_file, public_file, environment):
               "target_build","release_seq","core_sha256"):
         need(a[k]==m[k],"evidence provenance mismatch: "+k)
     need(a["bucket"]==e["bucket"] and a["public_key_sha256"]==e["public_key_sha256"],"evidence enrollment mismatch")
+    if environment=="production":
+        inspect_production_image(image,m,key)
     raw,_=manifest.unpack(env)
     need({p.name for p in bundle.iterdir()}==LOCAL_FILES,"bundle inventory changed")
     return Prepared(e["bucket"],e["origin"],m["image_key"],m["image_key"].rsplit("/",1)[0]+"/release.json",
