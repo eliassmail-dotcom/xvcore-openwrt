@@ -1,0 +1,27 @@
+name: R09 P1.1 manifest contract
+on:
+  push:
+    branches: [feature/r09-imagebuilder]
+    paths:
+      - 'firmware/ota/**'
+      - 'tests/ota-*'
+      - '.github/workflows/r09-ota-manifest.yml'
+permissions:
+  contents: read
+jobs:
+  manifest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build pinned usign and run signature/schema fixtures
+        run: |
+          set -euo pipefail
+          git init -q "$RUNNER_TEMP/usign"
+          git -C "$RUNNER_TEMP/usign" fetch --depth=1 https://github.com/openwrt/usign.git c4c72b1b
+          git -C "$RUNNER_TEMP/usign" checkout -q FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/usign" rev-parse --short=8 HEAD)" = c4c72b1b
+          cmake -S "$RUNNER_TEMP/usign" -B "$RUNNER_TEMP/usign-build"
+          cmake --build "$RUNNER_TEMP/usign-build" -j2
+          export PATH="$RUNNER_TEMP/usign-build:$PATH"
+          python3 tests/ota-manifest.py

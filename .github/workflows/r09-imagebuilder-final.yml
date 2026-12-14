@@ -3,7 +3,8 @@ on:
   push:
     branches: [feature/r09-imagebuilder]
     paths:
-      - 'firmware/**'
+      - 'firmware/r09/**'
+      - 'firmware/package-policy.json'
       - 'curator/**'
       - 'packaging/**'
       - 'scripts/**'
@@ -41,7 +42,7 @@ jobs:
           # Refuse reuse after any SDK/package-source change. R09 P0 is a FILES overlay only.
           git fetch --no-tags origin "$baseline"
           git merge-base --is-ancestor "$baseline" HEAD
-          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh","firmware/r09/stage-config.sh","firmware/r09/firewall-policy.lua","firmware/r09/firewall-stage.lua","tests/r09-firewall.lua","scripts/migration-files.sh","scripts/migration-watchdog.sh","tests/r09-migration-profile.sh","firmware/r09/startup-gate.sh","firmware/r09/services.sh","firmware/r09/restore.sh","firmware/r09/restore.init","firmware/r09/patch-startup.py","tests/r09-startup-gate.sh","firmware/r09/capture.sh","firmware/r09/ssh-bootstrap.sh","tests/r09-native-uci.sh","tests/r09-fault-checkpoints.sh","firmware/r09/staged-fw4-check.sh","firmware/r09/target-applets.sh","firmware/r09/P0.6-CHECKLIST.md",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
+          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh","firmware/r09/stage-config.sh","firmware/r09/firewall-policy.lua","firmware/r09/firewall-stage.lua","tests/r09-firewall.lua","scripts/migration-files.sh","scripts/migration-watchdog.sh","tests/r09-migration-profile.sh","firmware/r09/startup-gate.sh","firmware/r09/services.sh","firmware/r09/restore.sh","firmware/r09/restore.init","firmware/r09/patch-startup.py","tests/r09-startup-gate.sh","firmware/r09/capture.sh","firmware/r09/ssh-bootstrap.sh","tests/r09-native-uci.sh","tests/r09-fault-checkpoints.sh","firmware/r09/staged-fw4-check.sh","firmware/r09/target-applets.sh","firmware/r09/P0.6-CHECKLIST.md","firmware/ota/manifest.py","firmware/ota/DESIGN.md","tests/ota-manifest.py",".github/workflows/r09-ota-manifest.yml",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "head_sha=$sdk_sha" >> "$GITHUB_OUTPUT"
           python3 tests/r09-mdns.py
