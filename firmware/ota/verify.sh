@@ -3,6 +3,7 @@
 set -eu
 umask 077
 LC_ALL=C; export LC_ALL
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
 code=/rom/usr/libexec/xvcore-ota
 trust=/rom/usr/share/xvcore/firmware-keys/release.pub
 identity=/rom/usr/share/xvcore/firmware-identity
@@ -11,6 +12,7 @@ fail(){ echo "R09 OTA verification: $1" >&2; exit 1; }
 [ -f "$trust" ] && [ ! -L "$trust" ] || fail "production trust not enrolled"
 [ -f "$identity" ] && [ ! -L "$identity" ] || fail "immutable identity unavailable"
 # Exactly one line: build sequence channel. Candidate identities never authorize OTA.
+[ "$(wc -c <"$identity")" -le 128 ] && [ "$(wc -l <"$identity")" = 1 ] || fail "immutable identity grammar"
 read -r build floor channel extra <"$identity"
 [ "$channel" = production ] && [ -z "$extra" ] || fail "not a production bootstrap"
 case "$floor" in ''|*[!0-9]*|0*) fail "invalid installed release floor";; esac

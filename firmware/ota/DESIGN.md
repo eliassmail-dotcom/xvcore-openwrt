@@ -52,3 +52,19 @@ negative tests. B: immutable target verifier and local compatibility.
 C: durable state and interruption/regression tests. D: image integration
 and review. P1.2 separate immutable router namespace and single-object
 latest commit after read-back. No iOS changes, no live router operations.
+
+## Batch C implementation
+
+The immutable check command accepts a local envelope and optionally a local
+image; verifies signed metadata/compatibility before state access, and exact
+image length/SHA before state mutation when image supplied. No download or
+sysupgrade in this command. Authenticated eligible metadata alone may record
+its sequence as the highest seen; invalid metadata never advances it. The
+state file is exactly R09-OTA-STATE-1, sequence, manifest SHA256. A dedicated
+root-owned lock serializes updates; atomic replacement and sync, missing or
+corrupt enrolled state fails closed. The offline bootstrap-state host command
+requires an approved signed envelope, image and pinned public key, and creates
+an exclusive 0600 state file; no automatic recovery/reset of lost state.
+The authorized sysupgrade bootstrap archive must explicitly carry this state
+(P1.3). P0 restore plan stays identical; sentinel and forbidden-plan/payload
+cases prove the private restore does not touch the OTA state.

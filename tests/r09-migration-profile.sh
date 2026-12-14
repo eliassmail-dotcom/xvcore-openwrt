@@ -14,12 +14,15 @@ cleanup(){
   root=""; dir=""; wp=""
 }
 trap cleanup EXIT
-for scenario in normal accepted reboot partial extra missing plan; do
+for scenario in normal accepted reboot partial extra missing plan ota-plan ota-extra; do
   root="/tmp/xvcore-fixture-r09$$$scenario"
   dir="/tmp/xvcore-migration-r09$$$scenario"
   [ ! -e "$root" ] && [ ! -e "$dir" ]
   mkdir -m 700 "$root" "$dir"
   for p in "$root" "$dir/payload"; do mkdir -p "$p/etc/config" "$p/etc/dropbear" "$p/etc/vless-node-curator"; done
+  mkdir -m 700 "$root/etc/xvcore-ota"
+  printf 'R09-OTA-STATE-1 9 %064d\n' 0 >"$root/etc/xvcore-ota/state"
+  cp "$root/etc/xvcore-ota/state" "$dir/ota-sentinel"
   paths=$(sh "$validator" --list)
   for p in $paths; do printf old >"$root/$p"; printf new >"$dir/payload/$p"; done
   sh "$engine" --r09-plan >"$dir/plan"
@@ -37,9 +40,11 @@ EOF
     extra) : >"$dir/payload/etc/vless-node-curator/tx-pending";;
     missing) rm "$dir/payload/etc/dropbear/dropbear_rsa_host_key";;
     plan) printf 'F etc/config/xray\n' >>"$dir/plan";;
+    ota-plan) printf 'F etc/xvcore-ota/state\n' >>"$dir/plan";;
+    ota-extra) mkdir "$dir/payload/etc/xvcore-ota"; printf overwrite >"$dir/payload/etc/xvcore-ota/state";;
   esac
   case "$scenario" in
-    extra|missing|plan)
+    extra|missing|plan|ota-plan|ota-extra)
       if sh "$dir/engine.sh" prepare "$dir" "$root"; then exit 1; fi;;
     *)
       sh "$dir/engine.sh" prepare "$dir" "$root"
@@ -77,6 +82,7 @@ EOF
       sh "$watchdog" recover "$dir"
       ;;
   esac
+  cmp -s "$root/etc/xvcore-ota/state" "$dir/ota-sentinel"
   cleanup
-  echo "R09 migration profile PASS: $scenario"
+  echo "R09 migration profile PASS: $scenario (OTA state unchanged)"
 done

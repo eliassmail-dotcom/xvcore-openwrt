@@ -155,6 +155,11 @@ def main():
     v.add_argument("public_key",type=pathlib.Path)
     v.add_argument("image",type=pathlib.Path)
     v.add_argument("--production",action="store_true")
+    b = sub.add_parser("bootstrap-state")
+    b.add_argument("envelope",type=pathlib.Path)
+    b.add_argument("public_key",type=pathlib.Path)
+    b.add_argument("image",type=pathlib.Path)
+    b.add_argument("output",type=pathlib.Path)
     e = sub.add_parser("envelope")
     e.add_argument("manifest",type=pathlib.Path)
     e.add_argument("signature",type=pathlib.Path)
@@ -177,6 +182,17 @@ def main():
         data=a.manifest.read_bytes()
         decode(data)
         a.output.write_bytes(envelope(data,a.signature.read_bytes()))
+    elif a.cmd == "bootstrap-state":
+        data=a.envelope.read_bytes()
+        m=verify(data,a.public_key,True)
+        verify_image(m,a.image)
+        raw,_=unpack(data)
+        # Explicit offline bootstrap only. Never replace an existing state file.
+        import os
+        fd=os.open(a.output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        with os.fdopen(fd,"w") as out:
+            out.write("R09-OTA-STATE-1 "+m["release_seq"]+" "+hashlib.sha256(raw).hexdigest()+"\n")
+            out.flush();os.fsync(out.fileno())
     else:
         m=verify(a.envelope.read_bytes(),a.public_key,a.production)
         verify_image(m,a.image)

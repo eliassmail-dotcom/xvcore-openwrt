@@ -28,5 +28,9 @@ jobs:
           sudo apt-get install -y lua5.1
           python3 tests/ota-manifest.py
           python3 tests/ota-target.py
+          sudo sh tests/ota-state.sh
+          sudo sh tests/r09-migration-profile.sh
+          sh -n firmware/ota/check.sh
+          sh -n firmware/ota/state.sh
           sh -n firmware/ota/verify.sh
           sh -n firmware/ota/verify-envelope.sh
