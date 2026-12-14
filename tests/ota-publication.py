@@ -69,12 +69,19 @@ with tempfile.TemporaryDirectory() as td:
     assert not any(x[0]=="put" for x in s.calls)
     assert tx.publish(a,e,key,s,l,True)["status"]=="PUBLISHED_VERIFIED"
     assert ("put",p.LATEST,None,"*") in s.calls
-    assert tx.publish(b,e,key,s,l)["status"]=="PUBLISHED_VERIFIED"
+    previous=s.objects[p.LATEST].etag
+    done=tx.publish(b,e,key,s,l)
+    assert done["status"]=="PUBLISHED_VERIFIED"
+    assert done["previous_etag"]==previous and done["latest_etag"]==s.objects[p.LATEST].etag
+    assert done["readback"]=="AUTHENTICATED_AND_PUBLIC_EXACT"
+    with l: assert l.load()["last_receipt"]==done
     assert s.objects[p.LATEST].data==b.envelope
     assert s.objects[b.release_key].data==b.envelope
     n=len([x for x in s.calls if x[0]=="put"])
     assert tx.publish(b,e,key,s,l)["status"]=="IDEMPOTENT_VERIFIED"
     assert len([x for x in s.calls if x[0]=="put"])==n
+    with l: assert l.load()["last_receipt"]==done
+    reject("prepared receipt digest mismatch",lambda:tx.publish(replace(b,evidence_sha256="0"*64),e,key,s,l))
     reject("older sequence",lambda:tx.publish(a,e,key,s,l))
     reject("same sequence different",lambda:tx.publish(release(10,"x"),e,key,s,l))
     for label,status,code in (("forbidden",403,"AccessDenied"),("bucket missing",404,"NoSuchBucket"),("network",0,"TransportError")):
@@ -134,11 +141,16 @@ with tempfile.TemporaryDirectory() as td:
         if op=="get" and k==p.LATEST and public: raise tx.StorageError(503,"Unavailable")
     s.hook=hook;reject("postcommit unconfirmed",lambda:tx.publish(b,e,key,s,l),tx.Unconfirmed)
     assert s.objects[p.LATEST].data==b.envelope
+    with l: assert l.load()["pending"] is not None and l.load()["last_receipt"]["sequence"]==9
     s.hook=None;assert tx.publish(b,e,key,s,l)["status"]=="IDEMPOTENT_VERIFIED"
+    with l: assert l.load()["pending"] is None and l.load()["last_receipt"]["sequence"]==10
     s,l=scenario("missing ledger")
     l.path.unlink();reject("missing ledger with remote",lambda:tx.publish(b,e,key,s,l,True))
     s,l=scenario("corrupt ledger")
     l.path.write_bytes(b"corrupt");reject("corrupt ledger",lambda:tx.publish(b,e,key,s,l))
+    s,l=scenario("lock")
+    with l: reject("concurrent local ledger lock",lambda:tx.publish(b,e,key,s,tx.Ledger(l.dir,e)),BlockingIOError)
+    assert s.objects[p.LATEST].data==a.envelope
     s,l=scenario("remote rollback")
     tx.publish(b,e,key,s,l)
     s.objects[p.LATEST]=tx.Object(a.envelope,'"old"')

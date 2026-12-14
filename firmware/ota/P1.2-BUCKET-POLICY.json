@@ -78,9 +78,7 @@
         "CanonicalUser": "publisherexample123"
       },
       "Action": [
-        "s3:PutBucketPolicy",
-        "s3:DeleteBucketPolicy",
-        "s3:DeleteBucket",
+        "s3:DeleteBucketWebsite",
         "s3:PutBucketVersioning",
         "s3:PutBucketAcl",
         "s3:PutLifecycleConfiguration",

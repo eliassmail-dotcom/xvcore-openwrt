@@ -69,7 +69,7 @@ class Ledger:
         try: raw=p.bounded(self.path,16384,True)
         except FileNotFoundError: return None
         x=json.loads(raw.decode("ascii"),object_pairs_hook=manifest.strict_object)
-        p.need(type(x) is dict and set(x)=={"schema","bucket","key_sha256","current","pending"} and
+        p.need(type(x) is dict and set(x)=={"schema","bucket","key_sha256","current","pending","last_receipt"} and
                x["schema"]==1 and x["bucket"]==self.e["bucket"] and
                x["key_sha256"]==self.e["public_key_sha256"],"ledger enrollment/schema")
         def ident(y,etag):
@@ -83,6 +83,17 @@ class Ledger:
             p.need(type(y) is dict and set(y)=={"predecessor","target"} and y["predecessor"]==x["current"],"ledger pending")
             ident(y["target"],False)
             p.need(x["current"] is None or y["target"]["sequence"]>x["current"]["sequence"],"ledger monotonic")
+        rec=x["last_receipt"]
+        if x["current"] is None:
+            p.need(rec is None,"receipt without committed pointer")
+        else:
+            p.need(type(rec) is dict and set(rec)=={"schema","status","bucket","sequence","manifest_sha256","image_sha256","evidence_sha256","image_key","release_key","latest_key","previous_etag","latest_etag","envelope_sha256","version_id","readback"},"receipt schema")
+            p.need(rec["schema"]=="1" and rec["status"]=="PUBLISHED_VERIFIED" and rec["bucket"]==self.e["bucket"] and rec["sequence"]==x["current"]["sequence"] and rec["latest_etag"]==x["current"]["etag"] and rec["envelope_sha256"]==x["current"]["sha256"] and rec["readback"]=="AUTHENTICATED_AND_PUBLIC_EXACT" and rec["latest_key"]==p.LATEST,"receipt binding")
+            for k in ("manifest_sha256","image_sha256","evidence_sha256"):
+                p.need(type(rec[k]) is str and manifest.HEX.fullmatch(rec[k]),"receipt digest")
+            p.need(type(rec["image_key"]) is str and rec["image_key"].startswith(manifest.PREFIX) and rec["image_key"].endswith("/sysupgrade.bin") and rec["release_key"]==rec["image_key"].rsplit("/",1)[0]+"/release.json","receipt paths")
+            if rec["previous_etag"] is not None: Object(b"",rec["previous_etag"])
+            p.need(type(rec["version_id"]) is str and len(rec["version_id"])<=256 and not re.search(r"[^!-~]",rec["version_id"]),"receipt version")
         return x
     def save(self,x):
         data=(json.dumps(x,sort_keys=True,separators=(",",":"))+"\n").encode("ascii")
@@ -97,7 +108,7 @@ class Ledger:
         finally:
             if os.path.exists(tmp): os.unlink(tmp)
     def fresh(self):
-        return {"schema":1,"bucket":self.e["bucket"],"key_sha256":self.e["public_key_sha256"],"current":None,"pending":None}
+        return {"schema":1,"bucket":self.e["bucket"],"key_sha256":self.e["public_key_sha256"],"current":None,"pending":None,"last_receipt":None}
 
 def get_optional(store,key,max_bytes):
     try: return store.get(key,max_bytes)
@@ -135,6 +146,8 @@ def publish(prepared,e,key,store,ledger,bootstrap=False):
     p.need(prepared.sequence==int(m["release_seq"])>=int(e["minimum_seq"]) and
            prepared.image_key==m["image_key"] and
            prepared.release_key==m["image_key"].rsplit("/",1)[0]+"/release.json" and
+           prepared.image_sha256==m["image_sha256"] and prepared.evidence_sha256==m["evidence_sha256"] and
+           prepared.manifest_sha256==p.digest(manifest.unpack(prepared.envelope)[0]) and
            len(prepared.image)==int(m["image_bytes"]) and p.digest(prepared.image)==m["image_sha256"],
            "prepared object binding")
     target={"sequence":prepared.sequence,"sha256":p.digest(prepared.envelope)}
@@ -160,11 +173,16 @@ def publish(prepared,e,key,store,ledger,bootstrap=False):
                     exact(store,p.LATEST,prepared.envelope,public=True)
                     final=exact(store,p.LATEST,prepared.envelope)
                     p.need(final.etag==old.etag,"latest changed during verification")
-                    record["current"]=identity(final,key,e["environment"])
-                    record["pending"]=None;ledger.save(record)
+                    if record["pending"] is not None:
+                        finish(record,prepared,final,key,e["environment"],ledger)
+                    else:
+                        p.need(record["last_receipt"]["manifest_sha256"]==prepared.manifest_sha256 and
+                               record["last_receipt"]["image_sha256"]==prepared.image_sha256 and
+                               record["last_receipt"]["evidence_sha256"]==prepared.evidence_sha256,
+                               "stored receipt conflicts with verified release")
                 except Exception as ex:
                     raise Unconfirmed("existing pointer not fully confirmed") from ex
-                return receipt(prepared,record["current"],"IDEMPOTENT_VERIFIED")
+                return dict(record["last_receipt"],status="IDEMPOTENT_VERIFIED")
         if record["pending"] is None:
             p.need(old is not None or bootstrap,"missing latest requires explicit bootstrap")
             record["pending"]={"predecessor":old_id,"target":target}
@@ -202,13 +220,22 @@ def publish(prepared,e,key,store,ledger,bootstrap=False):
             # Detect replacement during public readback as well.
             again=exact(store,p.LATEST,prepared.envelope)
             p.need(again.etag==final.etag,"latest changed during final readback")
-            record["current"]=identity(again,key,e["environment"])
-            record["pending"]=None;ledger.save(record)
+            finish(record,prepared,again,key,e["environment"],ledger)
         except Exception as ex:
             raise Unconfirmed("pointer commit/read-back not fully confirmed") from ex
-        return receipt(prepared,record["current"],"PUBLISHED_VERIFIED")
+        return dict(record["last_receipt"])
 
-def receipt(prepared,current,status):
+def finish(record,prepared,final,key,environment,ledger):
+    p.need(record["pending"] is not None,"missing publication intent")
+    previous=record["pending"]["predecessor"]
+    current=identity(final,key,environment)
     out=prepared.receipt()
-    out.update(status=status,latest_etag=current["etag"],envelope_sha256=current["sha256"])
-    return out
+    p.need(type(final.version) is str and len(final.version)<=256 and not re.search(r"[^!-~]",final.version),"invalid version id")
+    out.update(status="PUBLISHED_VERIFIED",previous_etag=previous["etag"] if previous else None,
+               latest_etag=current["etag"],envelope_sha256=current["sha256"],
+               version_id=final.version,readback="AUTHENTICATED_AND_PUBLIC_EXACT")
+    record["current"]=current
+    record["last_receipt"]=out
+    record["pending"]=None
+    # Receipt and current high-water are one fsynced atomic ledger replacement.
+    ledger.save(record)
