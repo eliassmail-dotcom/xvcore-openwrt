@@ -43,11 +43,12 @@ config rule
  option target 'ACCEPT'
 EOF
 cp "$stage/etc/config/firewall" "$stage/source/firewall"
-srcuci(){ uci -c "$stage/source" -C "$stage/source" -P "$stage/source-delta" "$@"; }
-dstuci(){ uci -c "$stage/etc/config" -C "$stage/etc/config" -P "$stage/delta" "$@"; }
+srcuci(){ uci -c "$stage/source" -C "$stage/source" -t "$stage/source-delta" "$@"; }
+dstuci(){ uci -c "$stage/etc/config" -C "$stage/etc/config" -t "$stage/delta" "$@"; }
 srcuci add_list 'firewall.@zone[1].network=wwan'
 srcuci add_list 'firewall.@zone[1].masq_dest=!192.168.0.0/24'
 srcuci commit firewall
+grep -Eq "^[[:space:]]*list[[:space:]]+network[[:space:]]+'wwan'" "$stage/source/firewall"
 cat >>"$stage/source/firewall" <<'EOF'
 config forwarding
  option src 'lan'
@@ -109,14 +110,41 @@ config dhcp 'wan'
  option interface 'wan'
  option ignore '1'
 EOF
+cat >"$stage/etc/config/network" <<'EOF'
+config globals 'globals'
+ option ula_prefix 'fd00::/48'
+ option dhcp_default_duid 'auto'
+config interface 'lan'
+ option proto 'static'
+ option ipaddr '192.168.1.1'
+ option ip6assign '60'
+config interface 'wan6'
+ option proto 'dhcpv6'
+ option ip6assign '56'
+EOF
+if sh "$repo/firmware/r09/lan-ipv4-only.sh" --verify-files "$stage/etc/config"; then exit 1; fi
 sh "$repo/firmware/r09/lan-ipv4-only.sh" --staging "$stage/etc/config" "$stage/delta"
+# Only actual files, not a cursor with staged deltas.
+rm -rf "$stage/delta"; mkdir "$stage/delta"
+sh "$repo/firmware/r09/lan-ipv4-only.sh" --verify-files "$stage/etc/config"
+grep -Eq "^[[:space:]]*option[[:space:]]+ra[[:space:]]+'disabled'" "$stage/etc/config/dhcp"
+grep -Eq "^[[:space:]]*option[[:space:]]+dhcpv6[[:space:]]+'disabled'" "$stage/etc/config/dhcp"
+! grep -Eq '^[[:space:]]*(option|list)[[:space:]]+(ra_slaac|ra_flags)[[:space:]]' "$stage/etc/config/dhcp"
+! grep -Eq '^[[:space:]]*(option|list)[[:space:]]+ula_prefix[[:space:]]' "$stage/etc/config/network"
+test "$(dstuci get network.wan6.ip6assign)" = 56
+test "$(dstuci get network.lan.ipaddr)" = 192.168.1.1
+test "$(dstuci get network.globals.dhcp_default_duid)" = auto
+! dstuci -q get network.globals.ula_prefix >/dev/null
+! dstuci -q get network.lan.ip6assign >/dev/null
 test "$(dstuci get dhcp.lan.ra)" = disabled
 test "$(dstuci get dhcp.lan.dhcpv6)" = disabled
 ! dstuci -q get dhcp.lan.ra_flags >/dev/null
 ! dstuci -q get dhcp.lan.ra_slaac >/dev/null
 cp "$stage/etc/config/dhcp" "$work/dhcp"
+cp "$stage/etc/config/network" "$work/network"
 sh "$repo/firmware/r09/lan-ipv4-only.sh" --staging "$stage/etc/config" "$stage/delta"
 cmp -s "$work/dhcp" "$stage/etc/config/dhcp"
+cmp -s "$work/network" "$stage/etc/config/network"
 # Interrupt the actual pinned libuci commit immediately before and after rename.
 cat >"$work/commit-fault.c" <<'EOF'
 #define _GNU_SOURCE
@@ -138,20 +166,30 @@ int rename(const char *old, const char *new) {
 }
 EOF
 cc -shared -fPIC "$work/commit-fault.c" -ldl -o "$work/commit-fault.so"
-cp "$stage/etc/config/dhcp" "$work/stable-dhcp"
-for phase in before after; do
-    mkdir -p "$work/$phase/config" "$work/$phase/delta"
-    cp "$work/stable-dhcp" "$work/$phase/config/dhcp"
-    uci -c "$work/$phase/config" -C "$work/$phase/config" -P "$work/$phase/delta" set dhcp.lan.ra=server
-    set +e
-    R09_FAULT_DEST="$work/$phase/config/dhcp" R09_FAULT_MODE="$phase" LD_PRELOAD="$work/commit-fault.so" \
-      uci -c "$work/$phase/config" -C "$work/$phase/config" -P "$work/$phase/delta" commit dhcp
-    rc=$?
-    set -e
-    test "$rc" = 137
-    cmp -s "$work/stable-dhcp" "$stage/etc/config/dhcp"
-    test ! -f "$work/$phase/SHA256SUMS"
-    if [ "$phase" = before ]; then cmp -s "$work/stable-dhcp" "$work/$phase/config/dhcp"
-    else grep -q "option ra 'server'" "$work/$phase/config/dhcp"; fi
+for package in dhcp network; do
+    cp "$stage/etc/config/$package" "$work/stable-$package"
+    for phase in before after; do
+        fault="$work/$package-$phase"
+        mkdir -p "$fault/config" "$fault/delta"
+        cp "$work/stable-$package" "$fault/config/$package"
+        if [ "$package" = dhcp ]; then key=dhcp.lan.ra; val=server
+        else key=network.lan.ip6assign; val=60; fi
+        uci -c "$fault/config" -C "$fault/config" -t "$fault/delta" set "$key=$val"
+        set +e
+        R09_FAULT_DEST="$fault/config/$package" R09_FAULT_MODE="$phase" LD_PRELOAD="$work/commit-fault.so" \
+          uci -c "$fault/config" -C "$fault/config" -t "$fault/delta" commit "$package"
+        rc=$?
+        set -e
+        if [ "$rc" != 137 ]; then echo "expected SIGKILL for $package/$phase, got rc=$rc" >&2; exit 1; fi
+        cmp -s "$work/stable-$package" "$stage/etc/config/$package"
+        test ! -f "$fault/SHA256SUMS"
+        rm -rf "$fault/delta"; mkdir "$fault/delta"
+        if [ "$phase" = before ]; then cmp -s "$work/stable-$package" "$fault/config/$package"
+        else
+            test "$(uci -c "$fault/config" -C "$fault/config" -t "$fault/delta" get "$key")" = "$val"
+            ! cmp -s "$work/stable-$package" "$fault/config/$package"
+        fi
+        echo "R09 real UCI commit fault PASS: $package/$phase"
+    done
 done
 echo "R09 pinned native UCI staging/merge/interrupted commit PASS"

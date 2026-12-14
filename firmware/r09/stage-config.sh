@@ -15,7 +15,7 @@ board=$(ubus call system board 2>/dev/null) || fail "board identity unavailable"
 [ "$(printf '%s' "$board" | jsonfilter -e '@.board_name')" = xiaomi,mi-router-ax3000t ] && [ "$(printf '%s' "$board" | jsonfilter -e '@.release.version')" = 25.12.6 ] || fail "incompatible target board/release"
 changes=$(uci changes) || fail "cannot inspect live UCI deltas"
 [ -z "$changes" ] || fail "live UCI deltas present"
-# libuci's default delta path remains in its search list even with -P.
+# libuci's default delta path remains in its search list even with a separate savedir.
 # Refuse staging if there are any nonempty live delta files.
 if [ -d /tmp/.uci ]; then
     for p in /tmp/.uci/*; do [ ! -e "$p" ] || [ ! -s "$p" ] || fail "live UCI deltas present"; done
@@ -43,10 +43,10 @@ done
 # Parse all system/app config files in the isolated cursor, not the live one.
 UCI_CONFIG_DIR="$stage/etc/config"; UCI_SAVE_DIR="$stage/delta"
 for p in "$UCI_CONFIG_DIR"/*; do
-    uci -c "$UCI_CONFIG_DIR" -C "$UCI_CONFIG_DIR" -P "$UCI_SAVE_DIR" show "${p##*/}" >/dev/null 2>&1 || fail "invalid UCI configuration"
+    uci -c "$UCI_CONFIG_DIR" -C "$UCI_CONFIG_DIR" -t "$UCI_SAVE_DIR" show "${p##*/}" >/dev/null 2>&1 || fail "invalid UCI configuration"
 done
 for name in ubootenv ubihealthd; do
-    uci -c "$UCI_CONFIG_DIR" -C "$UCI_CONFIG_DIR" -P "$UCI_SAVE_DIR" export "$name" >"$stage/board-staged" 2>/dev/null || fail "invalid board config"
+    uci -c "$UCI_CONFIG_DIR" -C "$UCI_CONFIG_DIR" -t "$UCI_SAVE_DIR" export "$name" >"$stage/board-staged" 2>/dev/null || fail "invalid board config"
     uci export "$name" >"$stage/board-current" 2>/dev/null || fail "missing current board config"
     cmp -s "$stage/board-staged" "$stage/board-current" || fail "board-specific config conflict"
     rm -f "$stage/board-staged" "$stage/board-current"
@@ -60,10 +60,12 @@ for p in /tmp/.uci/* /tmp/run/rpcd/uci-*/*; do [ ! -e "$p" ] || [ ! -s "$p" ] ||
 sh "$self/validate-payload" "$payload" "$digest" >/dev/null
 # Result uses the exact same 30 paths, but transformed DHCP and firewall
 # are sealed independently. Do not copy source/delta dirs into transaction.
+rm -rf "$stage/source" "$stage/source-delta" "$stage/delta"
+# Verify persisted file bytes after removing all staging deltas and before sealing.
+sh "$self/lan-ipv4-only" --verify-files "$UCI_CONFIG_DIR" || fail "sealed IPv4-only policy"
 for p in $paths; do
     chmod 600 "$stage/$p"
     (cd "$stage" && sha256sum "$p") >>"$stage/SHA256SUMS"
 done
-rm -rf "$stage/source" "$stage/source-delta" "$stage/delta"
 created=0
 echo "R09 isolated staging PASS"

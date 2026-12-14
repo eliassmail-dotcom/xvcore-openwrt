@@ -49,7 +49,8 @@ mdns_ready(){
 }
 ipv4_policy(){
     [ "$(uci -q get dhcp.lan.ra)" = disabled ] && [ "$(uci -q get dhcp.lan.dhcpv6)" = disabled ] &&
-      ! uci -q get dhcp.lan.ra_slaac >/dev/null && ! uci -q get dhcp.lan.ra_flags >/dev/null
+      ! uci -q get dhcp.lan.ra_slaac >/dev/null && ! uci -q get dhcp.lan.ra_flags >/dev/null &&
+      ! uci -q get network.globals.ula_prefix >/dev/null && ! uci -q get network.lan.ip6assign >/dev/null
 }
 getcfg(){ local v; v=$(uci -q get "vless-node-curator.main.$1") || v=; printf '%s\n' "${v:-$2}"; }
 . /usr/libexec/vless-node-curator-r07-guard
