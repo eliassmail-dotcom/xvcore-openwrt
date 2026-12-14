@@ -18,9 +18,9 @@ jobs:
         run: |
           set -euo pipefail
           git init -q "$RUNNER_TEMP/usign"
-          git -C "$RUNNER_TEMP/usign" fetch --depth=1 https://github.com/openwrt/usign.git c4c72b1b
+          git -C "$RUNNER_TEMP/usign" fetch --depth=1 https://github.com/openwrt/usign.git c4c72b1b07945ee192361dc751291a7c98d6adcd
           git -C "$RUNNER_TEMP/usign" checkout -q FETCH_HEAD
-          test "$(git -C "$RUNNER_TEMP/usign" rev-parse --short=8 HEAD)" = c4c72b1b
+          test "$(git -C "$RUNNER_TEMP/usign" rev-parse HEAD)" = c4c72b1b07945ee192361dc751291a7c98d6adcd
           cmake -S "$RUNNER_TEMP/usign" -B "$RUNNER_TEMP/usign-build"
           cmake --build "$RUNNER_TEMP/usign-build" -j2
           export PATH="$RUNNER_TEMP/usign-build:$PATH"
