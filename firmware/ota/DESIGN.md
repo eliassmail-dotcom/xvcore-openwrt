@@ -68,3 +68,14 @@ an exclusive 0600 state file; no automatic recovery/reset of lost state.
 The authorized sysupgrade bootstrap archive must explicitly carry this state
 (P1.3). P0 restore plan stays identical; sentinel and forbidden-plan/payload
 cases prove the private restore does not touch the OTA state.
+
+## Batch D candidate image
+
+Embed the verifier and its modules as SquashFS files, invoked using /rom paths.
+Candidate identity is R09-<full source commit> 0 candidate. The trust directory
+contains NOT_ENROLLED only, never CI-generated test keys or private keys. Both
+lack of enrolled trust and candidate identity independently block authorization.
+Production enrollment requires a reviewed public-key fingerprint and assigned
+sequence before the first offline verified trusted image; no private key in CI.
+The host bootstrap-state command does not create device trust or permit OTA.
+See P1.1-CHECKLIST.md for remaining enrollment and target gates.

@@ -4,6 +4,7 @@ on:
     branches: [feature/r09-imagebuilder]
     paths:
       - 'firmware/r09/**'
+      - 'firmware/ota/**'
       - 'firmware/package-policy.json'
       - 'curator/**'
       - 'packaging/**'
@@ -42,7 +43,7 @@ jobs:
           # Refuse reuse after any SDK/package-source change. R09 P0 is a FILES overlay only.
           git fetch --no-tags origin "$baseline"
           git merge-base --is-ancestor "$baseline" HEAD
-          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh","firmware/r09/stage-config.sh","firmware/r09/firewall-policy.lua","firmware/r09/firewall-stage.lua","tests/r09-firewall.lua","scripts/migration-files.sh","scripts/migration-watchdog.sh","tests/r09-migration-profile.sh","firmware/r09/startup-gate.sh","firmware/r09/services.sh","firmware/r09/restore.sh","firmware/r09/restore.init","firmware/r09/patch-startup.py","tests/r09-startup-gate.sh","firmware/r09/capture.sh","firmware/r09/ssh-bootstrap.sh","tests/r09-native-uci.sh","tests/r09-fault-checkpoints.sh","firmware/r09/staged-fw4-check.sh","firmware/r09/target-applets.sh","firmware/r09/P0.6-CHECKLIST.md","firmware/ota/manifest.py","firmware/ota/DESIGN.md","tests/ota-manifest.py","tests/ota-target.py","tests/ota-state.sh","firmware/ota/state.sh","firmware/ota/check.sh","firmware/ota/manifest.lua","firmware/ota/manifest-cli.lua","firmware/ota/verify.sh","firmware/ota/verify-envelope.sh",".github/workflows/r09-ota-manifest.yml",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
+          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh","firmware/r09/stage-config.sh","firmware/r09/firewall-policy.lua","firmware/r09/firewall-stage.lua","tests/r09-firewall.lua","scripts/migration-files.sh","scripts/migration-watchdog.sh","tests/r09-migration-profile.sh","firmware/r09/startup-gate.sh","firmware/r09/services.sh","firmware/r09/restore.sh","firmware/r09/restore.init","firmware/r09/patch-startup.py","tests/r09-startup-gate.sh","firmware/r09/capture.sh","firmware/r09/ssh-bootstrap.sh","tests/r09-native-uci.sh","tests/r09-fault-checkpoints.sh","firmware/r09/staged-fw4-check.sh","firmware/r09/target-applets.sh","firmware/r09/P0.6-CHECKLIST.md","firmware/ota/manifest.py","firmware/ota/DESIGN.md","firmware/ota/P1.1-CHECKLIST.md","tests/ota-manifest.py","tests/ota-target.py","tests/ota-state.sh","firmware/ota/state.sh","firmware/ota/check.sh","firmware/ota/manifest.lua","firmware/ota/manifest-cli.lua","firmware/ota/verify.sh","firmware/ota/verify-envelope.sh",".github/workflows/r09-ota-manifest.yml",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "head_sha=$sdk_sha" >> "$GITHUB_OUTPUT"
           python3 tests/r09-mdns.py
@@ -85,6 +86,10 @@ jobs:
           luac5.1 -p firmware/r09/firewall-stage.lua
           sudo sh scripts/test-migration-files.sh
           sudo sh tests/r09-migration-profile.sh
+          sudo sh tests/ota-state.sh
+          for name in verify verify-envelope check state; do sh -n "firmware/ota/$name.sh"; done
+          luac5.1 -p firmware/ota/manifest.lua
+          luac5.1 -p firmware/ota/manifest-cli.lua
           sudo sh tests/r09-startup-gate.sh
           sudo sh tests/r09-fault-checkpoints.sh
           bash tests/r09-native-uci.sh
@@ -152,6 +157,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/files/etc/rc.d"
           ln -s ../init.d/xvcore-r09-restore "$RUNNER_TEMP/files/etc/rc.d/S12xvcore-r09-restore"
           for name in firewall-policy.lua firewall-stage.lua; do install -D -m644 "firmware/r09/$name" "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/$name"; done
+          for name in verify verify-envelope check state; do install -D -m755 "firmware/ota/$name.sh" "$RUNNER_TEMP/files/usr/libexec/xvcore-ota/$name"; done
+          for name in manifest.lua manifest-cli.lua; do install -D -m644 "firmware/ota/$name" "$RUNNER_TEMP/files/usr/libexec/xvcore-ota/$name"; done
+          mkdir -p "$RUNNER_TEMP/files/usr/share/xvcore/firmware-keys"
+          printf 'R09-%s 0 candidate\n' "$GITHUB_SHA" > "$RUNNER_TEMP/files/usr/share/xvcore/firmware-identity"
+          printf 'PRODUCTION_TRUST_NOT_ENROLLED\n' > "$RUNNER_TEMP/files/usr/share/xvcore/firmware-keys/NOT_ENROLLED"
+          chmod 0644 "$RUNNER_TEMP/files/usr/share/xvcore/firmware-identity" "$RUNNER_TEMP/files/usr/share/xvcore/firmware-keys/NOT_ENROLLED"
       - name: Resolve final package policy and build flash candidate
         run: |
           set -euo pipefail
@@ -285,12 +296,33 @@ jobs:
             if unsquashfs -cat "$root" "$name" >/dev/null 2>&1; then echo "Unexpected SSH private state in image"; exit 1; fi
           done
           if grep -Eq 'squashfs-root/etc/xvcore-r09/(restore|bootstrap)(/|[[:space:]]|$)' "$GITHUB_WORKSPACE/dist/squashfs-files.txt"; then echo "Unexpected restore state in image"; exit 1; fi
+          mkdir -p "$GITHUB_WORKSPACE/dist/ota"
+          for name in verify verify-envelope check state; do
+            unsquashfs -cat "$root" "usr/libexec/xvcore-ota/$name" > "$GITHUB_WORKSPACE/dist/ota/$name.sh"
+            cmp -s "$GITHUB_WORKSPACE/firmware/ota/$name.sh" "$GITHUB_WORKSPACE/dist/ota/$name.sh"
+          done
+          for name in manifest.lua manifest-cli.lua; do
+            unsquashfs -cat "$root" "usr/libexec/xvcore-ota/$name" > "$GITHUB_WORKSPACE/dist/ota/$name"
+            cmp -s "$GITHUB_WORKSPACE/firmware/ota/$name" "$GITHUB_WORKSPACE/dist/ota/$name"
+          done
+          for name in firmware-identity firmware-keys/NOT_ENROLLED; do
+            unsquashfs -cat "$root" "usr/share/xvcore/$name" > "$GITHUB_WORKSPACE/dist/ota/$(basename "$name")"
+            cmp -s "$RUNNER_TEMP/files/usr/share/xvcore/$name" "$GITHUB_WORKSPACE/dist/ota/$(basename "$name")"
+          done
+          grep -Fxq "R09-$GITHUB_SHA 0 candidate" "$GITHUB_WORKSPACE/dist/ota/firmware-identity"
+          test "$(grep -c 'squashfs-root/usr/share/xvcore/firmware-keys/' "$GITHUB_WORKSPACE/dist/squashfs-files.txt")" = 1
+          if grep -Eq 'squashfs-root/etc/xvcore-ota(/|[[:space:]]|$)' "$GITHUB_WORKSPACE/dist/squashfs-files.txt"; then echo "Unexpected OTA state in image"; exit 1; fi
+          grep -Fxq P:usign "$GITHUB_WORKSPACE/dist/image-installed.apkdb"
+          grep -Fxq P:fwtool "$GITHUB_WORKSPACE/dist/image-installed.apkdb"
+          unsquashfs -cat "$root" usr/bin/usign > "$RUNNER_TEMP/target-usign"
+          test -s "$RUNNER_TEMP/target-usign"
+          cp "$GITHUB_WORKSPACE/firmware/ota/P1.1-CHECKLIST.md" "$GITHUB_WORKSPACE/dist/ota/"
           unsquashfs -cat "$base_root" etc/shadow > "$RUNNER_TEMP/stock-shadow"
           unsquashfs -cat "$root" etc/shadow > "$RUNNER_TEMP/final-shadow"
           cmp -s "$RUNNER_TEMP/stock-shadow" "$RUNNER_TEMP/final-shadow"
           rm -f "$RUNNER_TEMP/stock-shadow" "$RUNNER_TEMP/final-shadow"
           {
-            echo "status=R09_P0_ONLY_NOT_DEPLOYABLE_PENDING_FULL_RESTORE_AND_OTA"
+            echo "status=R09_P1_1_ONLY_NOT_DEPLOYABLE_PENDING_TRUST_ENROLLMENT_AND_OTA"
             echo "image_bytes=$(stat -c %s "$img")"
             echo "root_payload_bytes=$(stat -c %s "$root")"
             echo "kernel_payload_bytes=$(stat -c %s "$kernel")"
@@ -307,6 +339,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: r09-p0-offline-image-candidate
+          name: r09-p1-1-offline-image-candidate
           path: dist/
           if-no-files-found: warn
