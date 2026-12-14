@@ -24,4 +24,9 @@ jobs:
           cmake -S "$RUNNER_TEMP/usign" -B "$RUNNER_TEMP/usign-build"
           cmake --build "$RUNNER_TEMP/usign-build" -j2
           export PATH="$RUNNER_TEMP/usign-build:$PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
           python3 tests/ota-manifest.py
+          python3 tests/ota-target.py
+          sh -n firmware/ota/verify.sh
+          sh -n firmware/ota/verify-envelope.sh
