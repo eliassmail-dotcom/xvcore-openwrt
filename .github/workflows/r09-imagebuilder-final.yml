@@ -41,7 +41,7 @@ jobs:
           # Refuse reuse after any SDK/package-source change. R09 P0 is a FILES overlay only.
           git fetch --no-tags origin "$baseline"
           git merge-base --is-ancestor "$baseline" HEAD
-          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh","firmware/r09/stage-config.sh","firmware/r09/firewall-policy.lua","firmware/r09/firewall-stage.lua","tests/r09-firewall.lua","scripts/migration-files.sh","scripts/migration-watchdog.sh","tests/r09-migration-profile.sh","firmware/r09/startup-gate.sh","firmware/r09/services.sh","firmware/r09/restore.sh","firmware/r09/restore.init","firmware/r09/patch-startup.py","tests/r09-startup-gate.sh","firmware/r09/capture.sh","firmware/r09/ssh-bootstrap.sh","tests/r09-native-uci.sh","tests/r09-fault-checkpoints.sh","firmware/r09/staged-fw4-check.sh",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
+          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh","firmware/r09/stage-config.sh","firmware/r09/firewall-policy.lua","firmware/r09/firewall-stage.lua","tests/r09-firewall.lua","scripts/migration-files.sh","scripts/migration-watchdog.sh","tests/r09-migration-profile.sh","firmware/r09/startup-gate.sh","firmware/r09/services.sh","firmware/r09/restore.sh","firmware/r09/restore.init","firmware/r09/patch-startup.py","tests/r09-startup-gate.sh","firmware/r09/capture.sh","firmware/r09/ssh-bootstrap.sh","tests/r09-native-uci.sh","tests/r09-fault-checkpoints.sh","firmware/r09/staged-fw4-check.sh","firmware/r09/target-applets.sh","firmware/r09/P0.6-CHECKLIST.md",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "head_sha=$sdk_sha" >> "$GITHUB_OUTPUT"
           python3 tests/r09-mdns.py
@@ -90,7 +90,7 @@ jobs:
           sh -n firmware/r09/capture.sh
           sh -n firmware/r09/ssh-bootstrap.sh
           sh -n firmware/r09/staged-fw4-check.sh
-          for name in startup-gate services restore; do sh -n "firmware/r09/$name.sh"; done
+          for name in startup-gate services restore target-applets; do sh -n "firmware/r09/$name.sh"; done
           sh -n firmware/r09/restore.init
           name="$(jq -r .imagebuilder.name firmware/package-policy.json)"
           hash="$(jq -r .imagebuilder.sha256 firmware/package-policy.json)"
@@ -146,7 +146,7 @@ jobs:
           install -D -m755 firmware/r09/stage-config.sh "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/stage-config"
           install -D -m755 scripts/migration-files.sh "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/migration-files"
           install -D -m755 scripts/migration-watchdog.sh "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/migration-watchdog"
-          for name in startup-gate services restore capture ssh-bootstrap staged-fw4-check; do install -D -m755 "firmware/r09/$name.sh" "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/$name"; done
+          for name in startup-gate services restore capture ssh-bootstrap staged-fw4-check target-applets; do install -D -m755 "firmware/r09/$name.sh" "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/$name"; done
           install -D -m755 firmware/r09/restore.init "$RUNNER_TEMP/files/etc/init.d/xvcore-r09-restore"
           mkdir -p "$RUNNER_TEMP/files/etc/rc.d"
           ln -s ../init.d/xvcore-r09-restore "$RUNNER_TEMP/files/etc/rc.d/S12xvcore-r09-restore"
@@ -233,7 +233,7 @@ jobs:
             cmp -s "$RUNNER_TEMP/files/$name" "$RUNNER_TEMP/gated-check"
             sh -n "$RUNNER_TEMP/gated-check"
           done
-          for name in startup-gate services restore capture ssh-bootstrap staged-fw4-check; do
+          for name in startup-gate services restore capture ssh-bootstrap staged-fw4-check target-applets; do
             unsquashfs -cat "$root" "usr/libexec/xvcore-r09/$name" > "$GITHUB_WORKSPACE/dist/$name.sh"
             cmp -s "$GITHUB_WORKSPACE/firmware/r09/$name.sh" "$GITHUB_WORKSPACE/dist/$name.sh"
           done
@@ -300,6 +300,7 @@ jobs:
           } | tee "$GITHUB_WORKSPACE/dist/size-report.txt"
           cp "$img" "$GITHUB_WORKSPACE/dist/"
           cp "$policy" "$GITHUB_WORKSPACE/dist/"
+          cp "$GITHUB_WORKSPACE/firmware/r09/P0.6-CHECKLIST.md" "$GITHUB_WORKSPACE/dist/"
           cp "$RUNNER_TEMP/core/ARTIFACT-SHA256.txt" "$GITHUB_WORKSPACE/dist/core-artifact-SHA256.txt"
           cat "$GITHUB_WORKSPACE/dist/size-report.txt" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
