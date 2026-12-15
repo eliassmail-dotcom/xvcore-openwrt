@@ -61,12 +61,14 @@ def fixture(root,e,secret,public,seq,variant):
     return bundle
 
 class Evidence:
-    def __init__(self,path,bucket):
+    def __init__(self,path,bucket,*,offline=False):
         self.path=path;self.bucket=bucket;self.lock=threading.Lock()
+        self.offline=offline
         self.rows=[];self.checks=[]
         self.save("RUNNING")
     def save(self,status):
-        data=json_bytes({"schema":1,"status":status,"scope":"DISPOSABLE_TEST_ONLY","bucket":self.bucket,
+        if self.offline: status="OFFLINE_FIXTURE_"+status
+        data=json_bytes({"schema":1,"status":status,"scope":"DISPOSABLE_TEST_ONLY","source":"OFFLINE_FIXTURE" if self.offline else "LIVE_YC","bucket":self.bucket,
                          "checks":self.checks,"http":self.rows,
                          "admin_probes":"SEPARATE_OWNER_APPROVED_DISPOSABLE_RUNBOOK",
                          "version_history":"OWNER_READBACK_REQUIRED","isolation":"OWNER_EFFECTIVE_IAM_REVIEW_REQUIRED"})
@@ -118,6 +120,7 @@ def rejected(fn,types):
 def expect_http(fn,statuses):
     ex=rejected(fn,(tx.StorageError,))
     p.need(ex.status in statuses,"unexpected HTTP status")
+    if ex.status==403: p.need(ex.code=="AccessDenied","not an authorization denial")
     return ex
 
 def same(store,prepared):
@@ -146,11 +149,15 @@ def list_probe(store,e,prefix,public,evidence):
             root=ET.fromstring(data)
             keys=[v.text for v in root.iter() if v.tag.rsplit("}",1)[-1]=="Key"]
             p.need(prefix==p.LATEST and all(k==p.LATEST for k in keys),"unexpected listing content")
+        if r.status==403:
+            error=ET.fromstring(data)
+            codes=[v.text for v in error.iter() if v.tag.rsplit("}",1)[-1]=="Code"]
+            p.need(codes==["AccessDenied"],"not a listing authorization denial")
         return r.status
     finally: conn.close()
 
 def exercise(store,e,key,releases,ledger,evidence,list_fn):
-    a,b,c,d,e1,f,g=releases
+    a,b,c,d,e1,f,g,h=releases
     p.need(tx.get_optional(store,p.LATEST,manifest.MAX_ENVELOPE) is None,"fresh test bucket required")
     with ledger: p.need(ledger.load() is None,"fresh test ledger required")
     evidence.check("authoritative_missing_latest",http=404,code="NoSuchKey")
@@ -203,21 +210,25 @@ def exercise(store,e,key,releases,ledger,evidence,list_fn):
     # Last operation: race two signed, staged test envelopes against the
     # same predecessor. Do not adopt winner into the normal local ledger.
     # This is a deliberately terminal service-level CAS probe.
-    for k,v in g.objects().items(): tx.immutable(store,k,v)
+    for candidate in (g,h):
+        for k,v in candidate.objects().items(): tx.immutable(store,k,v)
     old=store.get(p.LATEST,manifest.MAX_ENVELOPE)
+    evidence.check("ledger_before_terminal_probe","RETIRED_DO_NOT_REUSE")
     barrier=threading.Barrier(2,timeout=10)
-    def contender():
+    def contender(candidate):
         barrier.wait()
         try:
-            store.put(p.LATEST,g.envelope,match=old.etag)
-            return 200
+            store.put(p.LATEST,candidate.envelope,match=old.etag)
+            return "SUCCESS"
         except tx.StorageError as ex:
             return ex.status
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        outcomes=list(pool.map(lambda _:contender(),range(2)))
-    p.need(outcomes.count(200)==1 and all(x in (200,409,412) for x in outcomes),"CAS race failed")
-    evidence.check("server_concurrent_cas",statuses=outcomes,**same(store,g))
-    evidence.check("live_409_observation","PASS" if 409 in outcomes else "NOT_OBSERVED",injected_test_passed=True)
+        outcomes=list(pool.map(contender,(g,h)))
+    p.need(outcomes.count("SUCCESS")==1 and all(x in ("SUCCESS",409,412) for x in outcomes),"CAS race failed")
+    winner=(g,h)[outcomes.index("SUCCESS")]
+    evidence.check("server_concurrent_cas",outcomes=outcomes,winner_sha256=p.digest(winner.envelope),**same(store,winner))
+    observed=any(x["status"]==409 for x in evidence.rows)
+    evidence.check("live_409_observation","PASS" if observed else "NOT_OBSERVED",injected_test_passed=True)
     evidence.check("ledger_after_terminal_probe","RETIRED_DO_NOT_REUSE")
     # Do not emit cloud acceptance: owner admin and history review remain.
     evidence.save("DATA_PLANE_PASS_ADMIN_AND_HISTORY_OPEN")
@@ -248,8 +259,8 @@ def main():
         releases=[]
         with tempfile.TemporaryDirectory() as td:
             sk=pathlib.Path(td)/"test.sec";write_new(sk,secret)
-            for n in range(7):
-                bundle=fixture(args.work,e,sk,key,int(e["minimum_seq"])+n,"fixture")
+            for n,variant in [(i,"fixture") for i in range(7)]+[(6,"contender")]:
+                bundle=fixture(args.work,e,sk,key,int(e["minimum_seq"])+n,variant)
                 releases.append(p.prepare(bundle,args.enrollment,args.public_key,"test"))
         del secret
         folder=args.work/"ledger";folder.mkdir(mode=0o700)

@@ -42,23 +42,25 @@ with tempfile.TemporaryDirectory() as td:
            owner_id="ownerfixture123",publisher_id="publisherfixture123",public_key_sha256=p.digest(key),minimum_seq="9",versioning="Enabled")
     c.write_new(d/"enroll",c.json_bytes(e))
     releases=[]
-    for i in range(7):
-        b=c.fixture(d,e,d/"sec",key,9+i,"fixture")
+    for i,variant in [(n,"fixture") for n in range(7)]+[(6,"contender")]:
+        b=c.fixture(d,e,d/"sec",key,9+i,variant)
         x=p.prepare(b,d/"enroll",d/"pub","test")
         assert x.image.startswith(b"XVCORE TEST ONLY NOT A FIRMWARE IMAGE")
         releases.append(x)
-    ev=c.Evidence(d/"evidence.json",e["bucket"]);s=Fake(ev)
+    ev=c.Evidence(d/"evidence.json",e["bucket"],offline=True);s=Fake(ev)
     folder=d/"ledger";folder.mkdir(mode=0o700)
     with patch("socket.create_connection",side_effect=AssertionError("network forbidden")):
         c.exercise(s,e,key,releases,tx.Ledger(folder,e),ev,
                    lambda prefix,public:200 if prefix==p.LATEST and not public else 403)
     data=json.loads((d/"evidence.json").read_text())
-    assert data["status"]=="DATA_PLANE_PASS_ADMIN_AND_HISTORY_OPEN"
+    assert data["status"]=="OFFLINE_FIXTURE_DATA_PLANE_PASS_ADMIN_AND_HISTORY_OPEN"
+    assert data["source"]=="OFFLINE_FIXTURE"
     assert any(x["result"]=="NOT_OBSERVED" for x in data["checks"])
-    assert s.objects[p.LATEST].data==releases[-1].envelope
+    assert s.objects[p.LATEST].data in {x.envelope for x in releases[-2:]}
+    assert releases[-1].envelope!=releases[-2].envelope
     assert "secret_access_key" not in (d/"evidence.json").read_text()
     assert any(x["name"]=="server_concurrent_cas" for x in data["checks"])
-    ev2=c.Evidence(d/"blocked.json",e["bucket"]);s2=Fake(ev2)
+    ev2=c.Evidence(d/"blocked.json",e["bucket"],offline=True);s2=Fake(ev2)
     folder2=d/"ledger2";folder2.mkdir(mode=0o700)
     try:
         c.exercise(s2,e,key,releases,tx.Ledger(folder2,e),ev2,lambda *_:200)
