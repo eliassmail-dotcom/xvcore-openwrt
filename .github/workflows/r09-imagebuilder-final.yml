@@ -107,6 +107,34 @@ jobs:
           mkdir "$RUNNER_TEMP/ib"
           tar --zstd -xf "$RUNNER_TEMP/ib.tar.zst" -C "$RUNNER_TEMP/ib" --strip-components=1
           rm "$RUNNER_TEMP/ib.tar.zst"
+          # Exact upstream backport 5f889eaacd901ee74a44da07a28abfb6fbbbbf87:
+          # 25.12.6 GetABISuffix misreads multi-tag APK query lines.
+          # Apply only after verifying the pinned original archive SHA256.
+          python3 - "$RUNNER_TEMP/ib/Makefile" <<'PY'
+          import pathlib, subprocess, sys
+          path=pathlib.Path(sys.argv[1])
+          text=path.read_text()
+          old="$(shell $(APK) query --fields tags --match provides $(1) | grep openwrt:abiversion | awk -F= '{print $2; exit}')"
+          new=r"$(shell $(APK) query --fields tags --match provides $(1) | tr ' ' '\n' | grep '^openwrt:abiversion=' | cut -d= -f2)"
+          assert text.count(old)==1, 'unexpected pinned ImageBuilder ABI parser'
+          path.write_text(text.replace(old,new))
+          # Reproduce the failed multi-tag output with GNU make itself.
+          fixture="define GetABISuffix\n"+new+"\nendef\nall:\n\t@printf '%s\\n' '$(call GetABISuffix,fixture)'\n"
+          for tags, expected in [
+              ("openwrt:abiversion=20230701 openwrt:section=libs","20230701"),
+              ("openwrt:section=libs openwrt:abiversion=20230701","20230701"),
+              ("openwrt:section=libs",""),
+          ]:
+              # Use a temporary executable instead of shell interpolation.
+              import tempfile
+              with tempfile.TemporaryDirectory() as td:
+                  stub=pathlib.Path(td)/"apk"
+                  stub.write_text("#!/bin/sh\nprintf '%s\\n' '"+tags+"'\n")
+                  stub.chmod(0o700)
+                  result=subprocess.check_output(["make","-s","-f","-","APK="+str(stub)],input=fixture.encode())
+                  assert result.decode().strip()==expected, (tags,result)
+          print("ImageBuilder upstream ABI multi-tag fix 5f889ea PASS")
+          PY
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp "$RUNNER_TEMP/sdk-artifact/SHA256SUMS" dist/sdk-artifact-SHA256SUMS
           cp "$RUNNER_TEMP/sdk-artifact/STATUS" dist/sdk-artifact-STATUS

@@ -159,3 +159,13 @@ as defense in depth; do not remove either without equivalent test coverage.
 The target-applets probe validates actual timeout/pidof semantics on the
 AX3000T without touching configuration or stopping production services.
 See P0.6-CHECKLIST.md for offline vs separately authorized target acceptance.
+
+## ImageBuilder ABI parser backport (C2 regression)
+
+The pinned 25.12.6 ImageBuilder can misparse an APK query result with multiple
+tags on a single line, passing openwrt:section into the package solver.
+Observed failure run 49495469405, job 152372413684, before any image produced.
+Backport exactly OpenWrt 5f889eaacd901ee74a44da07a28abfb6fbbbbf87 after verifying
+the original archive SHA256; assert exact original macro and test the patched
+GNU make expansion on multi-tag lines, including no ABI tag. No package policy,
+SDK, core, release or package verification changes. All existing checks remain.
