@@ -42,3 +42,5 @@ jobs:
           sh -n firmware/ota/state.sh
           sh -n firmware/ota/verify.sh
           sh -n firmware/ota/verify-envelope.sh
+          for name in prepare fetch resource; do sh -n "firmware/ota/$name.sh"; done
+          luac5.1 -p firmware/ota/stream.lua

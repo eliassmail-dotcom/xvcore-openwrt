@@ -58,8 +58,7 @@ latest commit after read-back. No iOS changes, no live router operations.
 The immutable check command accepts a local envelope and optionally a local
 image; verifies signed metadata/compatibility before state access, and exact
 image length/SHA before state mutation when image supplied. No download or
-sysupgrade in this command. Authenticated eligible metadata alone may record
-its sequence as the highest seen; invalid metadata never advances it. The
+sysupgrade in this command. P1.1 initially allowed metadata-only advance; superseded by P1.3 A below. The
 state file is exactly R09-OTA-STATE-1, sequence, manifest SHA256. A dedicated
 root-owned lock serializes updates; atomic replacement and sync, missing or
 corrupt enrolled state fails closed. The offline bootstrap-state host command
@@ -79,3 +78,24 @@ Production enrollment requires a reviewed public-key fingerprint and assigned
 sequence before the first offline verified trusted image; no private key in CI.
 The host bootstrap-state command does not create device trust or permit OTA.
 See P1.1-CHECKLIST.md for remaining enrollment and target gates.
+
+## P1.3 A clarification (approved design)
+Discovery calls verify only, followed by state --inspect (read-only lock;
+lock must be created during trusted bootstrap). check now requires an image
+argument; the preparation controller invokes it once after full download and
+fresh latest comparison. No metadata-only advance. Discovered vs verified
+are distinct; reboot loses tmpfs preparation but not high-water. Candidate
+images remain NOT_ENROLLED. P1.3 A has no sysupgrade or backup/restore action.
+Existing curl and ca-bundle are required by package policy; use immutable
+/rom CA bundle, TLS validation, no redirect/proxy/curlrc, bounded time and
+streamed tmpfs bytes with RAM reserve, no second image copy. TLS fixtures
+and actual target curl options/CA/clock are separate acceptance checks.
+B requires fresh read-only R09 capture inventory (including rollback-shunt,
+rc.local, cron, other changed durable files), no automatic allowlist expansion.
+Exact sysupgrade -f verified bootstrap archive, never -F; -T required. Hash
+bootstrap again immediately before dispatch. Include image and all concurrent
+copies in RAM/tmpfs budget and verify actual carrier capacity. If full transfer
+unsafe, use minimal SSH/state bootstrap and owner local restore, gated services.
+C owner confirmation TTL 600 seconds monotonic, boot/session/manifest/image/
+backup-bound, expire and invalidate on drift; no automatic retry/flash.
+C3 cloud enrollment and owner on-device GO remain separate blockers.

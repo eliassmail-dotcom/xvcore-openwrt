@@ -7,7 +7,7 @@ LC_ALL=C; export LC_ALL
 PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
 code=/rom/usr/libexec/xvcore-ota
 fail(){ echo "R09 OTA check: $1" >&2; exit 1; }
-[ "$#" = 1 ] || [ "$#" = 2 ] || exit 64
+[ "$#" = 2 ] || exit 64
 [ "$(id -u)" = 0 ] || exit 64
 work=$(mktemp -d /tmp/xvcore-ota-check.XXXXXX)
 trap 'rm -rf "$work"' EXIT
@@ -20,12 +20,9 @@ hash=$(sed -n '4p' "$work/result")
 digest=$(sed -n '7p' "$work/result")
 read -r build floor channel extra </rom/usr/share/xvcore/firmware-identity
 [ "$channel" = production ] && [ -z "$extra" ] || fail "immutable identity"
-if [ "$#" = 2 ]; then
-    [ -f "$2" ] && [ ! -L "$2" ] || fail "invalid image file"
-    [ "$(wc -c <"$2")" = "$bytes" ] || fail "image size"
-    actual=$(sha256sum "$2"); [ "${actual%% *}" = "$hash" ] || fail "image digest"
-fi
-# Only authentic compatible manifests can advance the seen high-water.
-# If an image was supplied, its integrity must pass before any state mutation.
+[ -f "$2" ] && [ ! -L "$2" ] || fail "invalid image file"
+[ "$(wc -c <"$2")" = "$bytes" ] || fail "image size"
+actual=$(sha256sum "$2"); [ "${actual%% *}" = "$hash" ] || fail "image digest"
+# Full image integrity is mandatory before advancing high-water.
 sh "$code/state" "$floor" "$seq" "$digest" >/dev/null || fail "anti-rollback"
 cat "$work/result"

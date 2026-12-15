@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 p=root/lib.lstrip("/")
                 p.parent.mkdir(parents=True,exist_ok=True)
                 shutil.copy2(lib,p)
-    for name in ("sh","id","wc","mktemp","rm","sed","cat","sha256sum","awk","ls","flock","sync","mv"):
+    for name in ("sh","id","wc","mktemp","rm","sed","cat","sha256sum","awk","ls","flock","sync","mv","mkdir","grep","cmp","mkfifo"):
         binary(name,"/bin/"+name)
     binary("lua5.1","/usr/bin/lua")
     binary("usign","/rom/usr/bin/usign")
@@ -55,9 +55,9 @@ with tempfile.TemporaryDirectory() as tmp:
     put("/tmp/board","xiaomi,mi-router-ax3000t\n")
     geometry='dev:    size   erasesize  name\nmtd8: 02200000 00020000 "ubi_kernel"\nmtd9: 04e00000 00020000 "ubi"\n'
     put("/proc/mtd",geometry)
-    for name in ("verify","verify-envelope","check","state"):
+    for name in ("verify","verify-envelope","check","state","prepare","fetch","resource"):
         put("/rom/usr/libexec/xvcore-ota/"+name,(src/(name+".sh")).read_bytes(),0o755)
-    for name in ("manifest.lua","manifest-cli.lua"):
+    for name in ("manifest.lua","manifest-cli.lua","stream.lua"):
         put("/rom/usr/libexec/xvcore-ota/"+name,(src/name).read_bytes(),0o644)
     for name in ("release","wrong"):
         subprocess.run(["usign","-G","-p",str(work/(name+".pub")),"-s",str(work/(name+".sec"))],check=True)
@@ -102,6 +102,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert stat.S_IMODE(state.stat().st_mode)==0o600
     assert subprocess.run(boot,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode!=0
     assert check(env_a,img_a).splitlines()[0]==b"installed"
+    check(env_b,None,False)
+    assert state.read_text()=="R09-OTA-STATE-1 9 "+sha_a+"\n"
     assert check(env_b,img_b).splitlines()[0]==b"update"
     assert state.read_text()=="R09-OTA-STATE-1 10 "+sha_b+"\n"
     check(env_b,img_b)
@@ -119,5 +121,44 @@ with tempfile.TemporaryDirectory() as tmp:
     put("/proc/mtd",geometry)
     assert check(env_c,img_c).splitlines()[0]==b"update"
     assert state.read_text()=="R09-OTA-STATE-1 11 "+sha_c+"\n"
+    # Preparation: synthetic device resources and HTTP transport boundary.
+    # Real TLS rejection is exercised separately, not claimed by this stub.
+    put("/proc/mounts","tmpfs /tmp tmpfs rw 0 0\n")
+    put("/proc/meminfo","MemAvailable: 100000 kB\n")
+    put("/rom/etc/ssl/certs/ca-certificates.crt","fixture CA\n",0o644)
+    put("/rom/usr/share/xvcore/firmware-origin","https://storage.yandexcloud.net/xvcore-firmware-production-fixture\n",0o644)
+    put("/usr/bin/curl",'''#!/bin/sh
+for last do :; done
+case "$last" in
+*/latest.json) cat /tmp/http-latest;;
+*/sysupgrade.bin) cat /tmp/http-image;;
+*) exit 7;;
+esac
+cat /tmp/http-status >&2
+''',0o755)
+    state.write_text("R09-OTA-STATE-1 9 "+sha_a+"\n")
+    put("/tmp/http-latest",env_b);put("/tmp/http-image",img_b);put("/tmp/http-status","200")
+    def prepare(op,ok=True):
+        r=subprocess.run(["chroot",str(root),"/bin/sh","/rom/usr/libexec/xvcore-ota/prepare",op],
+                         stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=20)
+        assert (r.returncode==0)==ok,(r.stdout,r.stderr)
+        return r.stdout
+    assert prepare("discover").startswith(b"AVAILABLE")
+    assert state.read_text()=="R09-OTA-STATE-1 9 "+sha_a+"\n"
+    assert prepare("download").startswith(b"IMAGE_VERIFIED")
+    assert state.read_text()=="R09-OTA-STATE-1 10 "+sha_b+"\n"
+    assert (root/"tmp/xvcore-ota-job/image").read_bytes()==img_b
+    prepare("discard")
+    put("/tmp/http-latest",env_c);put("/tmp/http-image",img_c+b"x")
+    prepare("discover");prepare("download",False)
+    assert state.read_text()=="R09-OTA-STATE-1 10 "+sha_b+"\n"
+    assert not (root/"tmp/xvcore-ota-job/image").exists()
+    put("/tmp/http-image",img_c);put("/tmp/http-status","302");prepare("discover",False)
+    put("/tmp/http-status","200");put("/proc/meminfo","MemAvailable: 50000 kB\n");prepare("discover",False)
+    put("/proc/meminfo","MemAvailable: 100000 kB\n")
+    prepare("discover");put("/tmp/http-latest",env_b);prepare("download",False)
+    put("/tmp/http-latest",env_c);prepare("discover");prepare("download")
+    assert state.read_text()=="R09-OTA-STATE-1 11 "+sha_c+"\n"
     state.unlink();check(env_c,img_c,False)
+    print("P1.3 A preparation / resource / high-water isolation PASS")
 print("P1.1 D exact production entry / isolated chroot / bootstrap-state PASS")

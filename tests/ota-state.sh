@@ -16,6 +16,9 @@ reject(){ if run "$@"; then echo "unexpected acceptance: $*" >&2; exit 1; fi; }
 reject 9 10 "$h1"
 record 9 "$h1"
 test "$(run 9 9 "$h1")" = unchanged
+cp "$dir/state" "$dir/inspect-before"
+test "$(sh "$state" --inspect --fixture "$dir" 9 10 "$h2")" = eligible
+cmp -s "$dir/state" "$dir/inspect-before"
 reject 9 9 "$h2"
 reject 9 8 "$h1"
 test "$(run 9 10 "$h2")" = advanced

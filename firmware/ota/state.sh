@@ -5,7 +5,8 @@ set -eu
 umask 077
 LC_ALL=C; export LC_ALL
 fail(){ echo "R09 OTA state rejected: $1" >&2; exit 1; }
-fixture=0; fault=none
+fixture=0; fault=none; inspect=0
+if [ "$#" -gt 0 ] && [ "$1" = --inspect ]; then inspect=1; shift; fi
 if [ "$#" = 5 ] && [ "$1" = --fixture ]; then
     fixture=1; dir=$2; floor=$3; seq=$4; digest=$5
     case "$dir" in /tmp/xvcore-ota-state-fixture-*) ;; *) exit 64;; esac
@@ -30,11 +31,12 @@ private_file(){ [ -f "$1" ] && [ ! -L "$1" ] && [ "$(ls -ldn "$1" | awk '{print 
 [ -d "$dir" ] && [ ! -L "$dir" ] && [ "$(ls -ldn "$dir" | awk '{print $1 ":" $3 ":" $4}')" = drwx------:0:0 ] || fail "not enrolled or unsafe directory"
 private_file "$dir/state" || fail "missing or unsafe state"
 if [ ! -e "$dir/lock" ] && [ ! -L "$dir/lock" ]; then
+    [ "$inspect" = 0 ] || fail "enrollment lock missing"
     # noclobber handles two contenders without truncation.
     (set -C; : >"$dir/lock") 2>/dev/null || :
 fi
 private_file "$dir/lock" || fail "unsafe lock"
-exec 9<>"$dir/lock"
+if [ "$inspect" = 1 ]; then exec 9<"$dir/lock"; else exec 9<>"$dir/lock"; fi
 flock -n 9 || fail "concurrent verification"
 private_file "$dir/state" || fail "missing or unsafe state"
 [ "$(wc -c <"$dir/state")" -le 128 ] && [ "$(wc -l <"$dir/state")" = 1 ] || fail "state size"
@@ -49,6 +51,7 @@ if [ "$seq" = "$previous" ]; then
     echo unchanged
     exit 0
 fi
+if [ "$inspect" = 1 ]; then echo eligible; exit 0; fi
 # Do not create persistent state if enrollment is missing. Reserve overlay.
 if [ "$fixture" = 0 ]; then
     free=$(df -k /overlay | awk 'END {print $4}')

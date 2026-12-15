@@ -43,7 +43,7 @@ jobs:
           # Refuse reuse after any SDK/package-source change. R09 P0 is a FILES overlay only.
           git fetch --no-tags origin "$baseline"
           git merge-base --is-ancestor "$baseline" HEAD
-          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh","firmware/r09/stage-config.sh","firmware/r09/firewall-policy.lua","firmware/r09/firewall-stage.lua","tests/r09-firewall.lua","scripts/migration-files.sh","scripts/migration-watchdog.sh","tests/r09-migration-profile.sh","firmware/r09/startup-gate.sh","firmware/r09/services.sh","firmware/r09/restore.sh","firmware/r09/restore.init","firmware/r09/patch-startup.py","tests/r09-startup-gate.sh","firmware/r09/capture.sh","firmware/r09/ssh-bootstrap.sh","tests/r09-native-uci.sh","tests/r09-fault-checkpoints.sh","firmware/r09/staged-fw4-check.sh","firmware/r09/target-applets.sh","firmware/r09/P0.6-CHECKLIST.md","firmware/ota/manifest.py","firmware/ota/DESIGN.md","firmware/ota/P1.1-CHECKLIST.md","tests/ota-manifest.py","tests/ota-target.py","tests/ota-state.sh","tests/ota-entry.py","tests/ota-publisher.py","firmware/ota/publisher.py","firmware/ota/test_publisher.py","firmware/ota/requirements-publisher.txt","tests/ota-yc-cli.py","firmware/ota/yc_integration.py","tests/ota-yc-integration.py","firmware/ota/P1.2-C3-RUNBOOK.md","firmware/ota/publication.py","firmware/ota/yc_storage.py","tests/ota-publication.py","firmware/ota/P1.2-ENROLLMENT.md","firmware/ota/P1.2-BUCKET-POLICY.json","firmware/ota/state.sh","firmware/ota/check.sh","firmware/ota/manifest.lua","firmware/ota/manifest-cli.lua","firmware/ota/verify.sh","firmware/ota/verify-envelope.sh",".github/workflows/r09-ota-manifest.yml",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
+          git diff --name-only "$baseline" HEAD | python3 -c 'import sys; allowed={"firmware/r09/mdns-repeater.upstream.init","firmware/r09/mdns-repeater.init","firmware/r09/README.md","tests/r09-mdns.py","firmware/r09/lan-ipv4-only.sh","tests/r09-dhcp.py","firmware/r09/validate-payload.sh","tests/r09-private-payload.sh","firmware/r09/private-archive.sh","firmware/r09/private-archive.lua","tests/r09-private-archive.sh","firmware/r09/stage-config.sh","firmware/r09/firewall-policy.lua","firmware/r09/firewall-stage.lua","tests/r09-firewall.lua","scripts/migration-files.sh","scripts/migration-watchdog.sh","tests/r09-migration-profile.sh","firmware/r09/startup-gate.sh","firmware/r09/services.sh","firmware/r09/restore.sh","firmware/r09/restore.init","firmware/r09/patch-startup.py","tests/r09-startup-gate.sh","firmware/r09/capture.sh","firmware/r09/ssh-bootstrap.sh","tests/r09-native-uci.sh","tests/r09-fault-checkpoints.sh","firmware/r09/staged-fw4-check.sh","firmware/r09/target-applets.sh","firmware/r09/P0.6-CHECKLIST.md","firmware/ota/manifest.py","firmware/ota/DESIGN.md","firmware/ota/P1.1-CHECKLIST.md","tests/ota-manifest.py","tests/ota-target.py","tests/ota-state.sh","tests/ota-entry.py","tests/ota-publisher.py","firmware/ota/publisher.py","firmware/ota/test_publisher.py","firmware/ota/requirements-publisher.txt","tests/ota-yc-cli.py","firmware/ota/yc_integration.py","tests/ota-yc-integration.py","firmware/ota/P1.2-C3-RUNBOOK.md","firmware/ota/publication.py","firmware/ota/yc_storage.py","tests/ota-publication.py","firmware/ota/P1.2-ENROLLMENT.md","firmware/ota/P1.2-BUCKET-POLICY.json","firmware/ota/state.sh","firmware/ota/prepare.sh","firmware/ota/fetch.sh","firmware/ota/resource.sh","firmware/ota/stream.lua","firmware/ota/check.sh","firmware/ota/manifest.lua","firmware/ota/manifest-cli.lua","firmware/ota/verify.sh","firmware/ota/verify-envelope.sh",".github/workflows/r09-ota-manifest.yml",".github/workflows/r09-imagebuilder-final.yml"}; changes=set(sys.stdin.read().splitlines()); assert changes and changes <= allowed, changes-allowed'
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "head_sha=$sdk_sha" >> "$GITHUB_OUTPUT"
           python3 tests/r09-mdns.py
@@ -87,9 +87,10 @@ jobs:
           sudo sh scripts/test-migration-files.sh
           sudo sh tests/r09-migration-profile.sh
           sudo sh tests/ota-state.sh
-          for name in verify verify-envelope check state; do sh -n "firmware/ota/$name.sh"; done
+          for name in verify verify-envelope check state prepare fetch resource; do sh -n "firmware/ota/$name.sh"; done
           luac5.1 -p firmware/ota/manifest.lua
           luac5.1 -p firmware/ota/manifest-cli.lua
+          luac5.1 -p firmware/ota/stream.lua
           sudo sh tests/r09-startup-gate.sh
           sudo sh tests/r09-fault-checkpoints.sh
           bash tests/r09-native-uci.sh
@@ -189,8 +190,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/files/etc/rc.d"
           ln -s ../init.d/xvcore-r09-restore "$RUNNER_TEMP/files/etc/rc.d/S12xvcore-r09-restore"
           for name in firewall-policy.lua firewall-stage.lua; do install -D -m644 "firmware/r09/$name" "$RUNNER_TEMP/files/usr/libexec/xvcore-r09/$name"; done
-          for name in verify verify-envelope check state; do install -D -m755 "firmware/ota/$name.sh" "$RUNNER_TEMP/files/usr/libexec/xvcore-ota/$name"; done
-          for name in manifest.lua manifest-cli.lua; do install -D -m644 "firmware/ota/$name" "$RUNNER_TEMP/files/usr/libexec/xvcore-ota/$name"; done
+          for name in verify verify-envelope check state prepare fetch resource; do install -D -m755 "firmware/ota/$name.sh" "$RUNNER_TEMP/files/usr/libexec/xvcore-ota/$name"; done
+          for name in manifest.lua manifest-cli.lua stream.lua; do install -D -m644 "firmware/ota/$name" "$RUNNER_TEMP/files/usr/libexec/xvcore-ota/$name"; done
           mkdir -p "$RUNNER_TEMP/files/usr/share/xvcore/firmware-keys"
           printf 'R09-%s 0 candidate\n' "$GITHUB_SHA" > "$RUNNER_TEMP/files/usr/share/xvcore/firmware-identity"
           printf 'PRODUCTION_TRUST_NOT_ENROLLED\n' > "$RUNNER_TEMP/files/usr/share/xvcore/firmware-keys/NOT_ENROLLED"
@@ -329,11 +330,11 @@ jobs:
           done
           if grep -Eq 'squashfs-root/etc/xvcore-r09/(restore|bootstrap)(/|[[:space:]]|$)' "$GITHUB_WORKSPACE/dist/squashfs-files.txt"; then echo "Unexpected restore state in image"; exit 1; fi
           mkdir -p "$GITHUB_WORKSPACE/dist/ota"
-          for name in verify verify-envelope check state; do
+          for name in verify verify-envelope check state prepare fetch resource; do
             unsquashfs -cat "$root" "usr/libexec/xvcore-ota/$name" > "$GITHUB_WORKSPACE/dist/ota/$name.sh"
             cmp -s "$GITHUB_WORKSPACE/firmware/ota/$name.sh" "$GITHUB_WORKSPACE/dist/ota/$name.sh"
           done
-          for name in manifest.lua manifest-cli.lua; do
+          for name in manifest.lua manifest-cli.lua stream.lua; do
             unsquashfs -cat "$root" "usr/libexec/xvcore-ota/$name" > "$GITHUB_WORKSPACE/dist/ota/$name"
             cmp -s "$GITHUB_WORKSPACE/firmware/ota/$name" "$GITHUB_WORKSPACE/dist/ota/$name"
           done
@@ -346,6 +347,10 @@ jobs:
           if grep -Eq 'squashfs-root/etc/xvcore-ota(/|[[:space:]]|$)' "$GITHUB_WORKSPACE/dist/squashfs-files.txt"; then echo "Unexpected OTA state in image"; exit 1; fi
           grep -Fxq P:usign "$GITHUB_WORKSPACE/dist/image-installed.apkdb"
           grep -Fxq P:fwtool "$GITHUB_WORKSPACE/dist/image-installed.apkdb"
+          grep -Fxq P:curl "$GITHUB_WORKSPACE/dist/image-installed.apkdb"
+          grep -Fxq P:ca-bundle "$GITHUB_WORKSPACE/dist/image-installed.apkdb"
+          unsquashfs -cat "$root" etc/ssl/certs/ca-certificates.crt > "$RUNNER_TEMP/target-ca-bundle"
+          grep -q "BEGIN CERTIFICATE" "$RUNNER_TEMP/target-ca-bundle"
           unsquashfs -cat "$root" usr/bin/usign > "$RUNNER_TEMP/target-usign"
           test -s "$RUNNER_TEMP/target-usign"
           cp "$GITHUB_WORKSPACE/firmware/ota/P1.1-CHECKLIST.md" "$GITHUB_WORKSPACE/dist/ota/"
