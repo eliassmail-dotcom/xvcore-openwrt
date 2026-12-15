@@ -12,6 +12,8 @@ fail(){ echo "OTA download rejected" >&2; exit 1; }
 key=$1; limit=$2; dest=$3
 [ -f "$origin_file" ] && [ ! -L "$origin_file" ] && [ "$(wc -c <"$origin_file")" -le 128 ] && [ "$(wc -l <"$origin_file")" = 1 ] || fail
 origin=$(cat "$origin_file")
+[ "$(wc -c <"$origin_file")" -eq "$(printf '%s\n' "$origin" | wc -c)" ] || fail
+case "$origin$key" in *[!A-Za-z0-9:/._-]*) fail;; esac
 printf '%s\n' "$origin" | grep -Eq '^https://storage\.yandexcloud\.net/xvcore-firmware-production-[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$' || fail
 prefix=firmware/openwrt/ax3000t/stock/
 if [ "$key" != "${prefix}latest.json" ]; then

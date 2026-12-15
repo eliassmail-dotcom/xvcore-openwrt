@@ -12,6 +12,10 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import ssl
+import threading
+import http.server
+import time
 
 repo=pathlib.Path(__file__).resolve().parents[1]
 src=repo/"firmware/ota"
@@ -159,6 +163,60 @@ cat /tmp/http-status >&2
     prepare("discover");put("/tmp/http-latest",env_b);prepare("download",False)
     put("/tmp/http-latest",env_c);prepare("discover");prepare("download")
     assert state.read_text()=="R09-OTA-STATE-1 11 "+sha_c+"\n"
+    # Actual curl/TLS and exact production fetch/stream code. Only test
+    # adapter routing is changed: connect fixed HTTPS host to loopback.
+    binary("curl","/usr/bin/curl-real")
+    certs=work/"certs";certs.mkdir()
+    def sslcmd(*args):
+        subprocess.run(["openssl",*args],cwd=certs,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    for ca in ("trusted","foreign"):
+        sslcmd("req","-x509","-newkey","rsa:2048","-nodes","-subj","/CN="+ca,
+               "-days","2","-keyout",ca+".key","-out",ca+".crt")
+    for name,host,ca,days in (("valid","storage.yandexcloud.net","trusted","1"),
+                             ("foreign","storage.yandexcloud.net","foreign","1"),
+                             ("wrong","wrong.invalid","trusted","1"),
+                             ("expired","storage.yandexcloud.net","trusted","0")):
+        sslcmd("req","-new","-newkey","rsa:2048","-nodes","-subj","/CN="+host,
+               "-keyout",name+".leaf.key","-out",name+".csr")
+        (certs/"ext").write_text("subjectAltName=DNS:"+host+"\n")
+        sslcmd("x509","-req","-in",name+".csr","-CA",ca+".crt","-CAkey",ca+".key",
+               "-CAcreateserial","-days",days,"-extfile","ext","-out",name+".leaf.crt")
+    time.sleep(2)  # days=0 certificate is expired, not merely untrusted.
+    put("/rom/etc/ssl/certs/ca-certificates.crt",(certs/"trusted.crt").read_bytes(),0o644)
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(self.server.code)
+            if self.server.code==302: self.send_header("Location","https://wrong.invalid/")
+            self.send_header("Content-Length",str(len(self.server.payload)));self.end_headers()
+            try: self.wfile.write(self.server.payload)
+            except OSError: pass
+        def log_message(self,*a): pass
+    def tls_test(cert,ok,code=200,payload=env_c):
+        with http.server.HTTPServer(("127.0.0.1",0),Handler) as server:
+            server.code=code;server.payload=payload
+            context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(certs/(cert+".leaf.crt"),certs/(cert+".leaf.key"))
+            server.socket=context.wrap_socket(server.socket,server_side=True)
+            th=threading.Thread(target=server.serve_forever,daemon=True);th.start()
+            port=server.server_port
+            put("/usr/bin/curl","#!/bin/sh\n[ \"$1\" = --disable ] || exit 99\nshift\nexec /usr/bin/curl-real --disable --connect-to storage.yandexcloud.net:443:127.0.0.1:"+str(port)+" \"$@\"\n",0o755)
+            dest=root/"tmp/tls-result"
+            try:
+                r=subprocess.run(["chroot",str(root),"/bin/sh","/rom/usr/libexec/xvcore-ota/fetch",
+                                  "firmware/openwrt/ax3000t/stock/latest.json","8192","/tmp/tls-result"],
+                                 stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=20)
+                assert (r.returncode==0)==ok,(cert,code,r.stdout,r.stderr)
+                if ok:
+                    assert dest.read_bytes()==payload;dest.unlink()
+                else: assert not dest.exists()
+            finally: server.shutdown();th.join()
+    tls_test("valid",True)
+    tls_test("foreign",False)
+    tls_test("wrong",False)
+    tls_test("expired",False)
+    tls_test("valid",False,302)
+    tls_test("valid",False,200,b"x"*8193)
+    print("P1.3 A real local TLS chain / hostname / expiry / redirect / bound PASS")
     state.unlink();check(env_c,img_c,False)
     print("P1.3 A preparation / resource / high-water isolation PASS")
 print("P1.1 D exact production entry / isolated chroot / bootstrap-state PASS")

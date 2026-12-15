@@ -88,11 +88,13 @@ are distinct; reboot loses tmpfs preparation but not high-water. Candidate
 images remain NOT_ENROLLED. P1.3 A has no sysupgrade or backup/restore action.
 Existing curl and ca-bundle are required by package policy; use immutable
 /rom CA bundle, TLS validation, no redirect/proxy/curlrc, bounded time and
-streamed tmpfs bytes with RAM reserve, no second image copy. TLS fixtures
-and actual target curl options/CA/clock are separate acceptance checks.
+streamed tmpfs bytes with RAM reserve, no second image copy. Host real loopback TLS fixtures cover trusted chain, untrusted CA, wrong
+hostname, expired certificate, redirect and oversized body. Actual target
+curl options/CA/clock and tmpfs behavior are separate acceptance checks.
 B requires fresh read-only R09 capture inventory (including rollback-shunt,
 rc.local, cron, other changed durable files), no automatic allowlist expansion.
-Exact sysupgrade -f verified bootstrap archive, never -F; -T required. Hash
+Exact sysupgrade -f verified bootstrap archive (explicit config carrier,
+not the ordinary backup list; -f is NOT -n), never -F; -T required. Hash
 bootstrap again immediately before dispatch. Include image and all concurrent
 copies in RAM/tmpfs budget and verify actual carrier capacity. If full transfer
 unsafe, use minimal SSH/state bootstrap and owner local restore, gated services.

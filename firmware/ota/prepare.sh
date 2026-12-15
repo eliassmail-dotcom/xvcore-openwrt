@@ -18,6 +18,12 @@ if [ ! -e "$root/lock" ] && [ ! -L "$root/lock" ]; then (set -C; : >"$root/lock"
 private_file "$root/lock" || fail "unsafe lock"
 exec 8<>"$root/lock"; flock -n 8 || fail "another operation active"
 clear(){ rm -f "$root/latest" "$root/image" "$root/result" "$root/phase"; }
+# Only this lock holder may remove interrupted private work directories.
+for stale in "$root"/work.*; do
+ [ -e "$stale" ] || [ -L "$stale" ] || continue
+ private_dir "$stale" || fail "unsafe stale workspace"
+ rm -rf "$stale"
+done
 if [ "$1" = discard ]; then clear; echo DISCARDED; exit 0; fi
 # Candidate image and missing immutable enrollment must stop before network.
 trust=/rom/usr/share/xvcore/firmware-keys/release.pub
