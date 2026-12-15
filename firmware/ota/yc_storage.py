@@ -11,12 +11,13 @@ from publication import Object,StorageError,Unconfirmed
 HOST="storage.yandexcloud.net"
 
 class YC:
-    def __init__(self,e,credentials,connection=None,signer=None):
+    def __init__(self,e,credentials,connection=None,signer=None,observer=None):
         p.need(e["origin"]==p.ENDPOINT+"/"+e["bucket"],"fixed YC origin")
         self.e=e
         self.credentials=credentials
         self.connection=connection or (lambda: http.client.HTTPSConnection(HOST,timeout=60,context=ssl.create_default_context()))
         self.signer=signer or self.sign
+        self.observer=observer
     def sign(self,method,path,headers,data):
         from botocore.auth import S3SigV4Auth
         from botocore.awsrequest import AWSRequest
@@ -36,6 +37,8 @@ class YC:
         try:
             conn.request(method,path,body=data,headers=h)
             r=conn.getresponse()
+            if self.observer is not None:
+                self.observer(method,key,public,r.status,{k:r.getheader(k) for k in ('ETag','x-amz-version-id','x-amz-request-id','Cache-Control','Content-Length')})
             if r.status not in (200,201):
                 body=r.read(8193)
                 code="HTTPError"

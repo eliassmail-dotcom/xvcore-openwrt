@@ -97,7 +97,7 @@ def main():
     except tx.Conflict:
         print("CONFLICT: stop; review remote pointer and local ledger",file=sys.stderr)
         return 4
-    except (Exception,) as ex:
+    except Exception as ex:
         # Never echo credential content, arbitrary server body or traceback.
         print("REJECTED: "+type(ex).__name__+"; inspect local preflight and review contract",file=sys.stderr)
         return 2

@@ -34,6 +34,7 @@ jobs:
           "$RUNNER_TEMP/ota-publisher-venv/bin/python" -m pip install --only-binary=:all: -r firmware/ota/requirements-publisher.txt
           "$RUNNER_TEMP/ota-publisher-venv/bin/python" -m pip check
           "$RUNNER_TEMP/ota-publisher-venv/bin/python" tests/ota-yc-cli.py
+          "$RUNNER_TEMP/ota-publisher-venv/bin/python" tests/ota-yc-integration.py
           sudo sh tests/ota-state.sh
           sudo env "PATH=$PATH" python3 tests/ota-entry.py
           sudo sh tests/r09-migration-profile.sh
