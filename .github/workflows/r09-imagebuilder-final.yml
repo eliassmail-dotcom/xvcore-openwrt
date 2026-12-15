@@ -114,7 +114,11 @@ jobs:
           import pathlib, subprocess, sys
           path=pathlib.Path(sys.argv[1])
           text=path.read_text()
-          old="$(shell $(APK) query --fields tags --match provides $(1) | grep openwrt:abiversion | awk -F= '{print $2; exit}')"
+          old="$(shell $(APK) query --fields tags --match provides $(1) | grep openwrt:abiversion | awk -F= '{print "+chr(36)*2+"2; exit}')"
+          if text.count(old)!=1:
+              lines=text.splitlines()
+              for i,line in enumerate(lines):
+                  if line=="define GetABISuffix": print("Pinned ABI macro:",repr(lines[i+1]))
           new=r"$(shell $(APK) query --fields tags --match provides $(1) | tr ' ' '\n' | grep '^openwrt:abiversion=' | cut -d= -f2)"
           assert text.count(old)==1, 'unexpected pinned ImageBuilder ABI parser'
           path.write_text(text.replace(old,new))
