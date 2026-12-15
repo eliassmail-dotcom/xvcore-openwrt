@@ -25,7 +25,9 @@ case "$limit" in ''|0*|*[!0-9]*) fail;; esac
 [ -f "$ca" ] && [ -s "$ca" ] && [ ! -L "$ca" ] || fail
 [ ! -e "$dest" ] && [ ! -L "$dest" ] || fail
 sh "$code/resource" "$limit" || fail
-work=$(mktemp -d /tmp/xvcore-ota-fetch.XXXXXX)
+parent=${dest%/*}
+[ "$parent" != "$dest" ] && [ -d "$parent" ] && [ ! -L "$parent" ] && [ "$(ls -ldn "$parent" | awk '{print $1 ":" $3 ":" $4}')" = drwx------:0:0 ] || fail
+work=$(mktemp -d "$parent/fetch.XXXXXX")
 pid=
 success=0
 cleanup(){
@@ -39,7 +41,7 @@ mkfifo "$work/body"
 # Disable curlrc, proxies, redirects, alternate protocols and environment CA.
 # The separate bounded sink enforces the limit even for chunked responses.
 (
- unset CURL_CA_BUNDLE SSL_CERT_FILE SSL_CERT_DIR
+ unset CURL_CA_BUNDLE SSL_CERT_FILE SSL_CERT_DIR SSLKEYLOGFILE
  exec curl --disable --silent --fail --proto '=https' --proto-redir '=https' \
   --noproxy '*' --max-redirs 0 --tlsv1.2 --cacert "$ca" --connect-timeout 10 \
   --max-time 180 --max-filesize "$limit" --write-out '%{stderr}%{http_code}' \

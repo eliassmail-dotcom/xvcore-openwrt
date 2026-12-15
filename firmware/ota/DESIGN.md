@@ -101,3 +101,9 @@ unsafe, use minimal SSH/state bootstrap and owner local restore, gated services.
 C owner confirmation TTL 600 seconds monotonic, boot/session/manifest/image/
 backup-bound, expire and invalidate on drift; no automatic retry/flash.
 C3 cloud enrollment and owner on-device GO remain separate blockers.
+
+Preparation wraps each complete fetch process group in timeout -k 5 190
+in addition to curl's own 180s deadline; all fetch FIFO/status files live
+under the private per-job work directory. A later lock holder removes only
+private stale work directories. Actual target timeout semantics remain in
+P0.6/P1.3 device checks. No unbounded FIFO wait or background update daemon.

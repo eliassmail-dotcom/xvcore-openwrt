@@ -46,10 +46,11 @@ verify(){
  digest=$(sed -n '7p' "$work/result")
  sh "$code/state" --inspect "$floor" "$seq" "$digest" >/dev/null || fail "anti-rollback"
 }
+fetch(){ timeout -k 5 190 sh "$code/fetch" "$@"; }
 phase(){ printf '%s\n' "$1" >"$work/phase"; mv -f "$work/phase" "$root/phase"; }
 if [ "$1" = discover ]; then
  clear
- sh "$code/fetch" "$latest" 8192 "$work/latest" || fail "latest download"
+ fetch "$latest" 8192 "$work/latest" || fail "latest download"
  verify "$work/latest"
  if [ "$(sed -n '1p' "$work/result")" = installed ]; then
   phase UP_TO_DATE; ok=1; echo UP_TO_DATE; exit 0
@@ -62,12 +63,12 @@ private_file "$root/latest" && private_file "$root/result" && private_file "$roo
 rm -f "$root/image"
 verify "$root/latest"
 [ "$(sed -n '1p' "$work/result")" = update ] && cmp -s "$root/result" "$work/result" || fail "candidate drift"
-sh "$code/fetch" "$latest" 8192 "$work/fresh" || fail "latest recheck"
+fetch "$latest" 8192 "$work/fresh" || fail "latest recheck"
 cmp -s "$root/latest" "$work/fresh" || fail "latest changed"
 phase DOWNLOADING
-sh "$code/fetch" "$key" "$bytes" "$work/image" || fail "image download"
+fetch "$key" "$bytes" "$work/image" || fail "image download"
 rm -f "$work/fresh"
-sh "$code/fetch" "$latest" 8192 "$work/fresh" || fail "latest recheck"
+fetch "$latest" 8192 "$work/fresh" || fail "latest recheck"
 cmp -s "$root/latest" "$work/fresh" || fail "latest changed"
 sh "$code/resource" 0 || fail "resources"
 # Exactly one mutating high-water call, with the complete image.

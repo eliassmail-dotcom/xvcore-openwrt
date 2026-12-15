@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 p=root/lib.lstrip("/")
                 p.parent.mkdir(parents=True,exist_ok=True)
                 shutil.copy2(lib,p)
-    for name in ("sh","id","wc","mktemp","rm","sed","cat","sha256sum","awk","ls","flock","sync","mv","mkdir","grep","cmp","mkfifo"):
+    for name in ("sh","id","wc","mktemp","rm","sed","cat","sha256sum","awk","ls","flock","sync","mv","mkdir","grep","cmp","mkfifo","timeout"):
         binary(name,"/bin/"+name)
     binary("lua5.1","/usr/bin/lua")
     binary("usign","/rom/usr/bin/usign")
@@ -153,6 +153,9 @@ cat /tmp/http-status >&2
     assert state.read_text()=="R09-OTA-STATE-1 10 "+sha_b+"\n"
     assert (root/"tmp/xvcore-ota-job/image").read_bytes()==img_b
     prepare("discard")
+    abandoned=root/"tmp/xvcore-ota-job/work.Abandoned";abandoned.mkdir(mode=0o700)
+    (abandoned/"image").write_bytes(b"partial fixture")
+    prepare("discard");assert not abandoned.exists()
     put("/tmp/http-latest",env_c);put("/tmp/http-image",img_c+b"x")
     prepare("discover");prepare("download",False)
     assert state.read_text()=="R09-OTA-STATE-1 10 "+sha_b+"\n"
@@ -166,6 +169,7 @@ cat /tmp/http-status >&2
     # Actual curl/TLS and exact production fetch/stream code. Only test
     # adapter routing is changed: connect fixed HTTPS host to loopback.
     binary("curl","/usr/bin/curl-real")
+    tlsdir=root/"tmp/tls-fixture";tlsdir.mkdir(mode=0o700)
     certs=work/"certs";certs.mkdir()
     def sslcmd(*args):
         subprocess.run(["openssl",*args],cwd=certs,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -200,10 +204,10 @@ cat /tmp/http-status >&2
             th=threading.Thread(target=server.serve_forever,daemon=True);th.start()
             port=server.server_port
             put("/usr/bin/curl","#!/bin/sh\n[ \"$1\" = --disable ] || exit 99\nshift\nexec /usr/bin/curl-real --disable --connect-to storage.yandexcloud.net:443:127.0.0.1:"+str(port)+" \"$@\"\n",0o755)
-            dest=root/"tmp/tls-result"
+            dest=tlsdir/"result"
             try:
                 r=subprocess.run(["chroot",str(root),"/bin/sh","/rom/usr/libexec/xvcore-ota/fetch",
-                                  "firmware/openwrt/ax3000t/stock/latest.json","8192","/tmp/tls-result"],
+                                  "firmware/openwrt/ax3000t/stock/latest.json","8192","/tmp/tls-fixture/result"],
                                  stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=20)
                 assert (r.returncode==0)==ok,(cert,code,r.stdout,r.stderr)
                 if ok:
