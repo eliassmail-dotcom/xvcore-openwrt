@@ -1,14 +1,14 @@
-name: R08 target SDK package candidates
+name: R10 target SDK package candidates
 on:
   push:
-    branches: [feature/r08-imagebuilder]
-    paths: ['firmware/**', 'curator/**', 'packaging/**', 'tests/**', 'scripts/**', 'luci-app-xvcore/**', '.github/workflows/r08-sdk-packages.yml']
+    branches: [feature/r10-imagebuilder]
+    paths: ['firmware/**', 'curator/**', 'packaging/**', 'tests/**', 'scripts/**', 'luci-app-xvcore/**', '.github/workflows/r10-sdk-packages.yml']
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: r08-sdk-package-candidates
+  group: r10-sdk-package-candidates
   cancel-in-progress: true
 jobs:
   packages:
@@ -166,10 +166,10 @@ jobs:
           # The SDK ships a cached package index from before the core recipes
           # were restored. Force prepare-tmpinfo to rescan the pinned package trees.
           rm -f tmp/.packageinfo tmp/.config-package.in
-          make defconfig 2>&1 | tee "$RUNNER_TEMP/r08-sdk-metadata.log"
+          make defconfig 2>&1 | tee "$RUNNER_TEMP/r10-sdk-metadata.log"
           # Print the complete unresolved metadata inventory early; runtime-only
           # packages and inactive alternatives are not SDK compile prerequisites.
-          grep -E 'WARNING:.*(dependency on|does not exist)' "$RUNNER_TEMP/r08-sdk-metadata.log" | sort -u || true
+          grep -E 'WARNING:.*(dependency on|does not exist)' "$RUNNER_TEMP/r10-sdk-metadata.log" | sort -u || true
           # Target defaults can re-enable kernel modules after defconfig. These
           # are runtime packages from the pinned ImageBuilder feed, not inputs
           # needed to compile our userspace APK candidates.
@@ -410,6 +410,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: r08-sdk-package-evidence
+          name: r10-sdk-package-evidence
           path: dist-sdk/
           if-no-files-found: warn

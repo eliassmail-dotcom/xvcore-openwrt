@@ -1,7 +1,7 @@
-name: R08 final AX3000T firmware candidate
+name: R10 final AX3000T firmware candidate
 on:
   push:
-    branches: [feature/r08-imagebuilder]
+    branches: [feature/r10-imagebuilder]
     paths:
       - 'firmware/**'
       - 'curator/**'
@@ -9,13 +9,13 @@ on:
       - 'scripts/**'
       - 'tests/**'
       - 'luci-app-xvcore/**'
-      - '.github/workflows/r08-sdk-packages.yml'
-      - '.github/workflows/r08-imagebuilder-final.yml'
+      - '.github/workflows/r10-sdk-packages.yml'
+      - '.github/workflows/r10-imagebuilder-final.yml'
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: r08-final-image
+  group: r10-final-image
   cancel-in-progress: true
 jobs:
   build:
@@ -31,15 +31,15 @@ jobs:
           set -euo pipefail
           expected_sha=""
           changed_files="$(jq -r '.commits[]? | ((.added // []) + (.modified // []) + (.removed // []))[]' "$GITHUB_EVENT_PATH")"
-          if printf '%s\n' "$changed_files" | grep -Eq '^(firmware/|curator/|packaging/|scripts/|tests/|luci-app-xvcore/|\.github/workflows/r08-sdk-packages\.yml$)'; then
+          if printf '%s\n' "$changed_files" | grep -Eq '^(firmware/|curator/|packaging/|scripts/|tests/|luci-app-xvcore/|\.github/workflows/r10-sdk-packages\.yml$)'; then
             expected_sha="$GITHUB_SHA"
           fi
           for attempt in $(seq 1 180); do
-            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=feature%2Fr08-imagebuilder&per_page=100")"
+            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=feature%2Fr10-imagebuilder&per_page=100")"
             if [ -n "$expected_sha" ]; then
-              run="$(jq -c --arg sha "$expected_sha" '[.workflow_runs[] | select(.head_sha == $sha and .name == "R08 target SDK package candidates")] | sort_by(.created_at) | last // empty' <<< "$runs")"
+              run="$(jq -c --arg sha "$expected_sha" '[.workflow_runs[] | select(.head_sha == $sha and .name == "R10 target SDK package candidates")] | sort_by(.created_at) | last // empty' <<< "$runs")"
             else
-              run="$(jq -c '[.workflow_runs[] | select(.name == "R08 target SDK package candidates")] | sort_by(.created_at) | last // empty' <<< "$runs")"
+              run="$(jq -c '[.workflow_runs[] | select(.name == "R10 target SDK package candidates")] | sort_by(.created_at) | last // empty' <<< "$runs")"
             fi
             if [ -z "$run" ] || [ "$run" = "null" ]; then
               sleep 20
@@ -55,7 +55,7 @@ jobs:
                   # Reuse an SDK only for a strictly final-workflow-only descendant.
                   test -z "$expected_sha"
                   gh api "repos/$GITHUB_REPOSITORY/compare/$sdk_sha...$GITHUB_SHA" |
-                    jq -e '.status == "ahead" and (.files | length == 1 and .[0].filename == ".github/workflows/r08-imagebuilder-final.yml" and .[0].status == "modified")' >/dev/null
+                    jq -e '.status == "ahead" and (.files | length == 1 and .[0].filename == ".github/workflows/r10-imagebuilder-final.yml" and .[0].status == "modified")' >/dev/null
                 fi
                 echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
                 echo "head_sha=$sdk_sha" >> "$GITHUB_OUTPUT"
@@ -70,7 +70,7 @@ jobs:
           exit 1
       - uses: actions/download-artifact@v4
         with:
-          name: r08-sdk-package-evidence
+          name: r10-sdk-package-evidence
           path: ${{ runner.temp }}/sdk-artifact
           run-id: ${{ steps.sdk.outputs.run_id }}
           github-token: ${{ github.token }}
@@ -133,11 +133,11 @@ jobs:
             option sing_box_file '/usr/bin/xvcore'
           UCI
           chmod 0644 "$RUNNER_TEMP/files/etc/config/passwall2"
-          cat > "$RUNNER_TEMP/files/etc/uci-defaults/98-r08-disable-private-services" <<'SH'
+          cat > "$RUNNER_TEMP/files/etc/uci-defaults/98-r10-disable-private-services" <<'SH'
           rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator
           exit 0
           SH
-          chmod 0755 "$RUNNER_TEMP/files/etc/uci-defaults/98-r08-disable-private-services"
+          chmod 0755 "$RUNNER_TEMP/files/etc/uci-defaults/98-r10-disable-private-services"
       - name: Resolve final package policy and build flash candidate
         run: |
           set -euo pipefail
@@ -204,7 +204,7 @@ jobs:
           grep -q "option enabled '0'" "$GITHUB_WORKSPACE/dist/passwall-default-config"
           grep -q "option start_daemon '0'" "$GITHUB_WORKSPACE/dist/passwall-default-config"
           grep -q "option sing_box_file '/usr/bin/xvcore'" "$GITHUB_WORKSPACE/dist/passwall-default-config"
-          unsquashfs -cat "$root" etc/uci-defaults/98-r08-disable-private-services > "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          unsquashfs -cat "$root" etc/uci-defaults/98-r10-disable-private-services > "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
           grep -q 'rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator' "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
           if unsquashfs -cat "$root" etc/uhttpd.crt >/dev/null 2>&1; then echo "Unexpected private certificate in image"; exit 1; fi
           if unsquashfs -cat "$root" etc/uhttpd.key >/dev/null 2>&1; then echo "Unexpected private key in image"; exit 1; fi
@@ -225,6 +225,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: r08-final-imagebuilder-candidate
+          name: r10-final-imagebuilder-candidate
           path: dist/
           if-no-files-found: warn
