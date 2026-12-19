@@ -14,10 +14,10 @@
     "sha256": "1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e"
   },
   "core": {
-    "source": "bf88207acf85273619c367de2d5433f6079e026f",
-    "sha256": "09283e62dcdfe99ae7ed4d0d10a0d69fa0344fc0311192b70db0a5d47cfee1c0",
-    "bytes": 28442750,
-    "artifact": 16619636457
+    "source": "08d8b23e1d39e6070cec37c5791d12766f64eeca",
+    "sha256": "3a814733b137fc7c8e945afc20c62b8689724200c227aea4156c6f1694df847b",
+    "bytes": 28508286,
+    "artifact": 17279184979
   },
   "add_official": [
     "luci",
@@ -122,7 +122,7 @@
     "current_rootfs_data_lebs": 561,
     "unallocated_reserve_lebs": 6,
     "minimum_overlay_free_bytes": 10485760,
-    "core_ota_overlay_bytes": 28442750,
+    "core_ota_overlay_bytes": 28508286,
     "private_restore_bytes": null
   },
   "required_base": [

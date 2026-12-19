@@ -38,8 +38,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/core" "$RUNNER_TEMP/files/usr/bin"
-          gh run download 48980739622 --repo eliassmail-dotcom/sing-box --name xvcore-r08-b107-narrow-no-upx --dir "$RUNNER_TEMP/core"
-          (cd "$RUNNER_TEMP/core" && sha256sum -c ARTIFACT-SHA256.txt && unzip -q xvcore-r08-b107-narrow-no-upx.zip -d inner && cd inner && sha256sum -c SHA256SUMS)
+          gh run download 50418458183 --repo eliassmail-dotcom/sing-box --name xvcore-r08-b112-narrow-no-upx --dir "$RUNNER_TEMP/core"
+          (cd "$RUNNER_TEMP/core" && sha256sum -c ARTIFACT-SHA256.txt && unzip -q xvcore-r08-b112-narrow-no-upx.zip -d inner && cd inner && sha256sum -c SHA256SUMS)
           binary="$RUNNER_TEMP/core/inner/sing-box"
           hash=$(jq -r .core.sha256 firmware/package-policy.json)
           echo "$hash  $binary" | sha256sum -c -

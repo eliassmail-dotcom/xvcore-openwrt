@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=xvcore
 PKG_VERSION:=1.14.8
-PKG_RELEASE:=107
+PKG_RELEASE:=112
 PKG_LICENSE:=GPL-3.0-or-later
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)
 RSTRIP:=:
@@ -12,7 +12,7 @@ include $(INCLUDE_DIR)/package.mk
 define Package/xvcore
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=xv. narrow OpenWrt transport core B107
+  TITLE:=xv. narrow OpenWrt transport core B112
   DEPENDS:=@TARGET_mediatek_filogic
 endef
 
