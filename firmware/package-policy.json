@@ -4,14 +4,14 @@
   "target": "mediatek/filogic",
   "architecture": "aarch64_cortex-a53",
   "bootloader": "stock",
-  "release": "25.12.6",
+  "release": "25.12.7",
   "imagebuilder": {
-    "name": "openwrt-imagebuilder-25.12.6-mediatek-filogic.Linux-x86_64.tar.zst",
-    "sha256": "8ce0da1e2fb3d0454ebeb1e3df5705f2145e09ffe6f00d5077c18369719daf83"
+    "name": "openwrt-imagebuilder-25.12.7-mediatek-filogic.Linux-x86_64.tar.zst",
+    "sha256": "b858d8c0d7d9dce0dd36c462de5c8663729348df3b1e9fb64fe76ce4bda7d632"
   },
   "sdk": {
-    "name": "openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst",
-    "sha256": "1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e"
+    "name": "openwrt-sdk-25.12.7-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst",
+    "sha256": "de190954b4beff475f1b1a4dcd076ad55612a66ab3db4e01abada876ef8348bb"
   },
   "core": {
     "source": "08d8b23e1d39e6070cec37c5791d12766f64eeca",

@@ -87,14 +87,14 @@ jobs:
           done < feeds.conf
           # The stripped SDK omits core Lua/ucode/libmd/libjson-c recipes, while
           # ucode-mod-lua and ucode need their target headers and libraries.
-          # Restore only these pinned recipes from the signed OpenWrt 25.12.6
+          # Restore only these pinned recipes from the signed OpenWrt 25.12.7
           # release commit; do not clone or build the full OpenWrt tree.
           core_src="$RUNNER_TEMP/openwrt-core"
-          git clone --filter=blob:none --no-checkout --depth 1 --branch v25.12.6 https://github.com/openwrt/openwrt.git "$core_src"
+          git clone --filter=blob:none --no-checkout --depth 1 --branch v25.12.7 https://github.com/openwrt/openwrt.git "$core_src"
           git -C "$core_src" sparse-checkout init --cone
           git -C "$core_src" sparse-checkout set package/utils/lua package/utils/ucode package/libs/libmd package/libs/libjson-c package/libs/libnl-tiny package/libs/mbedtls package/libs/libubox package/system/uci package/system/ubus package/network/utils/iwinfo package/libs/libcap package/libs/gmp package/utils/bzip2 package/libs/gettext-full package/libs/libiconv-full package/libs/libxml2 package/libs/ncurses package/libs/pcre2 package/libs/zlib package/libs/libunistring package/libs/readline package/libs/nettle package/libs/openssl package/libs/wolfssl package/libs/libevent2 package/libs/libmnl package/utils/util-linux package/system/ca-certificates package/system/rpcd package/libs/gnulib-l10n package/devel/gperf package/libs/libtool package/utils/e2fsprogs
-          git -C "$core_src" checkout --detach 64900e756efa667774214f9c6b17c113222e01f7
-          test "$(git -C "$core_src" rev-parse HEAD)" = 64900e756efa667774214f9c6b17c113222e01f7
+          git -C "$core_src" checkout --detach 9b2171e9c4934faed2e074f9075c26686b55b505
+          test "$(git -C "$core_src" rev-parse HEAD)" = 9b2171e9c4934faed2e074f9075c26686b55b505
           mkdir -p "$sdk/package/utils" "$sdk/package/libs" "$sdk/package/network/utils"
           cp -a "$core_src/package/utils/lua" "$sdk/package/utils/"
           cp -a "$core_src/package/utils/ucode" "$sdk/package/utils/"
@@ -203,7 +203,7 @@ jobs:
           done
           # Runtime Lua/ucode/libmd/libjson-c are still resolved from official Image Builder feeds.
           # Select these libraries only as target build prerequisites so their exact
-          # 25.12.6 recipes stage headers for ucode-mod-lua; none is a custom candidate.
+          # 25.12.7 recipes stage headers for ucode-mod-lua; none is a custom candidate.
           for p in luci-base luci-compat luci-lib-jsonc luci-lua-runtime ucode-mod-lua lua libuci-lua lyaml; do
             sed -i "/^CONFIG_PACKAGE_$p=/d; /^# CONFIG_PACKAGE_$p is not set$/d" .config
             printf '# CONFIG_PACKAGE_%s is not set\n' "$p" >> .config
@@ -257,15 +257,15 @@ jobs:
           test -f "$target_staging/usr/lib/pkgconfig/json-c.pc"
           test -f "$target_staging/usr/lib/libjson-c.so"
           # Build the release-pinned libubox and blobmsg-json libraries from the
-          # restored OpenWrt 25.12.6 recipe, then stage its real headers and .so files.
+          # restored OpenWrt 25.12.7 recipe, then stage its real headers and .so files.
           python3 - "$sdk/package/libs/libubox/Makefile" <<'PY'
           import pathlib, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
-          assert "PKG_SOURCE_VERSION:=7dd127841e82eb1cfb61185da37dde7b9bd9ba6d" in s
-          assert "PKG_MIRROR_HASH:=82f1a83069c0636722fc1c57d567a21f8b14d14904c8bf10059d2a467edd2a10" in s
+          assert "PKG_SOURCE_VERSION:=ff13b89e82e64cdd7853419504e51ec0c7e487e0" in s
+          assert "PKG_MIRROR_HASH:=85cd7eb507b6f48922aab16c1dd6b5ce62493dbb1c7369536b73a350c94e1a15" in s
           old = "$(PROJECT_GIT)/project/libubox.git"
-          assert old in s, "unexpected libubox source URL in pinned 25.12.6 recipe"
+          assert old in s, "unexpected libubox source URL in pinned 25.12.7 recipe"
           p.write_text(s.replace(old, "https://github.com/openwrt/libubox.git"))
           PY
           make -j2 V=s package/libs/libubox/compile
@@ -286,7 +286,7 @@ jobs:
           assert "PKG_SOURCE_VERSION:=66127cd76c5d0bd46d5a90302cc6110f53a4e2f8" in s
           assert "PKG_MIRROR_HASH:=ff23a9825aeac8da14a7142e985d598043c0287a463279f24863c580622bf18d" in s
           old = "$(PROJECT_GIT)/project/uci.git"
-          assert old in s, "unexpected uci source URL in pinned 25.12.6 recipe"
+          assert old in s, "unexpected uci source URL in pinned 25.12.7 recipe"
           p.write_text(s.replace(old, "https://github.com/openwrt/uci.git"))
           PY
           make -j2 V=s package/system/uci/compile
@@ -301,7 +301,7 @@ jobs:
           assert "PKG_SOURCE_VERSION:=40493a655d8caa2ccf5206dde1e733abe2920432" in s
           assert "PKG_MIRROR_HASH:=b45c72c26961fa6eafc14f73693c2fe463912c4cb0488ccea232d61b425c60d5" in s
           old = "$(PROJECT_GIT)/project/libnl-tiny.git"
-          assert old in s, "unexpected libnl-tiny source URL in pinned 25.12.6 recipe"
+          assert old in s, "unexpected libnl-tiny source URL in pinned 25.12.7 recipe"
           p.write_text(s.replace(old, "https://github.com/openwrt/libnl-tiny.git"))
           PY
           make -j2 V=s package/libs/libnl-tiny/compile
@@ -310,7 +310,7 @@ jobs:
           test -f "$target_staging/usr/lib/libnl-tiny.so"
           test -f "$target_staging/usr/lib/pkgconfig/libnl-tiny.pc"
           # curl is a runtime dependency of Curator; restore and build the exact
-          # 25.12.6 mbedTLS recipe because the published SDK omits this core package.
+          # 25.12.7 mbedTLS recipe because the published SDK omits this core package.
           make -j2 V=s package/libs/mbedtls/compile
           test -f "$target_staging/usr/include/mbedtls/ssl.h"
           test -e "$target_staging/usr/lib/libmbedtls.so"
@@ -324,7 +324,7 @@ jobs:
           assert "PKG_SOURCE_VERSION:=24864e7840b3a02a9ef76284a373f6b2f00b8a9b" in s
           assert "PKG_MIRROR_HASH:=33072c12e6d9a1fd59e3774f029575df61393b5a465486726609ff59314b8a84" in s
           old = "$(PROJECT_GIT)/project/ubus.git"
-          assert old in s, "unexpected ubus source URL in pinned 25.12.6 recipe"
+          assert old in s, "unexpected ubus source URL in pinned 25.12.7 recipe"
           p.write_text(s.replace(old, "https://github.com/openwrt/ubus.git"))
           PY
           make -j2 V=s package/system/ubus/compile
@@ -333,15 +333,15 @@ jobs:
           test -f "$target_staging/usr/include/ubusmsg.h"
           test -f "$target_staging/usr/lib/libubus.so"
           # rpcd-mod-luci needs the target iwinfo development header and library.
-          # Restore the exact OpenWrt 25.12.6 recipe; the published SDK omits this core package.
+          # Restore the exact OpenWrt 25.12.7 recipe; the published SDK omits this core package.
           python3 - "$sdk/package/network/utils/iwinfo/Makefile" <<'PY'
           import pathlib, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
-          assert "PKG_SOURCE_VERSION:=66bdd1a071895d91babc9b9228bb84626bbce226" in s
-          assert "PKG_MIRROR_HASH:=e58dab2e33c52b0c217134e81b3ba5376b7a3b57dc1885edf62826573d9f6292" in s
+          assert "PKG_SOURCE_VERSION:=fddb86425d7ac61b7366a43236647ab7756768cc" in s
+          assert "PKG_MIRROR_HASH:=9ceaf9c84fe8fe7baae2ec0e751f9d6bc94e0f3520faae80e2ade1da13bceae9" in s
           old = "$(PROJECT_GIT)/project/iwinfo.git"
-          assert old in s, "unexpected iwinfo source URL in pinned 25.12.6 recipe"
+          assert old in s, "unexpected iwinfo source URL in pinned 25.12.7 recipe"
           p.write_text(s.replace(old, "https://github.com/openwrt/iwinfo.git"))
           PY
           make -j2 V=s package/network/utils/iwinfo/compile
@@ -360,7 +360,7 @@ jobs:
           assert "PKG_SOURCE_VERSION:=d99f703e4035d03fbcfbada3cb697db346c2b984" in s
           assert "PKG_MIRROR_HASH:=01eed566d6d5f54460225ccfa93a572bca66ca8b1458b947060bf00d360f65b4" in s
           old = "$(PROJECT_GIT)/project/rpcd.git"
-          assert old in s, "unexpected rpcd source URL in pinned 25.12.6 recipe"
+          assert old in s, "unexpected rpcd source URL in pinned 25.12.7 recipe"
           p.write_text(s.replace(old, "https://github.com/openwrt/rpcd.git"))
           PY
           grep -Eq '^CONFIG_PACKAGE_rpcd=[my]$' .config

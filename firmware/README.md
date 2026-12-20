@@ -1,6 +1,6 @@
 # xv. OpenWrt Edition R08
 
-Approved 2026-12-12. Build target: official OpenWrt 25.12.6, mediatek/filogic,
+Approved 2026-12-12 (R10.1 repin 2026-12-20). Build target: official OpenWrt 25.12.7, mediatek/filogic,
 Xiaomi AX3000T stock bootloader/layout. OpenWrt 26 is a later migration target
 only after an official stable release and a separate compatibility review.
 
