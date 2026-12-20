@@ -39,8 +39,12 @@ Flash R10.1 with a **plain `sysupgrade`** (keep config). Do NOT use
   - `/etc/config/dhcp` — **v6-off state** (ra/dhcpv6 disabled);
   - `/etc/dnsmasq.conf` — `minis/passwall-dns` block
     (`no-resolv`, `server=127.0.0.1#2003`, 2026-12-18);
-  - `/etc/vless-node-curator/` — curator persistent state;
   - wireless, firewall, uhttpd, dropbear keys, crontabs, rc.local.
+
+**NOT preserved by sysupgrade (verified on the 2026-12-20 R10.1 flash):**
+`/etc/vless-node-curator/` (curator persistent state) is NOT in the
+sysupgrade conffiles list and is wiped by any reflash. It MUST be restored
+from the pre-flash backup — see the post-flash section.
 - with config preservation there is no first-boot window where v6 is
   re-enabled, and no risk of restoring a stale config.
 
@@ -77,6 +81,17 @@ for s in mdns-repeater uhttpd vless-node-curator; do
   /etc/init.d/$s enable && /etc/init.d/$s start
 done
 ```
+
+Then restore the curator persistent state from the pre-flash backup
+(verified missing after the 2026-12-20 R10.1 flash):
+
+```
+scp -O pre-flash.tgz root@192.168.0.250:/tmp/
+ssh root@192.168.0.250 'tar -xzf /tmp/pre-flash.tgz etc/vless-node-curator -C / && chmod 700 /etc/vless-node-curator && /etc/init.d/vless-node-curator restart'
+```
+
+Verify `/etc/vless-node-curator/state.tsv` and `last_run` are updating
+again after a minute (curator tick).
 
 (passwall2 / passwall2_server are not touched by the script.)
 
