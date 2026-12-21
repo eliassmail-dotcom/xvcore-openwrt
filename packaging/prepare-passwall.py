@@ -47,9 +47,9 @@ s=once(s,"option sing_box_file '/usr/bin/sing-box'","option sing_box_file '/usr/
 # target. app.sh exports GOMEMLIMIT before ln_run starts the core, so
 # every restart path (boot, rotation, monitor) inherits the limit.
 app=pkg/"root/usr/share/passwall2/app.sh"
-s=app.read_text()
-s=once(s,"SINGBOX_BIN=$(first_type $(config_n_get @global_app[0] sing_box_file) sing-box)\n","SINGBOX_BIN=$(first_type $(config_n_get @global_app[0] sing_box_file) sing-box)\n# xv R10.2: cap the sing-box Go heap on the RAM-tight target.\nexport GOMEMLIMIT=48MiB\n")
-app.write_text(s)
+app_s=app.read_text()
+app_s=once(app_s,"SINGBOX_BIN=$(first_type $(config_n_get @global_app[0] sing_box_file) sing-box)\n","SINGBOX_BIN=$(first_type $(config_n_get @global_app[0] sing_box_file) sing-box)\n# xv R10.2: cap the sing-box Go heap on the RAM-tight target.\nexport GOMEMLIMIT=48MiB\n")
+app.write_text(app_s)
 # Example rules depend on absent geo databases and the old Xray sample node.
 # Start disabled; only the private, separately validated UCI restore activates it.
 assert s.count("config nodes 'examplenode'")==1
