@@ -70,7 +70,7 @@ ssh root@192.168.0.250 'sysupgrade /tmp/<image>.bin'   # keep config
 
 Wait for reboot (~3 min), then reconnect via SSH key.
 
-## Post-flash (MANDATORY)
+## Post-flash (MANDATORY for R10.1 and older images)
 
 The image first-boot script `98-r10-disable-private-services` removes the
 autostart symlinks of mdns-repeater, uhttpd and vless-node-curator
@@ -94,6 +94,21 @@ Verify `/etc/vless-node-curator/state.tsv` and `last_run` are updating
 again after a minute (curator tick).
 
 (passwall2 / passwall2_server are not touched by the script.)
+
+### R10.2 and newer images
+
+R10.2 removes the `98-r10-disable-private-services` first-boot script:
+
+- mdns-repeater, uhttpd and vless-node-curator keep their package-postinst
+  autostart links, so a config-preserving reflash boots them automatically —
+  the manual enable loop above is NOT needed anymore;
+- Curator remains gated by its factory `enabled='0'` UCI default, so a
+  config-less clean flash still boots it disabled (safety preserved);
+- the Curator package now ships `/lib/upgrade/keep.d/vless-node-curator`,
+  so `/etc/vless-node-curator/` (persistent state) is preserved by
+  config-preserving sysupgrades performed from an R10.2+ system. NOTE: the
+  R10.2 flash itself is the LAST flash that needs the manual state restore
+  above, because the running (pre-R10.2) system has no keep.d entry yet.
 
 Note: the stock `12_network-generate-ula` first-boot script may (re)generate
 `network.globals.ula_prefix`. With `dhcp.lan.ra/dhcpv6` preserved as

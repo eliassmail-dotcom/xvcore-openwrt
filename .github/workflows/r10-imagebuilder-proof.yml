@@ -47,15 +47,9 @@ jobs:
           install -m755 "$binary" "$RUNNER_TEMP/files/usr/bin/xvcore"
           mkdir -p "$RUNNER_TEMP/files/etc"
           printf '%s\n' 'NON-DEPLOYABLE R10 SIZING PROOF; PassWall and Curator absent; do not flash' > "$RUNNER_TEMP/files/etc/xv-firmware-proof"
-          # mdns-repeater and Curator package postinsts auto-enable their init scripts
-          # (mdns stock config is br-lan + eth0.2; Curator boot-recover runs before enabled=0).
-          # remove both service links in S10 boot before S50/S99; migration enables them after private restore.
-          mkdir -p "$RUNNER_TEMP/files/etc/uci-defaults"
-          cat > "$RUNNER_TEMP/files/etc/uci-defaults/98-r10-disable-private-services" <<'SH'
-          rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator
-          exit 0
-          SH
-          chmod 0755 "$RUNNER_TEMP/files/etc/uci-defaults/98-r10-disable-private-services"
+          # R10.2: service links stay enabled by package postinsts (Curator is
+          # not part of this proof image; on the final image it is gated by its
+          # factory enabled='0' config, not by an rc.d removal script).
       - name: Resolve approved package policy
         run: |
           set -euo pipefail
@@ -131,8 +125,9 @@ jobs:
           unsquashfs -cat "$root" usr/bin/iwinfo >/dev/null
           if unsquashfs -cat "$root" etc/uhttpd.crt >/dev/null 2>&1; then echo "Unexpected certificate in image"; exit 1; fi
           if unsquashfs -cat "$root" etc/uhttpd.key >/dev/null 2>&1; then echo "Unexpected private key in image"; exit 1; fi
-          unsquashfs -cat "$root" etc/uci-defaults/98-r10-disable-private-services > "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
-          grep -q 'rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator' "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          # R10.2: verify the auto-enabled service links are present in the proof rootfs.
+          grep -q 'etc/rc.d/S50mdns-repeater' "$GITHUB_WORKSPACE/dist/squashfs-files.txt"
+          grep -q 'etc/rc.d/S50uhttpd' "$GITHUB_WORKSPACE/dist/squashfs-files.txt"
           unsquashfs -cat "$root" usr/bin/xvcore | sha256sum | tee "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256"
           test "$(cut -d' ' -f1 "$GITHUB_WORKSPACE/dist/core-in-rootfs.sha256")" = "$(jq -r .core.sha256 "$policy")"
           {

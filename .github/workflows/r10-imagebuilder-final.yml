@@ -133,11 +133,10 @@ jobs:
             option sing_box_file '/usr/bin/xvcore'
           UCI
           chmod 0644 "$RUNNER_TEMP/files/etc/config/passwall2"
-          cat > "$RUNNER_TEMP/files/etc/uci-defaults/98-r10-disable-private-services" <<'SH'
-          rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator
-          exit 0
-          SH
-          chmod 0755 "$RUNNER_TEMP/files/etc/uci-defaults/98-r10-disable-private-services"
+          # R10.2: no uci-defaults service disabling. Package postinsts enable
+          # mdns-repeater/uhttpd/vless-node-curator; Curator stays gated by its
+          # factory enabled='0' config, so a config-less fresh boot remains safe
+          # while config-preserving reflashes start everything automatically.
       - name: Resolve final package policy and build flash candidate
         run: |
           set -euo pipefail
@@ -204,8 +203,14 @@ jobs:
           grep -q "option enabled '0'" "$GITHUB_WORKSPACE/dist/passwall-default-config"
           grep -q "option start_daemon '0'" "$GITHUB_WORKSPACE/dist/passwall-default-config"
           grep -q "option sing_box_file '/usr/bin/xvcore'" "$GITHUB_WORKSPACE/dist/passwall-default-config"
-          unsquashfs -cat "$root" etc/uci-defaults/98-r10-disable-private-services > "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
-          grep -q 'rm -f /etc/rc.d/S50mdns-repeater /etc/rc.d/K50mdns-repeater /etc/rc.d/S50uhttpd /etc/rc.d/K50uhttpd /etc/rc.d/S99vless-node-curator /etc/rc.d/K10vless-node-curator' "$GITHUB_WORKSPACE/dist/private-services-firstboot-disable.sh"
+          # R10.2: package postinsts auto-enable the private services; verify
+          # their rc.d links are present in the rootfs and that the R10.2
+          # GOMEMLIMIT cap is baked into the PassWall2 app.sh.
+          grep -q 'etc/rc.d/S50mdns-repeater' "$GITHUB_WORKSPACE/dist/squashfs-files.txt"
+          grep -q 'etc/rc.d/S50uhttpd' "$GITHUB_WORKSPACE/dist/squashfs-files.txt"
+          grep -q 'etc/rc.d/S99vless-node-curator' "$GITHUB_WORKSPACE/dist/squashfs-files.txt"
+          unsquashfs -cat "$root" usr/share/passwall2/app.sh > "$GITHUB_WORKSPACE/dist/passwall-app.sh"
+          grep -q 'GOMEMLIMIT=48MiB' "$GITHUB_WORKSPACE/dist/passwall-app.sh"
           if unsquashfs -cat "$root" etc/uhttpd.crt >/dev/null 2>&1; then echo "Unexpected private certificate in image"; exit 1; fi
           if unsquashfs -cat "$root" etc/uhttpd.key >/dev/null 2>&1; then echo "Unexpected private key in image"; exit 1; fi
           {

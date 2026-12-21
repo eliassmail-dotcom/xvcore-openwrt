@@ -19,7 +19,7 @@ def once(s,old,new):
     return s.replace(old,new,1)
 p=pkg/"Makefile"
 s=p.read_text()
-s=once(s,"PKG_RELEASE:=1\n","PKG_RELEASE:=3\n")
+s=once(s,"PKG_RELEASE:=1\n","PKG_RELEASE:=4\n")
 s=once(s,"+geoview +v2ray-geoip +v2ray-geosite", "+geoview +xvcore +chinadns-ng +dnsmasq-full +nftables +kmod-nft-socket +kmod-nft-tproxy +kmod-nft-nat")
 # This package variant is intentionally nft-only; do not make Kconfig select
 # unused stock cores or standalone Shadowsocks/HAProxy by default.
@@ -43,6 +43,13 @@ s=once(s,"option start_daemon '1'","option start_daemon '0'")
 s=once(s,"option geoip_update '1'","option geoip_update '0'")
 s=once(s,"option geosite_update '1'","option geosite_update '0'")
 s=once(s,"option sing_box_file '/usr/bin/sing-box'","option sing_box_file '/usr/bin/xvcore'")
+# R10.2: cap the Go heap of the sing-box core on the RAM-tight AX3000T
+# target. app.sh exports GOMEMLIMIT before ln_run starts the core, so
+# every restart path (boot, rotation, monitor) inherits the limit.
+app=pkg/"root/usr/share/passwall2/app.sh"
+s=app.read_text()
+s=once(s,"SINGBOX_BIN=$(first_type $(config_n_get @global_app[0] sing_box_file) sing-box)\n","SINGBOX_BIN=$(first_type $(config_n_get @global_app[0] sing_box_file) sing-box)\n# xv R10.2: cap the sing-box Go heap on the RAM-tight target.\nexport GOMEMLIMIT=48MiB\n")
+app.write_text(s)
 # Example rules depend on absent geo databases and the old Xray sample node.
 # Start disabled; only the private, separately validated UCI restore activates it.
 assert s.count("config nodes 'examplenode'")==1

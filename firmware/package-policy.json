@@ -109,7 +109,7 @@
     "source_commit": "9347872c0f423e48e745c5ce311df3f56ea24f8a",
     "version": "2.6.2+R07",
     "manifest": "curator/MANIFEST.tsv",
-    "file_count": 15,
+    "file_count": 16,
     "private_config_included": false,
     "factory_enabled": false
   },

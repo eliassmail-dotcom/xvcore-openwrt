@@ -16,7 +16,7 @@ assert "factory_config_enabled=false" in lock
 package = ROOT / "packaging/vless-node-curator"
 files_root = package / "files"
 rows = list(csv.DictReader(manifest.open(newline=""), delimiter="\t", quotechar='"'))
-assert len(rows) == 15, f"expected 15 production files, got {len(rows)}"
+assert len(rows) == 16, f"expected 16 production files, got {len(rows)}"
 seen = set()
 for row in rows:
     source_path = row["path"].lstrip("/")
@@ -26,7 +26,7 @@ for row in rows:
     actual = hashlib.sha256(local.read_bytes()).hexdigest()
     assert actual == expected, f"Curator source mismatch: {source_path}: {actual} != {expected}"
     seen.add(source_path)
-assert len(seen) == 15
+assert len(seen) == 16
 
 default = (files_root / "etc/config/vless-node-curator").read_text()
 assert re.search(r"option enabled '0'", default), "factory default must be disabled"
@@ -71,6 +71,6 @@ lua_files = [
 ]
 for relative in lua_files:
     subprocess.run(["luac5.1", "-p", str(files_root / relative)], check=True)
-print("Curator R07 source manifest: 15/15 SHA256 PASS")
+print("Curator R07 source manifest: 16/16 SHA256 PASS")
 print("Curator factory config: disabled, private values omitted, version 2.6.2 PASS")
 print("Curator package dependencies: xvcore/PassWall integration; no excluded cores PASS")

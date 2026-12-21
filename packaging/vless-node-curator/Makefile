@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=vless-node-curator
 PKG_VERSION:=2.6.2
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=CLOSED
 PKGARCH:=all
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)
@@ -58,6 +58,10 @@ define Package/vless-node-curator/install
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/usr/lib/lua/luci/model/cbi/vless-node-curator/settings.lua $(1)/usr/lib/lua/luci/model/cbi/vless-node-curator/settings.lua
 	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/view/vless-node-curator
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/usr/lib/lua/luci/view/vless-node-curator/status.htm $(1)/usr/lib/lua/luci/view/vless-node-curator/status.htm
+	# sysupgrade keep list: preserve Curator runtime state across
+	# config-preserving reflashes; no manual restore needed (R10.2).
+	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/lib/upgrade/keep.d/vless-node-curator $(1)/lib/upgrade/keep.d/vless-node-curator
 endef
 
 $(eval $(call BuildPackage,vless-node-curator))

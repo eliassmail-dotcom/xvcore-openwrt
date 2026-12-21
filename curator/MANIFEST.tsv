@@ -14,3 +14,4 @@
 "/usr/lib/lua/luci/model/cbi/vless-node-curator/settings.lua"	"16057"	"0644"	"0b149bfd5ec4052589b446cd42996e27216843e85eb4024d3f9e721b65f0d1b1"	"b95362332ece582521ec51d59feacd79c88efe62f3c42abc5c04c11f989597ba"	"GruVPN->Nodes x1"
 "/usr/lib/lua/luci/view/vless-node-curator/status.htm"	"23598"	"0644"	"de1e0c7e99245db884287100b0cc5c53def80be42d30a69d2d7e55e631b71c78"	"62285465921d41f9f372622e95037e42c9298b6922c98e173addae7122d55bdd"	"GruVPN->Nodes x1"
 "/etc/init.d/vless-node-curator"	"714"	"0755"	"a0c0139d75704d56f3848b23e20cb704ecd71b45c8d3bbe87b3da17839e91c0c"	"a0c0139d75704d56f3848b23e20cb704ecd71b45c8d3bbe87b3da17839e91c0c"	"GruVPN->Nodes x0"
+"/lib/upgrade/keep.d/vless-node-curator"	"25"	"0644"	"7bf04e1f4ab71d43936b7f9b2cf03f02738fab04f50ccb9c7baa6d0c8601cbec"	"7bf04e1f4ab71d43936b7f9b2cf03f02738fab04f50ccb9c7baa6d0c8601cbec"	"GruVPN->Nodes x0"
